@@ -144,32 +144,66 @@ Str add(Str path, Str b = {}, bool play = true) {
     }
     return id;
 }
+QSet<QProcess *> workers;
+void cancelWorker(QProcess *p) {
+    if (!workers.contains(p) || p->property("cancelled").toBool()) return;
+    p->setProperty("cancelled", true);
+    auto signalSession = [p](int sig) {
+        auto pid = p->processId();
+        // Only our private worker session, never the desktop or a shared Wine group.
+        if (pid > 1 && ::getsid(pid) == pid && ::getpgid(pid) == pid)
+            ::kill(-pid, sig);
+        else if (p->state() == QProcess::Running) {
+            if (sig == SIGTERM) p->terminate();
+            else p->kill();
+        }
+    };
+    signalSession(SIGTERM);
+    QTimer::singleShot(1800, p, [signalSession]{ signalSession(SIGKILL); });
+}
+QProcess *worker(int timeoutMs) {
+    auto p = new QProcess(this);
+    p->setUnixProcessParameters(QProcess::UnixProcessFlag::CreateNewSession);
+    workers.insert(p);
+    auto done = [this,p] {
+        workers.remove(p);
+        if (installer == p) installer = nullptr;
+        p->deleteLater();
+        if (closing && workers.isEmpty() && jobs.isEmpty()) QTimer::singleShot(0,this,&QWidget::close);
+    };
+    connect(p,&QProcess::finished,this,done);
+    connect(p,&QProcess::errorOccurred,this,[done](auto error){
+        if (error == QProcess::FailedToStart) done();
+    });
+    connect(p,&QProcess::started,p,[p]{if (p->property("cancelled").toBool()) p->terminate();});
+    QTimer::singleShot(timeoutMs,p,[this,p]{cancelWorker(p);});
+    return p;
+}
 void stopScopes(Str b) {
     auto units = scopes.take(b);
-    if (units.isEmpty())
-        return;
-    // Only transient scopes created by this instance for this exact prefix.
+    if (units.isEmpty()) return;
     QProcess p;
+    p.setProgram("/usr/bin/timeout");
+    p.setArguments(QStringList{"--kill-after=1","3",toolPath("systemctl"),"--user","stop","--no-block"} + units);
     p.setStandardErrorFile(QProcess::nullDevice());
-    p.start(toolPath("systemctl"), QStringList{"--user", "stop", "--no-block"} + units);
-    p.waitForFinished(1800);
+    p.setStandardOutputFile(QProcess::nullDevice());
+    p.startDetached();
 }
 void stop(Str b) {
-    if (!busy(b))
-        return;
+    if (!busy(b) || stopping.contains(b)) return;
     stopping.insert(b);
-    for (auto &j : jobs)
-        if (j.box == b)
-            j.stopping = true;
     stopScopes(b);
-    for (auto &j : jobs)
-        if (j.box == b) {
-            QPointer<QProcess> proc = j.proc;
-            QTimer::singleShot(3800, this, [proc] {
-                if (proc && proc->state() != QProcess::NotRunning)
-                    proc->terminate();
-            });
-        }
+    for (auto &j : jobs) {
+        if (j.box != b) continue;
+        j.stopping = true;
+        auto proc = j.proc;
+        QTimer::singleShot(1000, proc, [proc] {
+            if (proc->state() == QProcess::Running) proc->terminate();
+        });
+        QTimer::singleShot(4500, proc, [proc] {
+            if (proc->state() == QProcess::Running) proc->kill();
+        });
+    }
     note(t("Bu prefix kapatılıyor…", "Stopping this prefix…"));
 }
 void finish(Str id, int rc) {
@@ -268,7 +302,7 @@ void launch(Str id, Str configBox = {}) {
     if (!config)
         games[id].last = QDateTime::currentMSecsSinceEpoch();
     QStringList command{"--user", "--scope", "--collect", "--quiet", "--expand-environment=no",
-                        "--unit=" + unit, "--"};
+                        "--property=TimeoutStopSec=4s", "--unit=" + unit, "--"};
     command << plan.wrappers << toolPath("umu-run") << file << plan.args;
     proc->start(toolPath("systemd-run"), command);
     commit();
@@ -276,26 +310,17 @@ void launch(Str id, Str configBox = {}) {
          boxes[b].runner);
 }
 void closeEvent(QCloseEvent *e) override {
-    if (installer) {
+    if (!jobs.isEmpty() || !workers.isEmpty()) {
         e->ignore();
-        front();
-        note(t("Önce indirmeyi tamamla.", "Finish the download first."));
-        return;
-    }
-    if (!jobs.isEmpty()) {
-        e->ignore();
-        if (closing)
-            return;
-        if (!confirm("Mirrors",
-                     t("Mirrors kapanınca açık oyunlar ve ilgili prefix işlemleri de kapanacak. "
-                       "Kaydedilmemiş ilerleme kaybolabilir.",
-                       "Closing Mirrors stops its running games and prefix processes. Unsaved progress may "
-                       "be lost."),
-                     t("Tümünü kapat", "Close all")))
-            return;
+        if (closing) return;
+        if (!jobs.isEmpty() && !confirm("Mirrors",
+                  t("Açık Mirrors oyunları durdurulacak. Kaydedilmemiş ilerleme kaybolabilir.",
+                    "Running Mirrors games will stop. Unsaved progress may be lost."),
+                  t("Tümünü kapat", "Close all"))) return;
         closing = true;
-        for (auto b : boxes.keys())
-            stop(b);
+        for (auto p : workers.values()) cancelWorker(p);
+        for (auto b : boxes.keys()) stop(b);
+        if (jobs.isEmpty() && workers.isEmpty()) QTimer::singleShot(0,this,&QWidget::close);
         return;
     }
     save();

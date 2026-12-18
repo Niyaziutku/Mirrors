@@ -84,7 +84,7 @@ QTimer::singleShot(380, &h, [&h] {
     auto src = h.games[id].box;
     QMimeData dragged;
     dragged.setData(dragType,id.toUtf8());
-    QDragEnterEvent enter(QPoint(4,4), Qt::MoveAction, &dragged, Qt::LeftButton, Qt::NoModifier);
+    QDragEnterEvent enter(QPointF(4,4), Qt::MoveAction, &dragged, Qt::LeftButton, Qt::NoModifier);
     QApplication::sendEvent(h.anchors[b], &enter);
     QDropEvent drop(QPointF(4,4), Qt::MoveAction, &dragged, Qt::LeftButton, Qt::NoModifier);
     QApplication::sendEvent(h.anchors[b], &drop);
@@ -125,10 +125,10 @@ QTimer::singleShot(380, &h, [&h] {
     for (auto &g : h.games) if (g.box == b && g.id != id) h.chosen[b] = g.id;
     h.refresh();
     shot("library");
-    english=true;
+    h.settings["lang"]=1;
     h.build();
     shot("library-en");
-    english=false;
+    h.settings["lang"]=0;
     h.build();
     #include "tests/lounge.inc"
     QTimer::singleShot(180, &h, [&h] {

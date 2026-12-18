@@ -1,4 +1,5 @@
 #include <unistd.h>
+#include <csignal>
 #include <fcntl.h>
 #include <QtWidgets>
 #include <QtNetwork>

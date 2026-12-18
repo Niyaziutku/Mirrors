@@ -33,7 +33,11 @@ command = sys.argv[sys.argv.index("--")+1:]
 os.execv(command[0], command)
 ''')
     (tools / 'umu-run').write_text('''#!/usr/bin/python3
-import json, os, sys
+import json, os, sys, signal, time
+if os.environ.get("MIRRORS_HANG"):
+    if "Other.exe" not in sys.argv[1]:
+        signal.signal(signal.SIGTERM, signal.SIG_IGN)
+    time.sleep(16)
 print(json.dumps([sys.argv[1:], os.getcwd(), {k:os.getenv(k) for k in (
     "GAME_TEST","DXVK_HUD","WINEPREFIX","PROTONPATH","PROTON_NO_FSYNC","PROTON_USE_WINED3D")}]))
 ''')
@@ -60,6 +64,15 @@ print(json.dumps([sys.argv[1:], os.getcwd(), {k:os.getenv(k) for k in (
     argv, cwd, data = json.loads((root / ('logs/'+third['id']+'.log')).read_text())
     assert argv == [third['file'], '-prefix test'] and data['GAME_TEST']=='prefix'
     print("PASS prefix editor, saved inheritance, external move and EXE precedence")
+    (app.parent/"worker.py").write_text("""
+import signal, time, sys, json
+if sys.argv[1] == 'catalog':
+    print(json.dumps([dict(key='GE-Proton10-1-rev-abc', state='update')]))
+else:
+    signal.signal(signal.SIGTERM,signal.SIG_IGN)
+    time.sleep(15)
+""")
+    run(MIRRORS_QA='1', MIRRORS_HANG='1')
     run(exe)
     argv, cwd, data = results()
     assert argv == [str(exe), '-a', 'Player One', '$HOME', '$(touch BAD)', '; touch BAD', '%command%']

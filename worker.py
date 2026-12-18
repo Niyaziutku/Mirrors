@@ -3,6 +3,7 @@ from pathlib import Path
 from urllib.request import Request, urlopen
 from urllib.parse import urlencode, urlsplit
 import unicodedata
+import signal
 import hashlib, json, os, re, shutil, subprocess, sys, tempfile
 
 root = Path(__file__).resolve().parent.parent
@@ -107,14 +108,44 @@ def validate(folder):
                 not path.resolve().is_relative_to(folder.resolve())):
             raise ValueError('External link: '+path.name)
 
-def publish(folder,key):
+def valve_revision(folder):
+    h = hashlib.sha256()
+    for name in ("version", "proton", "toolmanifest.vdf", "files/bin/wineserver"):
+        with (folder/name).open("rb") as f:
+            h.update(hashlib.file_digest(f, "sha256").digest())
+    return h.hexdigest()
+
+
+def revision(item):
+    key = item['key']
+    digest = item.get('digest') or item.get('sha512')
+    if not digest:
+        return item
+    target = runners/key
+    if target.exists():
+        record = target/'.mirrors-build'
+        prior = ''
+        if not target.is_symlink() and not record.is_symlink() and record.is_file():
+            with record.open('rb') as f:
+                prior = f.read(129).decode('ascii', 'ignore')
+        if prior != digest:
+            item = dict(item, base=key, key=key+'-rev-'+digest[:16],
+                        state='update' if prior else 'unknown')
+    return item
+
+
+def publish(folder,key,digest):
+    if folder.resolve()!=folder or runners.resolve()!=runners or not folder.is_relative_to(cache):
+        raise ValueError("Invalid runner location")
+    with (folder/'.mirrors-build').open('x') as record:
+        record.write(digest)
     validate(folder)
     target=runners/key
     if target.exists() or target.is_symlink():raise FileExistsError(key)
     folder.rename(target)
     tell(100)
 
-def import_valve(key):
+def import_valve(key, target, digest):
     source=local_valve()[key]
     version=(source/'version').read_bytes()
     with tempfile.TemporaryDirectory(dir=cache) as td:
@@ -135,32 +166,40 @@ def import_valve(key):
         if (source/'version').read_bytes()!=version or valve_key(copy)!=key:
             raise ValueError('Steam updated this build during import. Retry.')
         tell(96)
-        publish(copy,key)
+        if valve_revision(copy)!=digest or valve_revision(source)!=digest:
+            raise ValueError('Local build changed. Refresh the catalog.')
+        publish(copy,target,digest)
 
 def community(repo):
-    api='https://api.github.com/repos/'+repo+'/releases?per_page=10'
-    seen=set()
+    api='https://api.github.com/repos/'+repo+'/releases?per_page=30'
     for release in json.loads(fetch(api)):
         if release['draft'] or release['prerelease']:continue
         for asset in release['assets']:
             name=asset['name']
             if not re.fullmatch(r'(?:GE-Proton|UMU-Proton-)[0-9.-]+[a-z]?(?:-x86_64)?\.tar\.gz',name):continue
             key=name[:-7].removesuffix('-x86_64')
-            if key.startswith('UMU-'):
-                major=key.split('-')[2].split('.')[0]
-                if major in seen:continue
-                seen.add(major)
             digest=asset.get('digest') or ''
             if digest.startswith('sha256:'):
                 check=dict(digest=digest[7:])
             else:
                 checksum=next((v for v in release['assets'] if v['name']==name[:-7]+'.sha512sum'),None)
                 if not checksum:continue
-                check=dict(checksum=checksum['browser_download_url'])
+                expected = asset['browser_download_url'].removesuffix('.tar.gz')+'.sha512sum'
+                if checksum['browser_download_url'] != expected or not expected.startswith('https://github.com/'+repo+'/'):
+                    continue
+                fields=fetch(expected,4096).decode().strip().split()
+                if len(fields)!=2 or fields[1].lstrip('*')!=name or not re.fullmatch('[a-f0-9]{128}',fields[0]):
+                    continue
+                check=dict(sha512=fields[0])
             yield dict(key=key,url=asset['browser_download_url'],size=asset['size'],**check)
 
 def catalog():
-    items=[dict(key=k,source='local') for k in sorted(local_valve(),reverse=True)]
+    items=[]
+    for k, folder in sorted(local_valve().items(),reverse=True):
+        try:
+            items.append(dict(key=k,source='local',digest=valve_revision(folder)))
+        except OSError:
+            continue
     if shutil.which('bwrap'):
         items.append(dict(key='Valve-Experimental',source='anonymous'))
     warn=False
@@ -172,11 +211,11 @@ def catalog():
     except Exception as e:
         warn=True
         print(e,file=sys.stderr)
-    tell(json.dumps(items))
+    tell(json.dumps([revision(item) for item in items]))
     for repo in ['Open-Wine-Components/umu-proton','GloriousEggroll/proton-ge-custom']:
         try:
             items.extend(community(repo))
-            tell(json.dumps(items))
+            tell(json.dumps([revision(item) for item in items]))
         except Exception as e:
             warn=True
             print(e,file=sys.stderr)
@@ -188,35 +227,37 @@ def download(url,archive,size,limit=90):
         total=int(f.headers.get('Content-Length',0)) or size or 1
         last=-1
         while chunk:=f.read(1024*512):
+            if size and out.tell()+len(chunk)>size:raise ValueError("Unexpected archive size")
             out.write(chunk)
             percent=min(limit,out.tell()*limit//total)
             if percent!=last:tell(percent);last=percent
 
 def install(item):
-    key=item['key']
+    key=item.get('base',item['key'])
     if item.get('source')=='anonymous' and key=='Valve-Experimental':return anonymous()
-    if item.get('source')=='local':return import_valve(key)
+    digest=item.get('digest') or item.get('sha512','')
+    algo='sha512' if 'sha512' in item else 'sha256'
+    if not re.fullmatch(r'[a-f0-9]{'+str(hashlib.new(algo).digest_size*2)+'}',digest):
+        raise ValueError('Missing checksum')
+    target=item['key']
+    if target not in (key, key+'-rev-'+digest[:16]):raise ValueError('Invalid target')
+    if (runners/target).exists():raise FileExistsError(target)
+    if item.get('source')=='local':return import_valve(key,target,digest)
     if not re.fullmatch(r'(GE-Proton|CachyOS-|UMU-Proton-)[0-9.-]+[a-z]?',key):raise ValueError(key)
-    if (runners/key).exists():raise FileExistsError(key)
     url=item['url']
     filename=Path(urlsplit(url).path).name
-    algo='sha256'
-    digest=item.get('digest','')
-    if item.get('checksum'):
-        algo='sha512'
-        expected=url.removesuffix('.tar.gz')+'.sha512sum'
-        if expected!=item['checksum'] or not expected.startswith('https://github.com/'):raise ValueError('Unexpected checksum URL')
-        fields=fetch(expected,4096).decode().strip().split()
-        if len(fields)!=2 or fields[1].lstrip('*')!=filename:raise ValueError('Invalid checksum file')
-        digest=fields[0]
-    if not re.fullmatch(r'[a-f0-9]{'+str(hashlib.new(algo).digest_size*2)+'}',digest):raise ValueError('Missing checksum')
     with tempfile.TemporaryDirectory(dir=cache) as d:
         tmp=Path(d)
         local=Path('/var/cache/pacman/pkg')/filename
         archive=tmp/'archive'
-        if key.startswith('CachyOS-') and local.is_file():
+        def matches(path):
+            if not path.is_file() or path.is_symlink():
+                return False
+            with path.open('rb') as f:
+                return hashlib.file_digest(f,algo).hexdigest()==digest
+        if key.startswith('CachyOS-') and matches(local):
             archive=local
-        elif (cache/filename).is_file():
+        elif matches(cache/filename):
             archive=cache/filename
         else:download(url,archive,item['size'])
         tell(92)
@@ -229,15 +270,20 @@ def install(item):
             matches=[p for p in tmp.iterdir() if p.is_dir() and not p.is_symlink() and (p/'proton').is_file()]
             if len(matches)!=1:raise ValueError('Invalid runner layout')
             directory=matches[0]
-        publish(directory,key)
+        publish(directory,target,digest)
 
 def finish_experimental(tool):
     key=valve_key(tool)
     if not key.startswith('Valve-Experimental-'):raise ValueError('Unexpected Valve build')
+    digest=valve_revision(tool)
+    key=revision(dict(key=key,digest=digest))['key']
     if (runners/key).exists():
         validate(runners/key)
         tell(100)
-    else:publish(tool,key)
+    else:
+        record = tool/'.mirrors-build'
+        if record.exists():record.unlink()
+        publish(tool,key,digest)
     tell('installed:'+key)
 
 def anonymous():
@@ -279,6 +325,9 @@ def anonymous():
         finish_experimental(work/'proton-exp')
 
 if __name__=='__main__':
+    def cancelled(*_):
+        raise SystemExit(130)
+    signal.signal(signal.SIGTERM, cancelled)
     os.umask(0o077)
     if sys.argv[1]=='catalog':catalog()
     elif sys.argv[1]=='install':install(json.loads(sys.argv[2]))

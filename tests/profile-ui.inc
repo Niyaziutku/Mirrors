@@ -1,5 +1,39 @@
 // Run through the same modal widgets used by the context menu.
 if (qEnvironmentVariableIsSet("MIRRORS_FIXTURE")) {
+    if (qEnvironmentVariableIsSet("MIRRORS_HANG")) {
+        Str other;
+        for (auto g : h.games) if (g.file.endsWith("/Other.exe")) other=g.id;
+        auto second = h.games.value(other).box;
+        h.launch("legacy");
+        h.launch(other);
+        QTimer::singleShot(300, &h, [&h]{
+            auto d = QApplication::activeModalWidget();
+            d->findChild<QTabWidget *>()->setCurrentIndex(1);
+            QTimer::singleShot(400,d,[d,&h]{
+                auto install=d->findChild<QPushButton *>("installRunner");
+                if(!install->isEnabled()) qFatal("Catalog not ready");
+                install->click();
+                QTimer::singleShot(350,d,[d,&h]{
+                    if (!h.installer || h.jobs.size()!=2) qFatal("Expected two games plus worker");
+                    d->findChild<QPushButton *>("cancelOperation")->click();
+                    h.stop("old");
+                });
+            });
+            QTimer::singleShot(5800,d,[d]{d->close();});
+        });
+        h.settingsPanel();
+        if (h.installer || !h.workers.isEmpty() || h.jobs.size()!=1 || !h.jobs.contains(other))
+            qFatal("Worker or game shutdown not scoped");
+        h.stop(second);
+        fprintf(stderr,"PASS stuck download cancellation, timed stop and unrelated game survival\n");
+        QTimer::singleShot(1600,&h,[&h]{
+            if (!h.jobs.isEmpty()) qFatal("Second game still running");
+            auto worker = h.worker(10000);
+            worker->start("/usr/bin/python3",{"-I",root+"/bin/worker.py","install"});
+            QTimer::singleShot(200,&h,&QWidget::close);
+        });
+        return;
+    }
     auto legacy = h.games.value("legacy");
     if (legacy.seconds != 123 || !legacy.launchOptions.isEmpty() || !h.profiles.isEmpty())
         qFatal("Legacy data");

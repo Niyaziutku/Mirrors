@@ -3,12 +3,12 @@ void fetchCover(Str id, bool automatic = false, Str name = {}, Str appId = {}) {
         return;
     if (name.isEmpty()) name = games[id].name;
     loadingCovers.insert(id);
-    auto p = new QProcess(this);
+    auto p = worker(45000);
     connect(p, &QProcess::finished, this, [=, this](int code) {
         auto bytes = p->readAllStandardOutput();
         loadingCovers.remove(id);
         p->deleteLater();
-        if (!games.contains(id))
+        if (closing || p->property("cancelled").toBool() || !games.contains(id))
             return;
         if (!code && bytes.startsWith('{') && appId.isEmpty()) {
             if (automatic) return;
@@ -247,6 +247,7 @@ void settingsPanel() {
     list->setMinimumContentsLength(26);
     list->setMaxVisibleItems(18);
     auto install = button(t("İndir", "Download"), [] {}, "primary");
+    install->setObjectName("installRunner");
     install->setEnabled(false);
     auto row = line();
     row->addWidget(list, 1);
@@ -255,6 +256,24 @@ void settingsPanel() {
     auto progress = new QProgressBar;
     progress->hide();
     pl->addWidget(progress);
+    auto cancel = button(t("İşlemi iptal et", "Cancel operation"), [] {});
+    cancel->setObjectName("cancelOperation");
+    cancel->hide();
+    pl->addWidget(cancel);
+    auto track = [=,this,&d](QProcess *proc) {
+        cancel->show();
+        connect(cancel,&QPushButton::clicked,proc,[this,proc]{cancelWorker(proc);});
+        connect(&d,&QDialog::finished,proc,[this,proc]{cancelWorker(proc);});
+        connect(proc,&QProcess::finished,cancel,&QPushButton::hide);
+        connect(proc,&QProcess::errorOccurred,&d,[=](auto error){
+            if (error != QProcess::FailedToStart) return;
+            cancel->hide();
+            sync->setEnabled(true);
+            list->setEnabled(true);
+            filter->setEnabled(true);
+            progress->hide();
+        });
+    };
     auto status = label("", "muted");
     status->setWordWrap(true);
     pl->addWidget(status);
@@ -338,6 +357,10 @@ void settingsPanel() {
                          "Valve Experimental · Online (SteamCMD)");
             else if (current.contains(key))
                 text += t("  ·  Kurulu", "  ·  Installed");
+            else if (item["state"] == "update")
+                text += t("  ·  Güncelleme var", "  ·  Update available");
+            else if (item["state"] == "unknown")
+                text += t("  ·  Eski derleme bilinmiyor, ayrı kopya", "  ·  Unknown old build, separate copy");
             else if (source == "local")
                 text += t("  ·  Yerel Steam", "  ·  Local Steam");
             else
@@ -356,7 +379,10 @@ void settingsPanel() {
         progress->hide();
         status->setText(
             t("Yerel Steam, Pacman ve GitHub taranıyor…", "Checking local Steam, Pacman and GitHub…"));
-        auto proc = new QProcess(this);
+        auto proc = worker(90000);
+        track(proc);
+        list->setProperty("catalog", QJsonArray{});
+        fill();
         auto readCatalog = [=] {
             while (proc->canReadLine()) {
                 auto doc = QJsonDocument::fromJson(proc->readLine());
@@ -371,6 +397,11 @@ void settingsPanel() {
         connect(proc, &QProcess::finished, &d, [=, this](int rc) {
             readCatalog();
             sync->setEnabled(true);
+            if (proc->property("cancelled").toBool()) {
+                available();
+                status->setText(t("Yenileme iptal edildi.", "Refresh cancelled."));
+                return;
+            }
             available();
             status->setText(
                 rc ? t("Bazı kaynaklara ulaşılamadı. Yerel sürümler kullanılabilir.",
@@ -390,7 +421,8 @@ void settingsPanel() {
             return;
         auto item = list->currentData().toJsonObject();
         auto kind = item["source"].toString();
-        auto proc = new QProcess(this);
+        auto proc = worker(1900000);
+        track(proc);
         installer = proc;
         proc->setProperty("key", item["key"].toString());
         progress->show();
@@ -419,8 +451,7 @@ void settingsPanel() {
                 status->setText(t("Doğrulanıyor ve hazırlanıyor…", "Verifying and preparing…"));
         });
         connect(proc, &QProcess::finished, this, [=, this](int rc) {
-            installer = nullptr;
-            proc->deleteLater();
+            if (proc->property("cancelled").toBool()) return;
             note(rc ? t("Kurulum başarısız.", "Install failed.")
                     : proc->property("key").toString() + t(" hazır.", " ready."));
         });
@@ -430,7 +461,10 @@ void settingsPanel() {
             filter->setEnabled(true);
             fill();
             Str runner = proc->property("key").toString();
-            if (!rc && runners().contains(runner)) {
+            if (proc->property("cancelled").toBool()) {
+                progress->hide();
+                status->setText(t("İptal edildi. Önceki sürüm korundu.", "Cancelled. Previous version kept."));
+            } else if (!rc && runners().contains(runner)) {
                 progress->setValue(100);
                 def->clear();
                 def->addItems(runners());
