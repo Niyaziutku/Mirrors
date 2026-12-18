@@ -268,13 +268,23 @@ class Hub : public QWidget {
         auto db = QJsonDocument::fromJson(f.readAll()).object();
         if (db["format"].toInt() != 1)
             throw std::runtime_error("Invalid library.json");
+        for (auto name : {"settings", "couch", "sources", "emulators", "controls", "profiles"})
+            if (db.contains(name) && !db.value(name).isObject())
+                throw std::runtime_error("Invalid library settings");
         settings = db.value("settings").toObject();
         couch = db.value("couch").toObject();
         sources = db.value("sources").toObject();
         emulators = db.value("emulators").toObject();
         controls = db.value("controls").toObject();
-        if (!db["boxes"].isArray() || !db["games"].isArray() ||
-            (db.contains("profiles") && !db["profiles"].isObject()))
+        for (auto it = sources.constBegin(); it != sources.constEnd(); ++it) {
+            auto entry = it.value().toObject();
+            auto platform = entry["source"].toString(), target = entry["target"].toString();
+            if (it.key() != sourceKey(platform, target) ||
+                (clientArgs(platform, target).isEmpty() &&
+                 (!QFileInfo(target).isAbsolute() || !romType(platform, target))))
+                throw std::runtime_error("Invalid source record");
+        }
+        if (!db["boxes"].isArray() || !db["games"].isArray())
             throw std::runtime_error("Invalid library collections");
         profiles = db.value("profiles").toObject();
         for (auto it = profiles.constBegin(); it != profiles.constEnd(); ++it)
@@ -292,7 +302,9 @@ class Hub : public QWidget {
             Game g{o["id"].toString(),  o["name"].toString(),     o["file"].toString(), o["box"].toString(),
                    o["hot"].toString(), o["seconds"].toInteger(), o["last"].toInteger()};
             g.launchOptions = readOptions(o.value("launch"));
-            if (!validId(g.id) || games.contains(g.id) || !boxes.contains(g.box))
+            if (!validId(g.id) || games.contains(g.id) || !boxes.contains(g.box) ||
+                !QFileInfo(g.file).isAbsolute() || !g.file.endsWith(".exe", Qt::CaseInsensitive) ||
+                g.file.contains(QChar::Null))
                 throw std::runtime_error("Invalid game");
             games.insert(g.id, g);
         }
@@ -312,8 +324,9 @@ class Hub : public QWidget {
                         {"last", g.last},
                         {"launch", g.launchOptions}});
         auto bytes =
-            QJsonDocument(J{{"format", 1}, {"settings", settings}, {"profiles", profiles}, {"sources", sources}, {"emulators", emulators}, {"controls", controls}, {"couch", panel >= 0 ? preview : couch},
-                            {"boxes", bs}, {"games", gs}}).toJson();
+            QJsonDocument(J{{"format", 1}, {"settings", settings}, {"profiles", profiles},
+                            {"sources", sources}, {"emulators", emulators}, {"controls", controls},
+                            {"couch", panel >= 0 ? preview : couch}, {"boxes", bs}, {"games", gs}}).toJson();
         QSaveFile f(root + "/library.json");
         if (!f.open(QIODevice::WriteOnly) || f.write(bytes) != bytes.size() || !f.commit()) {
             error(t("Kütüphane kaydedilemedi.", "Failed to save library."));

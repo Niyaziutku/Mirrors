@@ -78,6 +78,10 @@ int main(int argc, char **argv) {
 #endif
         return app.exec();
     } catch (const std::exception &e) {
+#ifdef MIRRORS_TEST
+        if (qEnvironmentVariableIsSet("MIRRORS_FIXTURE"))
+            return 1;
+#endif
         QMessageBox::critical(nullptr, "Mirrors", e.what());
         return 1;
     }

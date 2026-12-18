@@ -34,7 +34,7 @@ version=$(awk '{print $2}' "$runner/version" | sed -E 's/^cachyos-([0-9.]+)-([0-
 if [[ $# -gt 0 ]]; then
   binary=$(realpath "$1")
 else
-  cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DMIRRORS_TEST=OFF
+  cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DMIRRORS_TEST=OFF -DMIRRORS_NATIVE_PREVIEW=OFF
   cmake --build build
   binary="$PWD/build/mirrors"
 fi

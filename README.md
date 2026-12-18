@@ -13,16 +13,15 @@ Dolphin’de bir `.exe` dosyasına çift tıkla. Mirrors ilk açılışta o dosy
 *Örnek kütüphanede altı uygulama beş prefix kullanıyor. Outpost ve Mod aynı kartta.*
 
 ## main dalındaki yenilikler
-- **Kaynaklar → Tuşlar** tam ekran için kart ve kumanda modeline göre tuş ataması, çubuk seçimi ve ölü bölge ayarı sunar.
-- **Emülatörler** yerel mGBA ve uyumlu Ryujinx sürümlerine oyun yolu iletir. Gerçek oyun doğrulaması henüz yok.
+
+[Değişiklikler](CHANGELOG.md) · [Başlatma kılavuzu](docs/guide.tr.md#başlatma-seçenekleri-main) · [Tema hazırlama](docs/themes.md)
+
+- **Başlatma seçenekleri** ile her EXE için argüman, çalışma dizini, ortam değişkenleri ve Proton seçeneklerini kaydet. Dört hazır şablonu kullanabilir veya kendi şablonunu oluşturabilirsin. Şablonlar bağımlılık kurmaz.
+- **F11** ile tam ekran kütüphaneye gir. **F2** ile Drift ve Pop temalarını önizle, sesi ve açılış modunu ayarla.
 - **Kaynaklar** yerel Steam, Heroic GOG ve Epic oyunlarını listeler ve başlatmayı istemciye devreder. Hesap eşitlemesi yoktur.
-- [Windows x64 önizlemesi](docs/windows.md) ayrı bir hedefte derlenir. Yerel EXE ve istemci üzerinden oyun başlatmayı kapsar.
-
-- **F11** ile tam ekran kütüphaneye gir. F2 ile Drift ve Pop temalarını önizle, sesi ve açılış modunu ayarla. [Tema kılavuzu](docs/themes.md)
-
-[Değişiklikler](CHANGELOG.md) · [Başlatma kılavuzu](docs/guide.tr.md#başlatma-seçenekleri-main)
-
-- **Başlatma seçenekleri** ile her EXE için argüman, çalışma dizini, ortam değişkeni ve Proton seçenekleri kaydet. Dört hazır şablon veya kendi ayarlarınla yeni kartlar oluştur. Şablonlar bağımlılık kurmaz.
+- **Kaynaklar → Emülatörler** yerel mGBA ve uyumlu Ryujinx sürümlerine oyun yolu iletir. Gerçek oyun doğrulaması henüz yok.
+- **Kaynaklar → Tuşlar** tam ekran için kart ve kumanda modeline göre tuş ataması, çubuk seçimi ve ölü bölge ayarı sunar.
+- [Windows x64 önizlemesi](docs/windows.md) ayrı bir hedefte yerel EXE ve istemci başlatmayı kapsar. Windows üzerinde doğrulama bekliyor.
 
 Bu özellikler v1.0.0 paketinde yok. Geliştirme sürümü için aşağıdaki kaynak kurulumunda `--branch v1.0.0` yerine `--branch main` kullan. Mevcut kütüphaneyi eski sürümle açmadan önce yedekle. Eski sürüm yeni alanları kaydetmez.
 
@@ -127,7 +126,7 @@ cmake --build build
 bash tests/smoke.sh
 ```
 
-Test geçici bir dizinde altı örnek kayıt oluşturur. Taşıma, ortak prefixi silmeye karşı koruma ve tekrar ekleme davranışını sınar. Windows programı çalıştırmaz. Normal kullanım için kurucuyu kullan. Uygulama veri kökünü kendi `bin/` klasörünün üst dizininden belirler.
+Testler geçici dizinlerde örnek kayıtlar, sahte istemciler, sanal SDL kumandası ve sanal ses aygıtı kullanır. Gerçek oyun başlatmaz. main dalındaki başlatma seçenekleri için `systemd-run --expand-environment=no` destekleyen bir systemd sürümü gerekir. Normal kullanım için kurucuyu kullan. Uygulama veri kökünü kendi `bin/` klasörünün üst dizininden belirler.
 
 ## Dosyalar ve sorun giderme
 

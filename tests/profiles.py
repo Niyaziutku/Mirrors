@@ -60,3 +60,12 @@ print(json.dumps([sys.argv[1:], os.getcwd(), {k:os.getenv(k) for k in (
     assert data == dict(GAME_TEST='one=two three', DXVK_HUD='fps', WINEPREFIX=str(root / 'prefixes/old'),
                         PROTONPATH=str(root / 'runners/Mock'), PROTON_NO_FSYNC='1', PROTON_USE_WINED3D='1')
     print('PASS legacy, 4 templates, UI save/apply, prefix seeding, move, 8 invalid env, 2 invalid cwd, missing tool, wrapper order, malformed settings, 2 EXE launches')
+
+    for update in ({'format':2}, {'profiles':[]}, {'settings':True}, {'sources':{'bad':{}}},
+                   {'games':[original['games'][0]|{'launch':{'args':123}}]},
+                   {'games':original['games']*2}, {'boxes':original['boxes']*2}):
+        broken=json.dumps(original|update)
+        library.write_text(broken)
+        rc=subprocess.run([app,exe],env=env,timeout=5).returncode
+        assert rc==1 and library.read_text()==broken
+    print('PASS 7 malformed-library cases rejected without rewrite')
