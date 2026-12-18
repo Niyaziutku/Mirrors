@@ -12,6 +12,14 @@ Dolphin’de bir `.exe` dosyasına çift tıkla. Mirrors ilk açılışta o dosy
 
 *Örnek kütüphanede altı uygulama beş prefix kullanıyor. Outpost ve Mod aynı kartta.*
 
+## main dalındaki yenilikler
+
+[Değişiklikler](CHANGELOG.md) · [Başlatma kılavuzu](docs/guide.tr.md#başlatma-seçenekleri-main)
+
+- **Başlatma seçenekleri** ile her EXE için argüman, çalışma dizini, ortam değişkeni ve Proton seçenekleri kaydet. Dört hazır şablon veya kendi ayarlarınla yeni kartlar oluştur. Şablonlar bağımlılık kurmaz.
+
+Bu özellikler v1.0.0 paketinde yok. Geliştirme sürümü için aşağıdaki kaynak kurulumunda `--branch v1.0.0` yerine `--branch main` kullan. Mevcut kütüphaneyi eski sürümle açmadan önce yedekle. Eski sürüm yeni alanları kaydetmez.
+
 ## Kurulum
 
 **v1.0.0** için hedef sistem güncel CachyOS x86-64, KDE Plasma 6 ve çalışan bir systemd kullanıcı oturumudur. CachyOS ve multilib depoları etkin olmalı. Kartına uygun Vulkan sürücülerini ve 32 bit oyunlar için bunların 32 bit karşılıklarını kur. Proton, UMU çalışma ortamı ve prefixler için birkaç GB boş alan ayır.

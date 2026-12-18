@@ -29,3 +29,13 @@ CachyOS ve KDE Plasma 6 için bağımsız Proton kütüphanesi. C++20, Qt 6, KDE
 ## Dosyalar ve gizlilik
 
 Çalışma alanı ~/.Mirrors içindedir. bin uygulamayı, runners bağımsız Proton kopyalarını, data/umu çalışma ortamını, prefixes oyun ortamlarını, logs her uygulamanın son günlüğünü, art kapakları ve library.json kütüphane kayıtlarını tutar. KDE menü girdisi, dosya ilişkilendirmesi ve global kısayollar masaüstünün standart konumlarındadır. Pacman üzerinden CachyOS paket bilgisi okunur. Sistem paketleri değiştirilmez. Oyun exe dosyaları ve çalışma dizinleri uygulamaların normal dosya erişimine açıktır. Ayrı prefix bir güvenlik sınırı sağlamaz.
+
+## Başlatma seçenekleri (main)
+
+**Sağ tık → Başlatma seçenekleri** veya **Düzenle → Başlatma seçenekleri** seç. Ortak prefixte önce istediğin EXE’yi seç. **Uygula** formu doldurur, **Kaydet** seçili EXE’yi günceller. İsteğe bağlı ad alanını doldurursan aynı ayarları başka kartlarda seçebilirsin. Aynı adlı şablonun üstüne yazmak onay ister. Daha önce uygulanan kopyalar değişmez.
+
+- Varsayılan tüm ek seçenekleri temizler. Oyun DXVK’de FPS gösterir. Eski oyun WineD3D/OpenGL kullanır. Uygulama DXVK üzerinden 30 FPS sınırı ister. DXVK kullanmayan programlarda gösterge ve sınır etkisizdir.
+- **Boş prefix** oluştururken veya **Prefix ayarları** içinde şablon seçersen yalnızca bundan sonra eklediğin EXE’lere kopyalanır. Taşınan EXE kendi ayarlarını korur. Şablonlar bağımlılık kurmaz, Windows dosyalarını klonlamaz ve Proton sürümünü değiştirmez.
+- Satır başına bir argüman yaz. Örneğin ilk satıra `-profile`, ikinciye `Player One` yaz. Boş satırlar atlanır. Tırnak, `%command%`, `$HOME` ve kabuk karakterleri olduğu gibi aktarılır. Çalışma dizinini boş bırakırsan EXE’nin klasörü kullanılır. Şablonda mutlak bir dizin varsa başka oyuna uyguladıktan sonra kontrol et.
+- Ortamda her satıra tek bir `AD=değer` yaz. İzinli adlar `GAME_*`, `APP_*` (büyük harf, rakam ve alt çizgi), `DXVK_HUD`, `DXVK_FRAME_RATE`, `DXVK_LOG_LEVEL`, `DXVK_STATE_CACHE`, `VKD3D_DEBUG`, `WINEDEBUG`, `SDL_AUDIODRIVER`, `SDL_VIDEODRIVER`, `LANG`, `LC_ALL`, `TZ`, `MESA_VK_WSI_PRESENT_MODE` ve `vblank_mode`. Örneğin `DXVK_HUD=fps`. Değerler library.json içinde düz metindir. Parola veya anahtar girme.
+- **Proton ve araçlar** WineD3D, FSync kapatma ve Proton günlüğü seçeneklerini sunar. Destek Proton sürümüne bağlıdır. Gamescope, GameMode ve MangoHud sırasıyla `/usr/bin/gamescope --`, `/usr/bin/gamemoderun` ve `/usr/bin/mangohud` ile UMU’yu sarar. Eksik seçili araç veya geçersiz dizin başlatmayı durdurur. Araç algılama yalnızca çalıştırılabilir dosyayı doğrular. Steam ayarları değişmez.

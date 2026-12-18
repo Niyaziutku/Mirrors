@@ -128,10 +128,12 @@ static QPixmap scaledArt(Str path, QSize s) {
 struct Box {
     Str id, name, runner;
     bool trash = false;
+    J defaults{};
 };
 struct Game {
     Str id, name, file, box, hot;
     qint64 seconds = 0, last = 0;
+    J launchOptions{};
 };
 struct Session {
     QProcess *proc;
@@ -147,7 +149,7 @@ class Hub : public QWidget {
     QMap<Str, Session> jobs;
     QMap<Str, QAction *> bindings;
     QMap<Str, Str> chosen;
-    J settings;
+    J settings, profiles;
     Str selected, query;
     bool trash = false, closing = false;
     int sortBy = 0, cols = 0;
@@ -174,6 +176,9 @@ class Hub : public QWidget {
         QDir d(root);
         for (auto sub : {"prefixes", "logs", "art", "runners", "data", "cache", "config", "state", "games"})
             d.mkpath(sub);
+#ifdef MIRRORS_TEST
+        testing |= qEnvironmentVariableIsSet("MIRRORS_FIXTURE");
+#endif
         load();
         base = vbox(this, 0);
         base->setSpacing(0);
@@ -259,10 +264,17 @@ class Hub : public QWidget {
         if (db["format"].toInt() != 1)
             throw std::runtime_error("Invalid library.json");
         settings = db.value("settings").toObject();
+        if (!db["boxes"].isArray() || !db["games"].isArray() ||
+            (db.contains("profiles") && !db["profiles"].isObject()))
+            throw std::runtime_error("Invalid library collections");
+        profiles = db.value("profiles").toObject();
+        for (auto it = profiles.constBegin(); it != profiles.constEnd(); ++it)
+            readOptions(it.value());
         for (auto v : db.value("boxes").toArray()) {
             J o = v.toObject();
             Box b{o["id"].toString(), o["name"].toString(), o["runner"].toString(), o["trash"].toBool()};
-            if (!validId(b.id))
+            b.defaults = readOptions(o.value("defaults"));
+            if (!validId(b.id) || boxes.contains(b.id))
                 throw std::runtime_error("Invalid prefix");
             boxes.insert(b.id, b);
         }
@@ -270,7 +282,8 @@ class Hub : public QWidget {
             J o = v.toObject();
             Game g{o["id"].toString(),  o["name"].toString(),     o["file"].toString(), o["box"].toString(),
                    o["hot"].toString(), o["seconds"].toInteger(), o["last"].toInteger()};
-            if (!validId(g.id) || !boxes.contains(g.box))
+            g.launchOptions = readOptions(o.value("launch"));
+            if (!validId(g.id) || games.contains(g.id) || !boxes.contains(g.box))
                 throw std::runtime_error("Invalid game");
             games.insert(g.id, g);
         }
@@ -278,7 +291,8 @@ class Hub : public QWidget {
     bool save() {
         QJsonArray bs, gs;
         for (auto &b : boxes)
-            bs.append(J{{"id", b.id}, {"name", b.name}, {"runner", b.runner}, {"trash", b.trash}});
+            bs.append(J{{"id", b.id}, {"name", b.name}, {"runner", b.runner}, {"trash", b.trash},
+                        {"defaults", b.defaults}});
         for (auto &g : games)
             gs.append(J{{"id", g.id},
                         {"name", g.name},
@@ -286,9 +300,11 @@ class Hub : public QWidget {
                         {"box", g.box},
                         {"hot", g.hot},
                         {"seconds", g.seconds},
-                        {"last", g.last}});
+                        {"last", g.last},
+                        {"launch", g.launchOptions}});
         auto bytes =
-            QJsonDocument(J{{"format", 1}, {"settings", settings}, {"boxes", bs}, {"games", gs}}).toJson();
+            QJsonDocument(J{{"format", 1}, {"settings", settings}, {"profiles", profiles},
+                            {"boxes", bs}, {"games", gs}}).toJson();
         QSaveFile f(root + "/library.json");
         if (!f.open(QIODevice::WriteOnly) || f.write(bytes) != bytes.size() || !f.commit()) {
             error(t("Kütüphane kaydedilemedi.", "Failed to save library."));
@@ -346,6 +362,7 @@ class Hub : public QWidget {
                 games[it.key()].seconds += it->clock.restart() / 1000;
             }
     }
+#include "profiles.inc"
 #include "engine.inc"
 #include "library.inc"
 #include "settings.inc"

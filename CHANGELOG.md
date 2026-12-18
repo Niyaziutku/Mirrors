@@ -1,0 +1,10 @@
+# Mirrors
+
+## main · Henüz yayımlanmadı / Unreleased
+
+- EXE başına düz argümanlar, çalışma dizini, doğrulanan ortam adları, Proton anahtarları ve isteğe bağlı araçlar. Dört hazır şablon ve adlandırılmış kullanıcı profilleri. Eski format 1 kayıtları ek seçenek olmadan açılır.
+- Per-EXE literal arguments, working directory, validated environment names, Proton switches and optional tools. Four presets and named snapshots. Existing format 1 entries keep their defaults.
+
+## v1.0.0
+
+[İlk genel sürüm / Initial public release](https://github.com/Niyaziutku/Mirrors/releases/tag/v1.0.0)

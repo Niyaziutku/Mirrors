@@ -6,6 +6,8 @@ Mirrors is a standalone Proton launcher for CachyOS x86-64 and KDE Plasma 6. Ope
 
 ![Sample library with a shared prefix for a game and its mod manager](library.png)
 
+**Development branch** · [Changes](../CHANGELOG.md). Use `--branch main` in the clone command for unreleased features. Back up your library before switching versions. The old release drops newer fields when saving.
+
 ## Install from source
 
 Use a Plasma 6 session with systemd user services, the CachyOS and multilib repositories, and Vulkan drivers for your GPU including 32-bit support where needed. The first command also updates your system. Review the package transaction before accepting it.
@@ -40,3 +42,11 @@ Logs live in `~/.Mirrors/logs`. Remove private paths before filing an [issue](ht
 ## Development
 
 Build with a C++20 compiler, CMake 3.22+, Ninja, Qt 6 Widgets/Network/SVG, KF6 GlobalAccel and SDL 3. Python 3.11+ handles network jobs. Run `bash tests/smoke.sh` for an isolated, offscreen library test using empty EXE fixtures. Third-party dependencies retain their own licenses.
+
+## Launch profiles on main
+
+Right-click a card → **Launch options**. Select an EXE first on shared cards. Choose a template and **Apply** to fill the form, then **Save**. Enter an optional name to reuse it on another card. Replacing a named template needs confirmation. Copies already applied remain independent. Empty prefix and Prefix settings can seed newly added EXEs. Templates install no dependencies and clone no files.
+
+Default clears extra options. Game requests a DXVK FPS counter, Legacy game uses WineD3D and Application requests a 30 FPS DXVK cap. DXVK settings only affect DXVK applications. Each nonempty argument line becomes one literal argument, including spaces. No shell, quoting or Steam placeholder expansion. The working directory defaults to the EXE directory. Check any copied absolute path. Enter one NAME=value per line using the [supported names](guide.tr.md#başlatma-seçenekleri-main), e.g. `GAME_MODE=practice`. Do not store secrets in this plaintext file.
+
+**Proton and tools** offers WineD3D, disabling FSync and Proton logs. Checked wrappers run in the order Gamescope → GameMode → MangoHud → UMU. A missing executable under `/usr/bin` or invalid directory blocks launch. Presence does not guarantee driver or session compatibility. Steam settings stay untouched.

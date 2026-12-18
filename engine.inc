@@ -64,14 +64,20 @@ void detect(Str b) {
             if (list->item(i)->checkState() == Qt::Checked)
                 add(list->item(i)->data(Qt::UserRole).toString(), b, false);
 }
-Str makeBox(Str name) {
+Str makeBox(Str name, J defaults = {}) {
+    LaunchPlan plan;
+    auto problem = makePlan(defaults, plan);
+    if (!problem.isEmpty()) {
+        error(problem);
+        return {};
+    }
     Str b = slug(name);
     auto path = pref(b);
     if (canonical(root + "/prefixes") != root + "/prefixes" || !QDir().mkdir(path)) {
         error(t("Prefix oluşturulamadı.", "Could not create prefix."));
         return {};
     }
-    boxes.insert(b, Box{b, name, standard(), false});
+    boxes.insert(b, Box{b, name, standard(), false, defaults});
     return b;
 }
 Str add(Str path, Str b = {}, bool play = true) {
@@ -124,7 +130,7 @@ Str add(Str path, Str b = {}, bool play = true) {
     if (!boxes.contains(b) || boxes[b].trash)
         return {};
     Str id = uid();
-    games.insert(id, Game{id, name, file, b, {}});
+    games.insert(id, Game{id, name, file, b, {}, 0, 0, boxes[b].defaults});
     selected = b;
     chosen[b] = id;
     trash = false;
@@ -145,7 +151,7 @@ void stopScopes(Str b) {
     // Only transient scopes created by this instance for this exact prefix.
     QProcess p;
     p.setStandardErrorFile(QProcess::nullDevice());
-    p.start("/usr/bin/systemctl", QStringList{"--user", "stop", "--no-block"} + units);
+    p.start(toolPath("systemctl"), QStringList{"--user", "stop", "--no-block"} + units);
     p.waitForFinished(1800);
 }
 void stop(Str b) {
@@ -214,6 +220,12 @@ void launch(Str id, Str configBox = {}) {
             t("Dosya bulunamadı. Düzenle ile yeni konumunu seç.", "File missing. Use Edit to locate it."));
         return;
     }
+    LaunchPlan plan;
+    auto problem = makePlan(config ? J{} : games[id].launchOptions, plan);
+    if (!problem.isEmpty()) {
+        error(problem);
+        return;
+    }
     bool shared = busy(b);
     if (!shared)
         before[b] = scan(b);
@@ -237,8 +249,10 @@ void launch(Str id, Str configBox = {}) {
     env.insert("UMU_RUNTIME_UPDATE", flag("runtimeUpdates") ? "1" : "0");
     if (shared || members(b).size() > 1)
         env.insert("UMU_CONTAINER_NSENTER", "1");
+    for (auto it = plan.vars.cbegin(); it != plan.vars.cend(); ++it)
+        env.insert(it.key(), it.value());
     proc->setProcessEnvironment(env);
-    proc->setWorkingDirectory(config ? pref(b) : QFileInfo(file).absolutePath());
+    proc->setWorkingDirectory(config ? pref(b) : plan.cwd.isEmpty() ? QFileInfo(file).absolutePath() : plan.cwd);
     Str unit = "mirrors-" + b + "-" + uid() + ".scope";
     proc->setProcessChannelMode(QProcess::MergedChannels);
     proc->setStandardOutputFile(root + "/logs/" + id + ".log");
@@ -253,8 +267,10 @@ void launch(Str id, Str configBox = {}) {
     scopes[b] << unit;
     if (!config)
         games[id].last = QDateTime::currentMSecsSinceEpoch();
-    proc->start("/usr/bin/systemd-run", {"--user", "--scope", "--collect", "--quiet", "--unit=" + unit,
-                                         "--", "/usr/bin/umu-run", file});
+    QStringList command{"--user", "--scope", "--collect", "--quiet", "--expand-environment=no",
+                        "--unit=" + unit, "--"};
+    command << plan.wrappers << toolPath("umu-run") << file << plan.args;
+    proc->start(toolPath("systemd-run"), command);
     commit();
     note(t("Başlatılıyor  ·  ", "Launching  ·  ") + (config ? "Winecfg" : games[id].name) + "   /   " +
          boxes[b].runner);

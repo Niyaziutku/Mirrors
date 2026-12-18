@@ -48,6 +48,7 @@ void editGame(Str id) {
                       "muted");
     hint->setWordWrap(true);
     l->addWidget(hint);
+    l->addWidget(button(t("Başlatma seçenekleri…", "Launch options…"), [&, id] { launchEditor(id); }));
     l->addWidget(button(
         t("Kaydet", "Save"),
         [&] {
@@ -98,6 +99,12 @@ void editBox(Str b) {
     run->setEnabled(!busy(b));
     l->addWidget(label(t("Bu prefixin Proton sürümü", "Proton for this prefix")));
     l->addWidget(run);
+    auto seed = templates(true);
+    seed->setItemData(0, boxes[b].defaults);
+    seed->setEnabled(!busy(b));
+    l->addWidget(label(t("Yalnızca bundan sonra eklenecek EXE’ler", "Only for EXEs added from now on")));
+    l->addWidget(seed);
+    l->addWidget(templateHint());
     auto loc = label(pref(b), "muted");
     loc->setWordWrap(true);
     loc->setTextInteractionFlags(Qt::TextSelectableByMouse);
@@ -118,6 +125,16 @@ void editBox(Str b) {
         [&] {
             if (name->text().trimmed().isEmpty() || !boxes.contains(b))
                 return;
+            if (!busy(b) && seed->currentIndex() > 0) {
+                auto defaults = seed->currentData().toJsonObject();
+                LaunchPlan plan;
+                auto problem = makePlan(defaults, plan);
+                if (!problem.isEmpty()) {
+                    error(problem);
+                    return;
+                }
+                boxes[b].defaults = defaults;
+            }
             boxes[b].name = name->text().simplified();
             if (!busy(b) && !run->currentText().isEmpty())
                 boxes[b].runner = run->currentText();
@@ -135,12 +152,27 @@ void chooseFile(Str b = {}) {
         add(path, b, false);
 }
 void newBox() {
-    bool ok = false;
-    auto name = QInputDialog::getText(this, t("Boş prefix", "Empty prefix"), t("Bir ad ver", "Name"),
-                                      QLineEdit::Normal, {}, &ok)
-                    .simplified();
-    if (ok && !name.isEmpty()) {
-        selected = makeBox(name.left(80));
+    QDialog d(this);
+    d.setWindowTitle(t("Boş prefix", "Empty prefix"));
+    d.setMinimumWidth(455);
+    auto layout = vbox(&d);
+    auto name = new QLineEdit;
+    name->setPlaceholderText(t("Prefix adı", "Prefix name"));
+    name->setMaxLength(80);
+    layout->addWidget(name);
+    auto seed = templates();
+    layout->addWidget(seed);
+    layout->addWidget(templateHint());
+    layout->addWidget(button(t("Oluştur", "Create"), [&] {
+        if (name->text().simplified().isEmpty())
+            return;
+        auto b = makeBox(name->text().simplified(), seed->currentData().toJsonObject());
+        if (b.isEmpty())
+            return;
+        selected = b;
+        d.accept();
+    }, "primary"));
+    if (d.exec() == QDialog::Accepted) {
         trash = false;
         search->clear();
         commit();
@@ -207,6 +239,11 @@ bool moveGame(Str id, Str b) {
             return false;
         }
         next = to + g.file.mid(from.size());
+    }
+    if (!from.isEmpty()) {
+        auto cwd = g.launchOptions["cwd"].toString();
+        if (cwd == from || inside(cwd, from))
+            games[id].launchOptions["cwd"] = to + cwd.mid(from.size());
     }
     games[id].file = next;
     games[id].box = b;

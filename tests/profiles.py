@@ -1,0 +1,62 @@
+"""Run a test-only Mirrors binary via the normal EXE entry point, with scoped process doubles."""
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+from shutil import copy2
+
+with tempfile.TemporaryDirectory() as td:
+    root = Path(td)
+    for name in ('bin', 'tools', 'samples', 'test dir', 'runners/Mock', 'prefixes/old'):
+        (root / name).mkdir(parents=True)
+    app = root / 'bin/mirrors'
+    copy2(sys.argv[1], app)
+    exe = root / 'samples' / 'My Game.exe'
+    for name in (exe.name, 'Other.exe', 'Third.exe'):
+        (root / 'samples' / name).touch()
+    library = root / 'library.json'
+    original = dict(format=1, settings={'lang': 1},
+                    boxes=[dict(id='old', name='Old', runner='Mock', trash=False)],
+                    games=[dict(id='legacy', name='Game', file=str(exe), box='old',
+                                seconds=123, last=42, hot='')])
+    library.write_text(json.dumps(original))
+    tools = root / 'tools'
+    for name in ('gamescope', 'mangohud', 'systemctl', '../runners/Mock/proton'):
+        (tools / name).symlink_to('/usr/bin/true')
+    (tools / 'systemd-run').write_text('''#!/usr/bin/python3
+import os, sys
+assert "--expand-environment=no" in sys.argv
+command = sys.argv[sys.argv.index("--")+1:]
+os.execv(command[0], command)
+''')
+    (tools / 'umu-run').write_text('''#!/usr/bin/python3
+import json, os, sys
+print(json.dumps([sys.argv[1:], os.getcwd(), {k:os.getenv(k) for k in (
+    "GAME_TEST","DXVK_HUD","WINEPREFIX","PROTONPATH","PROTON_NO_FSYNC","PROTON_USE_WINED3D")}]))
+''')
+    for name in ('systemd-run', 'umu-run'):
+        (tools / name).chmod(0o700)
+    env = dict(os.environ, QT_QPA_PLATFORM='offscreen', MIRRORS_FIXTURE='1')
+    env.pop('MIRRORS_QA', None)
+    def run(*args, **extra):
+        subprocess.run([app, *args], env=env | extra, check=True, timeout=12)
+    def results():
+        return json.loads((root / 'logs/legacy.log').read_text())
+    run(exe)
+    argv, cwd, data = results()
+    assert argv == [str(exe)] and cwd == str(exe.parent) and not data['GAME_TEST']
+    # Restore the pre-profile fixture for UI migration and save/apply checks.
+    library.write_text(json.dumps(original))
+    run(MIRRORS_QA='1')
+    saved = json.loads(library.read_text())
+    assert saved['format'] == 1 and len(saved['profiles']) == 1
+    assert all(g['launch'] == saved['profiles']['My profile'] for g in saved['games'])
+    run(exe)
+    argv, cwd, data = results()
+    assert argv == [str(exe), '-a', 'Player One', '$HOME', '$(touch BAD)', '; touch BAD', '%command%']
+    assert cwd == str(root / 'test dir') and not (Path(cwd) / 'BAD').exists()
+    assert data == dict(GAME_TEST='one=two three', DXVK_HUD='fps', WINEPREFIX=str(root / 'prefixes/old'),
+                        PROTONPATH=str(root / 'runners/Mock'), PROTON_NO_FSYNC='1', PROTON_USE_WINED3D='1')
+    print('PASS legacy, 4 templates, UI save/apply, prefix seeding, move, 8 invalid env, 2 invalid cwd, missing tool, wrapper order, malformed settings, 2 EXE launches')

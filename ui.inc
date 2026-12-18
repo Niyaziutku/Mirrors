@@ -22,10 +22,10 @@ void build() {
   #count {color:#87929e;font-size:13px;}
   #note {background:#212c31;color:%1;padding:10px 22px;}
   #status {border-top:1px solid #2b3039;background:#171b21;color:#a4afbb;padding:9px 25px;font-size:12px;}
-  QPushButton,QComboBox,QLineEdit,QKeySequenceEdit,QListWidget {border:1px solid #373e49;border-radius:8px;background:#222831;padding:8px 13px;min-height:20px;color:#f3f6fa;}
+  QPushButton,QComboBox,QLineEdit,QKeySequenceEdit,QListWidget,QPlainTextEdit {border:1px solid #373e49;border-radius:8px;background:#222831;padding:8px 13px;min-height:20px;color:#f3f6fa;}
   QKeySequenceEdit QLineEdit{padding:0px;border:0px}
-  QLineEdit,QListWidget {background:#13171c;selection-background-color:#376c65;}
-  QLineEdit:focus,QComboBox:focus,QPushButton:focus{border-color:%1;}
+  QLineEdit,QListWidget,QPlainTextEdit {background:#13171c;selection-background-color:#376c65;}
+  QPlainTextEdit:focus,QLineEdit:focus,QComboBox:focus,QPushButton:focus{border-color:%1;}
   QPushButton{font-size:13px;font-weight:630;}
   QPushButton:disabled{color:#727987;background:#23272d;}
   QPushButton:hover,QComboBox:hover{background:#303743;border-color:#545f70;}
@@ -171,6 +171,8 @@ void context(Str b, Str id) {
             });
             m.addAction(t("Dosya konumu", "Open location"),
                         [=, this] { reveal(QFileInfo(games.value(id).file).absolutePath()); });
+            auto options = m.addAction(t("Başlatma seçenekleri", "Launch options"), [=, this] { launchEditor(id); });
+            options->setEnabled(!jobs.contains(id));
             m.addAction(t("Düzenle ve kapak", "Edit and artwork"), [=, this] { editGame(id); });
             m.addAction(t("Başka prefixe taşı", "Move to prefix"), [=, this] { chooseBox(id); });
         }

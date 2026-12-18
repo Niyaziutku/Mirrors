@@ -68,6 +68,13 @@ int main(int argc, char **argv) {
 #endif
         } else
             openFiles(paths);
+#ifdef MIRRORS_TEST
+        if (qEnvironmentVariableIsSet("MIRRORS_FIXTURE") && !paths.isEmpty()) {
+            auto wait = new QTimer(&h);
+            QObject::connect(wait, &QTimer::timeout, &h, [&h] { if (h.jobs.isEmpty()) h.close(); });
+            wait->start(50);
+        }
+#endif
         return app.exec();
     } catch (const std::exception &e) {
         QMessageBox::critical(nullptr, "Mirrors", e.what());

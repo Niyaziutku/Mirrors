@@ -1,4 +1,5 @@
 QTimer::singleShot(380, &h, [&h] {
+    #include "tests/profile-ui.inc"
     auto shot = [&h](Str name) {
         qApp->processEvents();
         h.grab().save(root + "/" + name + ".png");
