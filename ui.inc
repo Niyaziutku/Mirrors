@@ -80,6 +80,9 @@ void build() {
     h->addStretch();
     auto addBtn = button(t("＋  Ekle", "＋  Add"), [this] { chooseFile(); }, "primary");
     h->addWidget(addBtn);
+    auto fullscreen = button("⛶", [this] { enterTV(); });
+    fullscreen->setToolTip(t("Tam ekran · F11", "Fullscreen · F11"));
+    h->addWidget(fullscreen);
     auto gear = button("", [this] { settingsPanel(); });
     gear->setAccessibleName(t("Ayarlar", "Settings"));
     gear->setIcon(ico("settings-configure"));
@@ -289,6 +292,7 @@ void dropEvent(QDropEvent *e) override {
 }
 int columns() const { return qMax(1, (width() - 46) / 250); }
 void resizeEvent(QResizeEvent *) override {
+    if (tv) tv->setGeometry(rect());
     if (scroll && columns() != cols)
         refresh();
 }
@@ -368,6 +372,7 @@ QWidget *details(Str b) {
     return w;
 }
 void refresh() {
+    if (tv) tv->update();
     if (!scroll)
         return;
     int oldPos = scroll->verticalScrollBar()->value();

@@ -2,6 +2,8 @@
 
 ## main · Henüz yayımlanmadı / Unreleased
 
+- Tam ekran, iki özgün tema, ses ve canlı önizleme. Fullscreen library, two themes, sound and live preview.
+
 - EXE başına düz argümanlar, çalışma dizini, doğrulanan ortam adları, Proton anahtarları ve isteğe bağlı araçlar. Dört hazır şablon ve adlandırılmış kullanıcı profilleri. Eski format 1 kayıtları ek seçenek olmadan açılır.
 - Per-EXE literal arguments, working directory, validated environment names, Proton switches and optional tools. Four presets and named snapshots. Existing format 1 entries keep their defaults.
 

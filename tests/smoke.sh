@@ -12,9 +12,17 @@ unset MIRRORS_FIXTURE MIRRORS_CATALOG MIRRORS_LIVE DBUS_SESSION_BUS_ADDRESS
 cmake -S . -B "$work/build" -G Ninja -DMIRRORS_TEST=ON -DCMAKE_BUILD_TYPE=Debug
 cmake --build "$work/build"
 cp "$work/build/mirrors" worker.py mirrors.svg "$work/app/bin/"
+cp -R themes "$work/app/"
+cp -R themes/Drift "$work/app/themes/Bad"
+mv "$work/app/themes/Bad/back.wav" "$work/escape.wav"
+ln -s "$work/escape.wav" "$work/app/themes/Bad/back.wav"
+export SDL_AUDIO_DRIVER=dummy MIRRORS_TV_TEST=1
 QT_QPA_PLATFORM=offscreen MIRRORS_QA=1 timeout 30s "$work/app/bin/mirrors"
 test -s "$work/app/library.png"
 test -s "$work/app/settings.png"
+test -s "$work/app/rail.png"
+test -s "$work/app/grid.png"
+if [[ -n ${MIRRORS_SHOTS:-} ]]; then cp "$work/app/"{rail,grid}.png "$MIRRORS_SHOTS/"; fi
 test -s "$work/app/library.json"
 echo "PASS library smoke"
 python3 -I tests/profiles.py "$work/build/mirrors"

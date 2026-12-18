@@ -1,4 +1,5 @@
 #include <unistd.h>
+#include <fcntl.h>
 #include <QtWidgets>
 #include <QtNetwork>
 #include <KGlobalAccel>
@@ -142,6 +143,7 @@ struct Session {
     bool stopping = false;
 };
 #include "art.h"
+#include "theme.inc"
 class Hub : public QWidget {
   public:
     QMap<Str, Box> boxes;
@@ -193,6 +195,7 @@ class Hub : public QWidget {
         build();
         hotkeys();
         setupGamepad();
+        new QShortcut(QKeySequence(Qt::Key_F11), this, [this] { enterTV(); });
         connect(&messageTimer, &QTimer::timeout, this, [this] {
             if (message)
                 message->hide();
@@ -208,6 +211,7 @@ class Hub : public QWidget {
         connect(&padTimer, &QTimer::timeout, this, [this] { pollPad(); });
     }
     ~Hub() {
+        if (audio) { SDL_DestroyAudioStream(audio); SDL_QuitSubSystem(SDL_INIT_AUDIO); }
         if (pad)
             SDL_CloseGamepad(pad);
         if (sdlReady)
@@ -264,6 +268,7 @@ class Hub : public QWidget {
         if (db["format"].toInt() != 1)
             throw std::runtime_error("Invalid library.json");
         settings = db.value("settings").toObject();
+        couch = db.value("couch").toObject();
         if (!db["boxes"].isArray() || !db["games"].isArray() ||
             (db.contains("profiles") && !db["profiles"].isObject()))
             throw std::runtime_error("Invalid library collections");
@@ -303,7 +308,7 @@ class Hub : public QWidget {
                         {"last", g.last},
                         {"launch", g.launchOptions}});
         auto bytes =
-            QJsonDocument(J{{"format", 1}, {"settings", settings}, {"profiles", profiles},
+            QJsonDocument(J{{"format", 1}, {"settings", settings}, {"profiles", profiles}, {"couch", panel >= 0 ? preview : couch},
                             {"boxes", bs}, {"games", gs}}).toJson();
         QSaveFile f(root + "/library.json");
         if (!f.open(QIODevice::WriteOnly) || f.write(bytes) != bytes.size() || !f.commit()) {
@@ -362,6 +367,7 @@ class Hub : public QWidget {
                 games[it.key()].seconds += it->clock.restart() / 1000;
             }
     }
+#include "lounge.inc"
 #include "profiles.inc"
 #include "engine.inc"
 #include "library.inc"

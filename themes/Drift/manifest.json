@@ -1,0 +1,6 @@
+{
+  "version": 1, "name": "Drift", "icon": "✦", "layout": "rail",
+  "background": "#060F29", "horizon": "#255C87", "accent": "#83FFF2",
+  "card": "#142540", "text": "#F1FAFF", "radius": 16,
+  "move": "move.wav", "accept": "accept.wav", "back": "back.wav"
+}

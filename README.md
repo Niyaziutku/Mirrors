@@ -14,6 +14,8 @@ Dolphin’de bir `.exe` dosyasına çift tıkla. Mirrors ilk açılışta o dosy
 
 ## main dalındaki yenilikler
 
+- **F11** ile tam ekran kütüphaneye gir. F2 ile Drift ve Pop temalarını önizle, sesi ve açılış modunu ayarla. [Tema kılavuzu](docs/themes.md)
+
 [Değişiklikler](CHANGELOG.md) · [Başlatma kılavuzu](docs/guide.tr.md#başlatma-seçenekleri-main)
 
 - **Başlatma seçenekleri** ile her EXE için argüman, çalışma dizini, ortam değişkeni ve Proton seçenekleri kaydet. Dört hazır şablon veya kendi ayarlarınla yeni kartlar oluştur. Şablonlar bağımlılık kurmaz.
@@ -134,4 +136,4 @@ Test geçici bir dizinde altı örnek kayıt oluşturur. Taşıma, ortak prefixi
 
 ## Lisans
 
-Mirrors kaynak kodu ve beraberindeki belgeler [MIT lisansı](LICENSE) ile yayımlanır. Lisans ve telif bildirimini koruyarak kullanabilir, değiştirebilir ve dağıtabilirsin. Proton, UMU, SteamCMD, Qt, KDE ve SDL kendi lisanslarına tabidir. Üçüncü taraf oyunlar ve Proton dağıtımları bu arşive dahil değildir.
+Temalardaki [sesler CC BY 3.0](themes/Drift/CREDITS.md) kapsamındadır. Mirrors kaynak kodu ve beraberindeki belgeler [MIT lisansı](LICENSE) ile yayımlanır. Lisans ve telif bildirimini koruyarak kullanabilir, değiştirebilir ve dağıtabilirsin. Proton, UMU, SteamCMD, Qt, KDE ve SDL kendi lisanslarına tabidir. Üçüncü taraf oyunlar ve Proton dağıtımları bu arşive dahil değildir.

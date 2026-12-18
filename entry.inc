@@ -68,6 +68,7 @@ int main(int argc, char **argv) {
 #endif
         } else
             openFiles(paths);
+        if (!h.testing && paths.isEmpty() && h.couch["start"].toBool()) h.enterTV();
 #ifdef MIRRORS_TEST
         if (qEnvironmentVariableIsSet("MIRRORS_FIXTURE") && !paths.isEmpty()) {
             auto wait = new QTimer(&h);

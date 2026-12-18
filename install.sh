@@ -43,6 +43,8 @@ mkdir -p "$dest"/{bin,src,runners,config,logs,data/umu,cache,prefixes,art,state}
 install -m755 "$binary" "$dest/bin/mirrors"
 install -m644 worker.py mirrors.svg "$dest/bin/"
 cp -- *.inc main.cpp art.h CMakeLists.txt worker.py mirrors.svg install.sh README.md CHANGELOG.md LICENSE "$dest/src/"
+cp -R -- themes "$dest/"
+cp -R -- themes "$dest/src/"
 cp -R -- docs tests "$dest/src/"
 cp -a --reflink=auto "$runner" "$dest/runners/$version"
 # Reuse the local UMU runtime without sharing its writable state or temporary mounts.

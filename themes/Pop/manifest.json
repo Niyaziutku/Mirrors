@@ -1,0 +1,6 @@
+{
+  "version": 1, "name": "Pop", "icon": "◆", "layout": "grid",
+  "background": "#241343", "horizon": "#843B72", "accent": "#FFDE67",
+  "card": "#562F82", "text": "#FFF9FF", "radius": 30,
+  "move": "move.wav", "accept": "accept.wav", "back": "back.wav"
+}

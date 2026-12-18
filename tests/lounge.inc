@@ -1,0 +1,37 @@
+if (qEnvironmentVariableIsSet("MIRRORS_TV_TEST")) {
+    h.enterTV();
+    auto press = [&](int key) {
+        QKeyEvent event(QEvent::KeyPress, key, Qt::NoModifier);
+        QApplication::sendEvent(h.tv, &event);
+    };
+    if (h.skin.title != "Drift" || h.shelf.size() != 6)
+        qFatal("TV start");
+    press(Qt::Key_Right);
+    auto last = h.shelf[h.cursor];
+    shot("rail");
+    press(Qt::Key_F2);
+    press(Qt::Key_Right);
+    if (h.skin.title != "Pop" || !h.skin.grid || !h.audio)
+        qFatal("Theme preview or dummy audio");
+    press(Qt::Key_Escape);
+    if (h.skin.title != "Drift")
+        qFatal("Cancel preview");
+    press(Qt::Key_F2);
+    press(Qt::Key_Right);
+    for (int i = 0; i < 5; i++)
+        press(Qt::Key_Down);
+    press(Qt::Key_Return);
+    shot("grid");
+    press(Qt::Key_Escape);
+    if (h.tv || h.selected != h.games[last].box)
+        qFatal("Desktop selection");
+    h.enterTV();
+    if (h.shelf[h.cursor] != last || h.skin.title != "Pop")
+        qFatal("TV persisted");
+    h.themeSelect("Bad");
+    if (h.skin.title != "Mirrors" || Theme{}.load("../Drift"))
+        qFatal("Theme isolation");
+    h.leaveTV();
+    fprintf(stderr,
+            "PASS TV keyboard, 2 layouts, preview/cancel, SDL dummy audio, selection, symlink/traversal\n");
+}

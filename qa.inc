@@ -94,6 +94,7 @@ QTimer::singleShot(380, &h, [&h] {
     h.selected = b;
     h.refresh();
     shot("library");
+    #include "tests/lounge.inc"
     QTimer::singleShot(180, &h, [&h] {
         auto d = h.findChild<QDialog *>();
         if (d) {
