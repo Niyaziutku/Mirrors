@@ -193,6 +193,7 @@ void sourcePanel() {
         emulatorPanel(&d);
         populate();
     }));
+    bar->addWidget(button(t("Tuşlar", "Controls"), [&]{ controlPanel(&d); }));
     bar->addStretch();
     auto play = [&] {
         if (auto row = list->currentItem())

@@ -1,5 +1,6 @@
 if (qEnvironmentVariableIsSet("MIRRORS_TV_TEST")) {
     h.enterTV();
+#include "controls.inc"
     auto press = [&](int key) {
         QKeyEvent event(QEvent::KeyPress, key, Qt::NoModifier);
         QApplication::sendEvent(h.tv, &event);

@@ -101,29 +101,33 @@ void pollPad() {
         padTimer.setInterval(pad ? 40 : 1400);
         return;
     }
-    if (!isActiveWindow() || QApplication::activeModalWidget() || (!tv && shown.isEmpty()) ||
-        padClock.elapsed() < 195)
+    if (!isActiveWindow() || QApplication::activeModalWidget())
         return;
     auto down = [&](auto key) { return SDL_GetGamepadButton(pad, key); };
+    if (tv) {
+        auto key = padAction();
+        bool repeat = key == Qt::Key_Left || key == Qt::Key_Right || key == Qt::Key_Up || key == Qt::Key_Down;
+        if (key && ((!held && padClock.elapsed()>80) || (repeat && padClock.elapsed()>195))) {
+            tvKey(key);
+            padClock.restart();
+        }
+        held = key;
+        return;
+    }
+    if (padClock.elapsed() < 195) return;
+    if (down(SDL_GAMEPAD_BUTTON_BACK)) {
+        held = true;
+        enterTV();
+        padClock.restart();
+        return;
+    }
+    if (shown.isEmpty()) return;
     int x = SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_LEFTX),
         y = SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_LEFTY);
     int step = (down(SDL_GAMEPAD_BUTTON_DPAD_LEFT) || x < -18000)   ? -1
                : (down(SDL_GAMEPAD_BUTTON_DPAD_RIGHT) || x > 18000) ? 1
-               : (down(SDL_GAMEPAD_BUTTON_DPAD_UP) || y < -18000)   ? -(tv ? 4 : cols)
-               : (down(SDL_GAMEPAD_BUTTON_DPAD_DOWN) || y > 18000)  ? (tv ? 4 : cols)
-                                                                    : 0;
-    if (!tv && down(SDL_GAMEPAD_BUTTON_BACK)) { enterTV(); padClock.restart(); return; }
-    if (tv) {
-        auto key = down(SDL_GAMEPAD_BUTTON_SOUTH) ? Qt::Key_Return :
-                   down(SDL_GAMEPAD_BUTTON_EAST) ? Qt::Key_Escape :
-                   down(SDL_GAMEPAD_BUTTON_START) ? Qt::Key_F2 : 0;
-        if (key && !held) tvKey(key);
-        held = key;
-        if (!key && step) tvKey(step == -1 ? Qt::Key_Left : step == 1 ? Qt::Key_Right :
-                                 step < 0 ? Qt::Key_Up : Qt::Key_Down);
-        if (step || key) padClock.restart();
-        return;
-    }
+               : (down(SDL_GAMEPAD_BUTTON_DPAD_UP) || y < -18000)   ? -cols
+               : (down(SDL_GAMEPAD_BUTTON_DPAD_DOWN) || y > 18000)  ? cols : 0;
     if (step) {
         navigate(step);
     } else if (down(SDL_GAMEPAD_BUTTON_SOUTH))

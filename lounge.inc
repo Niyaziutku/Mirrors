@@ -256,7 +256,7 @@ void enterTV() {
     tv = new Lounge(this);
     tv->setFocusPolicy(Qt::StrongFocus);
     tv->paint = [this](QPainter &p) { paintLounge(p); };
-    tv->key = [this](int k) { tvKey(k); };
+    tv->key = [this](int k) { if (int action = mappedKey(k)) tvKey(action); };
     tv->setGeometry(rect());
     tv->show();
     tv->raise();

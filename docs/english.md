@@ -64,3 +64,7 @@ Use F11 or controller Back to enter. Move with arrows, D-pad or left stick. A / 
 ## Emulators on main
 
 **Sources → Emulators** selects a trusted local executable and one top-level game folder per platform. **Scan and save** replaces only that platform’s index. No recursion, symlinks, archives or file moves. Start from Sources or fullscreen. The adapter passes a single absolute path to [mGBA Qt](https://manpages.ubuntu.com/manpages/jammy/man6/mgba-qt.6.html) (.gba) or a [Ryujinx build accepting positional launch paths](https://deepwiki.com/alula/Ryujinx/7.2-apphost-and-emulation-loop) (.xci, .nsp). Executable names accepted are mgba, mgba-qt, Ryujinx, Ryujinx.Ava and Ryujinx.AppImage. No actual emulator version or game has been tested. Optional file checks only inspect metadata and do not persist or forward key or firmware paths. Check installation and in-game controls inside the emulator.
+
+## Navigation bindings on main
+
+Open **Sources → Controls**. Select keyboard, all controllers, or the connected SDL controller model. Choose all titles or a single card. Record one unmodified key, pick a button or use Capture. Choose either analog stick or disable it and adjust deadzone from 10 to 95 percent. Duplicate bindings are rejected. Defaults then Save resets the profile. F11 stays reserved. Controllers with the same SDL GUID share settings. These bindings only affect Mirrors fullscreen navigation. For in-game bindings, open the emulator’s input settings.
