@@ -1,6 +1,7 @@
-void fetchCover(Str id, bool automatic = false, Str name = {}) {
+void fetchCover(Str id, bool automatic = false, Str name = {}, Str appId = {}) {
     if (loadingCovers.contains(id) || !games.contains(id))
         return;
+    if (name.isEmpty()) name = games[id].name;
     loadingCovers.insert(id);
     auto p = new QProcess(this);
     connect(p, &QProcess::finished, this, [=, this](int code) {
@@ -9,6 +10,19 @@ void fetchCover(Str id, bool automatic = false, Str name = {}) {
         p->deleteLater();
         if (!games.contains(id))
             return;
+        if (!code && bytes.startsWith('{') && appId.isEmpty()) {
+            if (automatic) return;
+            auto choices = QJsonDocument::fromJson(bytes).object();
+            QStringList labels;
+            for (auto key : choices.keys())
+                labels << choices.value(key).toString() + "  ·  Steam " + key;
+            bool ok = false;
+            auto choice = QInputDialog::getItem(this, "Steam", t("Kapağı seç", "Choose cover"),
+                                                labels, 0, false, &ok);
+            if (ok && labels.contains(choice))
+                fetchCover(id, false, name, choices.keys().at(labels.indexOf(choice)));
+            return;
+        }
         auto art = QImage::fromData(bytes);
         if (code || art.isNull()) {
             if (!automatic)
@@ -22,7 +36,7 @@ void fetchCover(Str id, bool automatic = false, Str name = {}) {
             note(t("Kapak kaydedildi.", "Cover saved."));
     });
     p->start("/usr/bin/python3",
-             {"-I", root + "/bin/worker.py", "cover", name.isEmpty() ? games[id].name : name});
+             {"-I", root + "/bin/worker.py", "cover", name, appId});
 }
 bool acceptKey(QKeySequence key, Str previous) {
     if (key.isEmpty() || key == QKeySequence(previous) || testing)

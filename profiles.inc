@@ -1,4 +1,7 @@
-// Profiles are snapshots. The prefix seeds new entries, never another EXE's live settings.
+// Empty EXE options inherit the current prefix. Explicit options replace the whole plan.
+J effectiveOptions(const Game &game) const {
+    return game.launchOptions.isEmpty() ? boxes.value(game.box).defaults : game.launchOptions;
+}
 struct LaunchPlan {
     QStringList args, wrappers;
     QMap<Str, Str> vars;
@@ -98,17 +101,21 @@ QLabel *templateHint() {
     return hint;
 }
 
-void launchEditor(Str id) {
-    if (!games.contains(id) || jobs.contains(id))
+void launchEditor(Str id, J *draft = nullptr) {
+    if (draft ? (!boxes.contains(id) || busy(id)) : (!games.contains(id) || jobs.contains(id)))
         return;
     QDialog d(this);
-    d.setWindowTitle(t("Başlatma seçenekleri · ", "Launch options · ") + games[id].name);
+    d.setWindowTitle(t("Başlatma seçenekleri · ", "Launch options · ") + (draft ? boxes[id].name : games[id].name));
     d.setMinimumWidth(570);
     auto l = vbox(&d, 16);
     l->setSpacing(9);
     auto presets = templates(true);
-    auto original = games[id].launchOptions;
-    presets->setItemData(0, original);
+    auto original = draft ? *draft : games[id].launchOptions;
+    presets->setItemData(0, draft ? original : effectiveOptions(games[id]));
+    auto scope = label(draft ? t("Prefix varsayılanı · EXE ayarları önceliklidir.", "Prefix default · EXE settings take priority.")
+                             : original.isEmpty() ? t("Prefix kullanılıyor. Kaydet bu EXE’ye özel ayar oluşturur.", "Inheriting prefix. Save creates an EXE override.")
+                                                  : t("Bu EXE kendi ayarlarını kullanıyor.", "This EXE uses its own options."), "muted");
+    l->addWidget(scope);
     auto top = line();
     top->addWidget(presets, 1);
     auto apply = button(t("Uygula", "Apply"), [] {});
@@ -198,8 +205,15 @@ void launchEditor(Str id) {
     name->setMaxLength(60);
     name->setPlaceholderText(t("İsteğe bağlı · Şablon olarak da kaydetmek için ad ver",
                                "Optional · Name this setup to also save it as a template"));
+    if (draft) name->hide();
     l->addWidget(name);
     auto actions = line();
+    if (!draft) actions->addWidget(button(t("Prefix ayarlarını kullan", "Use prefix defaults"), [&] {
+        if (!games.contains(id) || jobs.contains(id)) return;
+        games[id].launchOptions = {};
+        if (save()) d.accept();
+        else games[id].launchOptions = original;
+    }));
     actions->addStretch();
     actions->addWidget(button(t("Vazgeç", "Cancel"), [&] { d.reject(); }));
     actions->addWidget(button(
@@ -213,6 +227,11 @@ void launchEditor(Str id) {
             auto problem = makePlan(o, plan);
             if (!problem.isEmpty()) {
                 error(problem);
+                return;
+            }
+            if (draft) {
+                *draft = o;
+                d.accept();
                 return;
             }
             auto key = name->text().simplified();

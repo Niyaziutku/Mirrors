@@ -433,15 +433,16 @@ void refresh() {
     cols = columns();
     QMap<Str, qint64> usage, recent;
     int bin = 0;
+    const auto needle = searchKey(query);
     for (auto b : boxes) {
         if (b.trash)
             bin++;
         if (b.trash != trash || (!trash && !matches(b.id)))
             continue;
-        bool match = b.name.contains(query, Qt::CaseInsensitive);
+        bool match = searchKey(b.name).contains(needle);
         for (auto id : members(b.id)) {
             auto &g = games[id];
-            if (g.name.contains(query, Qt::CaseInsensitive)) {
+            if (searchKey(g.name).contains(needle)) {
                 if (!match && !query.isEmpty())
                     chosen[b.id] = id;
                 match = true;
@@ -454,7 +455,7 @@ void refresh() {
     }
     filterBox->setEnabled(!trash);
     if(!trash)for(auto id:sources.keys())
-        if(matches(id) && sourceName(id).contains(query,Qt::CaseInsensitive)) shown<<id;
+        if(matches(id) && searchKey(sourceName(id)).contains(needle)) shown<<id;
     libraryBtn->setChecked(pages->currentIndex()==0 && !trash);
     trashBtn->setChecked(pages->currentIndex()==0 && trash);
     trashBtn->setText(t("Çöp", "Trash") + (bin ? "  " + Str::number(bin) : ""));

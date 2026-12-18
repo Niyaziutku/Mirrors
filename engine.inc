@@ -130,7 +130,7 @@ Str add(Str path, Str b = {}, bool play = true) {
     if (!boxes.contains(b) || boxes[b].trash)
         return {};
     Str id = uid();
-    games.insert(id, Game{id, name, file, b, {}, 0, 0, boxes[b].defaults});
+    games.insert(id, Game{id, name, file, b, {}, 0, 0, {}});
     selected = b;
     chosen[b] = id;
     trash = false;
@@ -221,7 +221,7 @@ void launch(Str id, Str configBox = {}) {
         return;
     }
     LaunchPlan plan;
-    auto problem = makePlan(config ? J{} : games[id].launchOptions, plan);
+    auto problem = makePlan(config ? J{} : effectiveOptions(games[id]), plan);
     if (!problem.isEmpty()) {
         error(problem);
         return;

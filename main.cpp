@@ -30,6 +30,13 @@ static Str timeLabel(qint64 s) {
     return (s >= 3600 ? Str::number(s / 3600) + t(" sa ", " h ") : "") + Str::number((s / 60) % 60) +
            t(" dk", " min");
 }
+static Str searchKey(Str text) {
+    text.remove(QChar(0x2122));
+    text = text.normalized(Str::NormalizationForm_KD).toCaseFolded();
+    text.replace(QChar(0x131), 'i');
+    static const QRegularExpression separators("[^\\p{L}\\p{N}]");
+    return text.remove(separators);
+}
 static Str titleFor(Str file) {
     Str n = QFileInfo(file).completeBaseName();
     n.remove(QRegularExpression("(?i)[-_. ]+(win(32|64)|x64|x86)([-_. ]+shipping)?$"));

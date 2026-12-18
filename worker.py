@@ -2,6 +2,7 @@
 from pathlib import Path
 from urllib.request import Request, urlopen
 from urllib.parse import urlencode, urlsplit
+import unicodedata
 import hashlib, json, os, re, shutil, subprocess, sys, tempfile
 
 root = Path(__file__).resolve().parent.parent
@@ -17,16 +18,41 @@ def fetch(url, limit=2500000):
         if len(data)>limit:
             raise ValueError('Response too large')
         return data
+def words(text):
+    text = unicodedata.normalize('NFKD', text.replace('™', '')).casefold().replace('ı', 'i')
+    return ' '.join(''.join(c if c.isalnum() else ' ' for c in text
+                            if not unicodedata.category(c).startswith('M')).split())
+
+
 def normalize(text):
-    return re.sub('[^a-z0-9]', '', text.lower().replace('™','').replace('®',''))
-def cover(name):
-    # No account, API key, local path, or executable is sent.
-    if len(name)<3 or normalize(name) in ('setup','launcher','installer','game','start','uninstall'):
-        raise ValueError('No title')
-    query=urlencode(dict(term=name[:90],l='english',cc='US'))
-    results=json.loads(fetch('https://store.steampowered.com/api/storesearch/?'+query))
-    item=next(x for x in results['items'] if normalize(x['name'])==normalize(name) and x.get('type','app')=='app')
-    ident=int(item['id'])
+    return words(text).replace(' ', '')
+
+
+def candidates(name):
+    key = normalize(name)
+    if len(key) < 2 or key in ('setup','launcher','installer','game','start','uninstall'):
+        return {}
+    found = {}
+    for term in dict.fromkeys((words(name), key)):
+        query = urlencode(dict(term=term[:90], l='english', cc='US'))
+        results = json.loads(fetch('https://store.steampowered.com/api/storesearch/?'+query))
+        for item in results.get('items', []):
+            ident = str(item.get('id', ''))
+            if (item.get('type','app') == 'app' and re.fullmatch('[1-9][0-9]{0,11}', ident)
+                    and normalize(item.get('name','')) == key):
+                found[ident] = item
+        if found:
+            break
+    return found
+
+
+def cover(name, selected=''):
+    found = candidates(name)
+    if not selected and len(found) > 1:
+        tell(json.dumps({key: item['name'][:120] for key,item in found.items()}))
+        return
+    ident = selected or next(iter(found))
+    item = found[ident]
     for url in [f'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/{ident}/library_600x900.jpg',
                 f'https://cdn.akamai.steamstatic.com/steam/apps/{ident}/library_600x900.jpg',
                 item.get('tiny_image','')]:
@@ -256,4 +282,4 @@ if __name__=='__main__':
     os.umask(0o077)
     if sys.argv[1]=='catalog':catalog()
     elif sys.argv[1]=='install':install(json.loads(sys.argv[2]))
-    elif sys.argv[1]=='cover':cover(sys.argv[2])
+    elif sys.argv[1]=='cover':cover(*sys.argv[2:])

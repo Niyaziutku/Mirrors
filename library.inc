@@ -102,8 +102,20 @@ void editBox(Str b) {
     auto seed = templates(true);
     seed->setItemData(0, boxes[b].defaults);
     seed->setEnabled(!busy(b));
-    l->addWidget(label(t("Yalnızca bundan sonra eklenecek EXE’ler", "Only for EXEs added from now on")));
+    l->addWidget(label(t("Prefix varsayılanı · Özel EXE ayarları önceliklidir", "Prefix default · EXE overrides take priority")));
     l->addWidget(seed);
+    auto custom = button(t("Başlatma seçenekleri…", "Launch options…"), [&] {
+        auto draft = seed->currentData().toJsonObject();
+        launchEditor(b, &draft);
+        if (draft != seed->currentData().toJsonObject()) {
+            seed->setItemData(0, draft);
+            seed->setItemText(0, t("Özel ayarlar", "Custom settings"));
+            seed->setCurrentIndex(0);
+        }
+    });
+    custom->setObjectName("prefixLaunch");
+    custom->setEnabled(!busy(b));
+    l->addWidget(custom);
     l->addWidget(templateHint());
     auto loc = label(pref(b), "muted");
     loc->setWordWrap(true);
@@ -125,7 +137,8 @@ void editBox(Str b) {
         [&] {
             if (name->text().trimmed().isEmpty() || !boxes.contains(b))
                 return;
-            if (!busy(b) && seed->currentIndex() > 0) {
+            auto prior = boxes[b];
+            if (!busy(b)) {
                 auto defaults = seed->currentData().toJsonObject();
                 LaunchPlan plan;
                 auto problem = makePlan(defaults, plan);
@@ -138,8 +151,9 @@ void editBox(Str b) {
             boxes[b].name = name->text().simplified();
             if (!busy(b) && !run->currentText().isEmpty())
                 boxes[b].runner = run->currentText();
+            if (!save()) { boxes[b] = prior; return; }
             d.accept();
-            commit();
+            refresh();
         },
         "primary"));
     d.exec();

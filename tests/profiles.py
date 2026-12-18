@@ -14,7 +14,7 @@ with tempfile.TemporaryDirectory() as td:
     app = root / 'bin/mirrors'
     copy2(sys.argv[1], app)
     copy2("mirrors.svg",app.parent)
-    exe = root / 'samples' / 'My Game.exe'
+    exe = root / 'samples' / 'İzmir.  Oyun-1, "Test".exe'
     for name in (exe.name, 'Other.exe', 'Third.exe'):
         (root / 'samples' / name).touch()
     library = root / 'library.json'
@@ -53,7 +53,13 @@ print(json.dumps([sys.argv[1:], os.getcwd(), {k:os.getenv(k) for k in (
     run(MIRRORS_QA='1')
     saved = json.loads(library.read_text())
     assert saved['format'] == 1 and len(saved['profiles']) == 1
-    assert all(g['launch'] == saved['profiles']['My profile'] for g in saved['games'])
+    third = next(g for g in saved['games'] if g['name']=='Third')
+    assert all(g['launch'] == saved['profiles']['My profile'] for g in saved['games'] if g!=third)
+    assert third['box']=='old' and not third['launch']
+    run(third['file'])
+    argv, cwd, data = json.loads((root / ('logs/'+third['id']+'.log')).read_text())
+    assert argv == [third['file'], '-prefix test'] and data['GAME_TEST']=='prefix'
+    print("PASS prefix editor, saved inheritance, external move and EXE precedence")
     run(exe)
     argv, cwd, data = results()
     assert argv == [str(exe), '-a', 'Player One', '$HOME', '$(touch BAD)', '; touch BAD', '%command%']

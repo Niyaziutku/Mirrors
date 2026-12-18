@@ -5,6 +5,11 @@ if (qEnvironmentVariableIsSet("MIRRORS_FIXTURE")) {
         qFatal("Legacy data");
     auto path = root + "/samples/Other.exe";
     auto other = h.add(path, {}, false);
+    h.games[other].name = "İzmir.  Oyun-1, ’Test’";
+    h.search->setText("IZMIR oyun  1.test");
+    if (h.shown.size()!=1 || h.shown.first()!=h.games[other].box ||
+        searchKey("Èté") != searchKey("Été")) qFatal("Unicode search");
+    h.search->clear();
     auto form = [&](bool create) {
         QTimer::singleShot(30, &h, [&, create] {
             auto d = qobject_cast<QDialog *>(QApplication::activeModalWidget());
@@ -50,10 +55,25 @@ if (qEnvironmentVariableIsSet("MIRRORS_FIXTURE")) {
     });
     h.newBox();
     auto third = h.add(root + "/samples/Third.exe", h.selected, false);
-    if (h.games[third].launchOptions != opts)
+    if (h.effectiveOptions(h.games[third]) != opts)
         qFatal("Prefix seed");
-    if (!h.moveGame(third, legacy.box) || h.games[third].launchOptions != opts)
-        qFatal("Move");
+    auto file = h.games[third].file;
+    if (!h.moveGame(third, legacy.box) || !h.effectiveOptions(h.games[third]).isEmpty() ||
+        h.games[third].file != file || !QFileInfo::exists(file)) qFatal("Move");
+    QTimer::singleShot(30, &h, [&] {
+        auto d = QApplication::activeModalWidget();
+        QTimer::singleShot(20, &h, [&] {
+            auto options = QApplication::activeModalWidget();
+            options->findChild<QPlainTextEdit *>("args")->setPlainText("-prefix test");
+            options->findChild<QPlainTextEdit *>("env")->setPlainText("GAME_TEST=prefix");
+            options->findChild<QPushButton *>("primary")->click();
+        });
+        d->findChild<QPushButton *>("prefixLaunch")->click();
+        d->findChild<QPushButton *>("primary")->click();
+    });
+    h.editBox(legacy.box);
+    if (h.effectiveOptions(h.games[third])["args"] != "-prefix test" ||
+        h.effectiveOptions(h.games["legacy"]) != opts) qFatal("Prefix precedence");
     Hub::LaunchPlan plan;
     for (auto bad : {"WINEPREFIX=/bad", "PROTONPATH=/bad", "LD_PRELOAD=/bad", "GAME_X",
                      "GAME_X=1\nGAME_X=2", "BASH_ENV=file", "PATH=/bad", "HOME=/bad"})
