@@ -150,8 +150,8 @@ bool playRom(Str platform, Str path) {
         !inCollection(*a, config["folder"].toString(), path) || !f.isFile() || !f.isReadable() ||
         f.isSymLink() || !f.isAbsolute() || canonical(path) != path)
         return false;
-    auto args = a->args;
+    auto args = gameArguments(platform,path,program) + a->args;
     if (!a->core.isEmpty())
         args << "-L" << coreFile(*a);
-    return dispatch(program, args << path);
+    return runEmulator(program, args << path);
 }

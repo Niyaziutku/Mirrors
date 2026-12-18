@@ -107,6 +107,13 @@ void pollPad() {
     if (!isActiveWindow() || QApplication::activeModalWidget())
         return;
     auto down = [&](auto key) { return SDL_GetGamepadButton(pad, key); };
+    if (down(SDL_GAMEPAD_BUTTON_LEFT_SHOULDER) || down(SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER)) {
+        if((tv ? panel<0 : pages->currentIndex()==0 && !trash) && padClock.elapsed()>240) {
+            cycleFilter(down(SDL_GAMEPAD_BUTTON_LEFT_SHOULDER)?-1:1);
+            padClock.restart();
+        }
+        return;
+    }
     if (tv) {
         auto key = padAction();
         bool repeat = key == Qt::Key_Left || key == Qt::Key_Right || key == Qt::Key_Up || key == Qt::Key_Down;
@@ -124,7 +131,7 @@ void pollPad() {
         padClock.restart();
         return;
     }
-    if (shown.isEmpty()) return;
+    if (pages->currentIndex()!=0 || shown.isEmpty()) return;
     int x = SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_LEFTX),
         y = SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_LEFTY);
     int step = (down(SDL_GAMEPAD_BUTTON_DPAD_LEFT) || x < -18000)   ? -1

@@ -40,14 +40,12 @@ void sound(Str event) {
         i += 8 + n + (n & 1);
     }
 }
-void themeSelect(Str folder) {
+bool themeSelect(Str folder) {
     Theme next;
-    if (folder.isEmpty() || !next.load(folder)) {
-        folder.clear();
-        next = Theme{};
-    }
-    skin = next;
-    couch["theme"] = folder;
+    if (!folder.isEmpty() && !next.load(folder)) return false;
+    skin=next;
+    couch["theme"]=folder;
+    return true;
 }
 void paintLounge(QPainter &p) {
     QLinearGradient bg(0, 0, 1180, 730);
@@ -73,6 +71,7 @@ void paintLounge(QPainter &p) {
         }
     }
     write(58, 30, 400, 32, skin.icon + "  Mirrors", skin.active, 800);
+    write(424,34,450,22,"LB   ‹   "+filterLabel(filterId())+"   ›   RB",skin.active);
     write(895, 34, 320, 22,
           skin.title + "    /    " + Str::number(shelf.isEmpty() ? 0 : cursor + 1) + "  ·  " +
               Str::number(shelf.size()),
@@ -121,6 +120,12 @@ void paintLounge(QPainter &p) {
             landscape(p, int(qHash(title) % 5));
         }
         p.restore();
+        auto stamp=badgeText(id);
+        fontAt(p,14,750);
+        int stampWidth=p.fontMetrics().horizontalAdvance(stamp)+20;
+        rounded(p,QRect(r.right()-stampWidth-15,r.y()+16,stampWidth,27),8,QColor(10,12,22,225));
+        p.setPen(Qt::white);
+        p.drawText(QRect(r.right()-stampWidth-15,r.y()+16,stampWidth,27),Qt::AlignCenter,stamp);
         write(r.x() + 15, r.bottom() - 45, r.width() - 30, 20, title, skin.fg, 750);
         if (focus) {
             p.setPen(QPen(skin.active, 5));
@@ -171,6 +176,7 @@ void leaveTV() {
         showMaximized();
     else
         showNormal();
+    if (sources.contains(id)) selected=id;
     if (games.contains(id)) {
         selected = games[id].box;
         chosen[selected] = id;
@@ -187,6 +193,7 @@ void tvKey(int k) {
     bool confirmKey = k == Qt::Key_Return || k == Qt::Key_Enter;
     int dx = (k == Qt::Key_Right) - (k == Qt::Key_Left);
     int dy = (k == Qt::Key_Down) - (k == Qt::Key_Up);
+    if(panel<0 && (k==Qt::Key_PageUp || k==Qt::Key_PageDown)) {cycleFilter(k==Qt::Key_PageUp?-1:1); return;}
     if (k == Qt::Key_F11) {
         leaveTV();
         return;
@@ -213,6 +220,7 @@ void tvKey(int k) {
                 themeSelect({});
             else {
                 panel = -1;
+                applyStyle();
                 save();
             }
         }
@@ -225,6 +233,7 @@ void tvKey(int k) {
     } else if (!shelf.isEmpty()) {
         cursor = qBound(0, cursor + dx + dy * (skin.grid ? 4 : 1), int(shelf.size() - 1));
         couch["last"] = shelf[cursor];
+        tv->setAccessibleName(sourceName(shelf[cursor])+" · "+filterLabel(category(shelf[cursor])));
         if (confirmKey)
             playTitle(shelf[cursor]);
     }
@@ -242,18 +251,14 @@ void enterTV() {
     themeIds = QStringList{""};
     for (auto dir :
          QDir(root + "/themes").entryList(QDir::Dirs | QDir::NoDotAndDotDot | QDir::NoSymLinks, QDir::Name))
-        if (validId(dir))
+        if (validId(dir) && Theme{}.load(dir))
             themeIds << dir;
-    themeSelect(couch["theme"].toString("Drift"));
-    shelf.clear();
-    for (auto &g : games)
-        if (!boxes.value(g.box).trash)
-            shelf << g.id;
-    shelf << sources.keys();
-    std::sort(shelf.begin(), shelf.end(),
-              [&](Str a, Str b) { return sourceName(a).localeAwareCompare(sourceName(b)) < 0; });
-    cursor = qMax(0, int(shelf.indexOf(couch["last"].toString())));
+    if (!themeSelect(couch["theme"].toString("Drift"))) themeSelect({});
+    Str keep=sources.contains(selected) ? selected : picked(selected);
+    if (keep.isEmpty() || !remembered.contains(filterId())) keep=couch["last"].toString(keep);
+    fillShelf(keep);
     tv = new Lounge(this);
+    tv->setAccessibleName(sourceName(shelf.value(cursor))+" · "+filterLabel(category(shelf.value(cursor))));
     tv->setFocusPolicy(Qt::StrongFocus);
     tv->paint = [this](QPainter &p) { paintLounge(p); };
     tv->key = [this](int k) { if (int action = mappedKey(k)) tvKey(action); };

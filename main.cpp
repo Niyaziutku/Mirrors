@@ -268,12 +268,13 @@ class Hub : public QWidget {
         auto db = QJsonDocument::fromJson(f.readAll()).object();
         if (db["format"].toInt() != 1)
             throw std::runtime_error("Invalid library.json");
-        for (auto name : {"settings", "couch", "sources", "emulators", "controls", "profiles"})
+        for (auto name : {"settings", "couch", "sources", "emulators", "controls", "profiles", "gamePrefs"})
             if (db.contains(name) && !db.value(name).isObject())
                 throw std::runtime_error("Invalid library settings");
         settings = db.value("settings").toObject();
         couch = db.value("couch").toObject();
         sources = db.value("sources").toObject();
+        gamePrefs=db.value("gamePrefs").toObject();
         emulators = db.value("emulators").toObject();
         controls = db.value("controls").toObject();
         for (auto it = sources.constBegin(); it != sources.constEnd(); ++it) {
@@ -325,7 +326,7 @@ class Hub : public QWidget {
                         {"launch", g.launchOptions}});
         auto bytes =
             QJsonDocument(J{{"format", 1}, {"settings", settings}, {"profiles", profiles},
-                            {"sources", sources}, {"emulators", emulators}, {"controls", controls},
+                            {"sources", sources}, {"emulators", emulators}, {"gamePrefs",gamePrefs}, {"controls", controls},
                             {"couch", panel >= 0 ? preview : couch}, {"boxes", bs}, {"games", gs}}).toJson();
         QSaveFile f(root + "/library.json");
         if (!f.open(QIODevice::WriteOnly) || f.write(bytes) != bytes.size() || !f.commit()) {
@@ -393,6 +394,10 @@ class Hub : public QWidget {
 #include "engine.inc"
 #include "library.inc"
 #include "settings.inc"
+#include "filters.inc"
+#include "mods.inc"
+#include "installs.inc"
+#include "systems.inc"
 #include "ui.inc"
 };
 #include "entry.inc"

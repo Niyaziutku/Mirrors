@@ -29,10 +29,10 @@ if (qEnvironmentVariableIsSet("MIRRORS_TV_TEST")) {
     h.enterTV();
     if (h.shelf[h.cursor] != last || h.skin.title != "Pop")
         qFatal("TV persisted");
-    h.themeSelect("Bad");
-    if (h.skin.title != "Mirrors" || Theme{}.load("../Drift"))
+    if (h.themeSelect("Bad") || h.skin.title != "Pop" || Theme{}.load("../Drift"))
         qFatal("Theme isolation");
     h.leaveTV();
+#include "mods.inc"
     fprintf(stderr,
             "PASS TV keyboard, 2 layouts, preview/cancel, SDL dummy audio, selection, symlink/traversal\n");
 }

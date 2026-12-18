@@ -4,7 +4,9 @@ static bool localResource(Str path) {
     QFileInfo f(path);
     return f.isAbsolute() && f.isFile() && f.isReadable() && !f.isSymLink();
 }
-void emulatorPanel(QWidget *parent) {
+Str lastSystem;
+void emulatorPanel(QWidget *parent,Str initial={}) {
+    lastSystem=initial;
     QDialog d(parent);
     d.setWindowTitle(t("Emülatörler", "Emulators"));
     d.setMinimumWidth(620);
@@ -15,14 +17,14 @@ void emulatorPanel(QWidget *parent) {
                          "Choose the system first. Your choice determines how ISO and CHD files launch."),
                        "muted"));
     l->addWidget(selector);
-    auto pages = new QStackedWidget;
-    l->addWidget(pages);
+    auto formPages = new QStackedWidget;
+    l->addWidget(formPages);
     for (const auto &a : adapters()) {
         auto type = a.system;
         selector->addItem(type + "  ·  " + a.label +
                           (type == "PS4" ? t(" · Deneysel", " · Experimental") : ""));
         auto page = new QWidget;
-        pages->addWidget(page);
+        formPages->addWidget(page);
         auto layout = vbox(page);
         auto config = emulators[type].toObject();
         auto program = new QLineEdit(config["program"].toString());
@@ -42,6 +44,14 @@ void emulatorPanel(QWidget *parent) {
                 program->setText(path);
         }));
         layout->addLayout(row);
+        if(type=="NDS"){
+            auto packages=line();
+            packages->addWidget(button(t("Linux x64 · melonDS 1.1 kur","Install melonDS 1.1 · Linux x64"),
+                                   [&,program]{installNds(&d,"appimage",program);}));
+            layout->addLayout(packages);
+            if(program->text().isEmpty() && trustedPackage(managedPath("appimage")))
+                program->setText(managedPath("appimage"));
+        }
         auto dir = line();
         dir->addWidget(folder);
         dir->addWidget(button(t("Oyun klasörü…", "Game folder…"), [&, folder] {
@@ -106,8 +116,7 @@ void emulatorPanel(QWidget *parent) {
                         "No matching game. Check the system, folder, core and emulator path."));
                     return;
                 }
-                if (save())
-                    d.accept();
+                if (save()) {lastSystem=type; d.accept();}
                 else {
                     sources = oldSources;
                     emulators = oldSettings;
@@ -115,6 +124,7 @@ void emulatorPanel(QWidget *parent) {
             },
             "primary"));
     }
-    connect(selector, &QComboBox::currentIndexChanged, pages, &QStackedWidget::setCurrentIndex);
-    d.exec();
+    connect(selector, &QComboBox::currentIndexChanged, formPages, &QStackedWidget::setCurrentIndex);
+    if(!initial.isEmpty())selector->setCurrentIndex(qMax(0,selector->findText(initial+"  ·",Qt::MatchStartsWith)));
+    if(d.exec()==QDialog::Accepted) refresh();
 }

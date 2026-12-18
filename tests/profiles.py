@@ -13,6 +13,7 @@ with tempfile.TemporaryDirectory() as td:
         (root / name).mkdir(parents=True)
     app = root / 'bin/mirrors'
     copy2(sys.argv[1], app)
+    copy2("mirrors.svg",app.parent)
     exe = root / 'samples' / 'My Game.exe'
     for name in (exe.name, 'Other.exe', 'Third.exe'):
         (root / 'samples' / name).touch()

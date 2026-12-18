@@ -18,6 +18,7 @@ with tempfile.TemporaryDirectory() as temp:
         d.mkdir(parents=True)
     app = root/'bin/mirrors'
     copy2(sys.argv[1], app)
+    copy2("mirrors.svg",app.parent)
     (steam/'appmanifest_42.acf').write_text('"appid" "42"\n"name" "Test A"\n"StateFlags" "4"')
     (steam/'appmanifest_13.acf').write_text('"appid" "13"\n"name" "Not installed"\n"StateFlags" "1"')
     (heroic/'gog_store/installed.json').write_text(json.dumps(
@@ -66,6 +67,17 @@ with (Path(__file__).parent / 'argv').open('a') as f:
     print(json.dumps([Path(__file__).name,*sys.argv[1:]]), file=f)
 ''')
         exe.chmod(0o700)
+    probe=tools/'bwrap'
+    probe.write_text('#!/bin/sh\necho "--fullscreen --batch --exec --video_backend --config"\n')
+    probe.chmod(0o700)
+    for cmd in expected:
+        if cmd[0]=='melonDS': cmd.insert(1,'--fullscreen')
+        if cmd[0]=='dolphin-emu':
+            if '/Wii/' in cmd[-1]:
+                cmd[1:1]=['--batch','--video_backend','Vulkan','--config','Graphics.Settings.InternalResolution=2',
+                           '--config','Wiimote.Wiimote1.Source=1']
+            else:
+                cmd[1:1]=['--batch','--config','Dolphin.Core.SIDevice0=6']
     def snapshot():
         return {f:(f.stat().st_mtime_ns,f.read_bytes()) for f in home.rglob('*') if f.is_file()}
     original = snapshot()
@@ -80,6 +92,13 @@ with (Path(__file__).parent / 'argv').open('a') as f:
     assert snapshot()==original
     launches = sorted(json.loads(line) for line in (tools/'argv').read_text().splitlines())
     assert launches == sorted(expected)
+    subprocess.run([app], env=env|{'MIRRORS_REOPEN':'1'}, check=True,timeout=10)
+    for _ in range(100):
+        if len((tools/'argv').read_text().splitlines())==len(expected)+1:break
+        time.sleep(.04)
+    recorded=(tools/'argv').read_text().splitlines()
+    assert len(recorded)==len(expected)+1 and json.loads(recorded[-1])==next(x for x in expected if x[0]=='melonDS')
+    print('PASS same NDS card after restart, desktop double click and fullscreen Enter')
     assert games_before=={f:f.stat().st_mtime_ns for f in folder.rglob('*')}
     print('PASS 17 systems, 19 game paths, 3 clients, exact argv, unchanged files and no PS5 claim')
     assert 'dummy.fixture' not in (root/'library.json').read_text()

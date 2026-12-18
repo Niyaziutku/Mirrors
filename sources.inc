@@ -135,9 +135,14 @@ void playTitle(Str id) {
     auto row = sources.value(id).toObject();
     auto provider = row["source"].toString();
     if (adapter(provider)) {
+        if (!emulatorBinary(provider,emulators.value(provider).toObject()["program"].toString())) {
+            if (confirm(t("Emülatör bulunamadı","Emulator missing"),provider,t("Yeniden bağla","Repair binding")))
+                emulatorPanel(this,provider);
+            return;
+        }
         if (!playRom(provider, row["target"].toString()))
-            error(
-                t("Oyun veya emülatör bulunamadı. Yeniden tara.", "Game or emulator unavailable. Rescan."));
+            error(t("Oyun dosyası, çekirdek veya başlatma seçeneğini kontrol et.",
+                    "Check the game file, core and launch options."));
         return;
     }
     if (!delegate(row))
@@ -191,7 +196,7 @@ void sourcePanel() {
     auto bar = line();
     bar->addWidget(button(t("Yerel oyunları yenile", "Refresh local games"), [&] {
         discoverClients();
-        save();
+        commit();
         populate();
     }));
     bar->addWidget(button(t("Emülatörler", "Emulators"), [&] {

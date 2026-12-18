@@ -26,5 +26,6 @@ test -s "$work/app/grid.png"
 if [[ -n ${MIRRORS_SHOTS:-} ]]; then cp "$work/app/"{rail,grid}.png "$MIRRORS_SHOTS/"; fi
 test -s "$work/app/library.json"
 echo "PASS library smoke"
+python3 -IB tests/packages.py | tail -n 1
 python3 -I tests/profiles.py "$work/build/mirrors"
 python3 -I tests/sources.py "$work/build/mirrors"

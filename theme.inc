@@ -6,6 +6,28 @@ struct Theme {
     int radius = 16;
     QMap<Str, QByteArray> sounds;
 
+    QMap<Str,QByteArray> package;
+    static bool validAudio(QByteArray data) {
+        auto u32=[&](int i){return qFromLittleEndian<quint32>(data.data()+i);};
+        if(data.size()<44 || data.mid(0,4)!="RIFF" || data.mid(8,8)!="WAVEfmt " ||
+           u32(4)!=data.size()-8 || u32(16)!=16 || u32(20)!=0x10001 ||
+           u32(24)!=22050 || u32(28)!=44100 || u32(32)!=0x100002) return false;
+        for(int i=36;i<=data.size()-8;) {
+            auto n=u32(i+4);
+            if(n>data.size()-i-8) return false;
+            if(data.mid(i,4)=="data") return n>0 && !(n&1);
+            i+=8+n+(n&1);
+        }
+        return false;
+    }
+    Str digest() const {
+        QCryptographicHash hash(QCryptographicHash::Sha256);
+        for(auto it=package.cbegin();it!=package.cend();++it){
+            hash.addData(it.key().toUtf8());
+            hash.addData(QCryptographicHash::hash(it.value(),QCryptographicHash::Sha256));
+        }
+        return "mod-"+hash.result().toHex();
+    }
     static QByteArray read(int dir, Str name, int limit) {
         static const QRegularExpression safe(R"(\A[A-Za-z0-9_-]+\.(wav|json)\z)");
         if (!safe.match(name).hasMatch())
@@ -26,14 +48,16 @@ struct Theme {
     bool load(Str folder) {
         if (!validId(folder))
             return false;
-        int base = ::open((root + "/themes").toUtf8(), O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW);
-        if (base < 0)
-            return false;
-        int dir = openat(base, folder.toUtf8(), O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW);
-        ::close(base);
+        return loadDirectory(root+"/themes/"+folder);
+    }
+    bool loadDirectory(Str path) {
+        if(!QFileInfo(path).isAbsolute() || canonical(path)!=path) return false;
+        int dir = ::open(path.toUtf8(),O_RDONLY|O_DIRECTORY|O_CLOEXEC|O_NOFOLLOW);
         if (dir < 0)
             return false;
         auto cleanup = qScopeGuard([dir] { ::close(dir); });
+        package.clear();
+        sounds.clear();
         auto obj = QJsonDocument::fromJson(read(dir, "manifest.json", 8192)).object();
         const QStringList fields{"version", "name", "icon",   "layout", "background", "horizon", "text",
                                  "accent",  "card", "radius", "move",   "accept",     "back"};
@@ -66,10 +90,13 @@ struct Theme {
             if (!name.endsWith(".wav"))
                 return false;
             auto data = read(dir, name, 192 * 1024);
-            if (!data.startsWith("RIFF") || data.mid(8, 4) != "WAVE")
+            if (!validAudio(data))
                 return false;
             sounds[key] = data;
+            obj[key]=key+".wav";
+            package[key+".wav"]=data;
         }
+        package["manifest.json"]=QJsonDocument(obj).toJson(QJsonDocument::Compact);
         return true;
     }
 };

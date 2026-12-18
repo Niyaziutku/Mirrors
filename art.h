@@ -146,7 +146,8 @@ class Poster : public QWidget {
 static const char *dragType = "application/x-mirrors-game";
 class Tile : public QWidget {
   public:
-    Str b, id, title, subtitle, badge;
+    Str b, id, title, subtitle, badge, origin;
+    bool delegated=false;
     QPixmap art;
     bool current = false, hover = false, active = false, dragging = false;
     QPoint start;
@@ -164,6 +165,13 @@ class Tile : public QWidget {
         p.setRenderHint(QPainter::Antialiasing);
         auto code = QCryptographicHash::hash(b.toUtf8(), QCryptographicHash::Md5);
         cartridge(p, quint8(code[0]) % 5, art, current || dragging, hover);
+        if (!origin.isEmpty()) {
+            fontAt(p,11,750);
+            auto w=p.fontMetrics().horizontalAdvance(origin)+14;
+            rounded(p,QRect(208-w,41,w,23),6,QColor(14,18,25,230));
+            p.setPen(Qt::white);
+            p.drawText(QRect(208-w,41,w,23),Qt::AlignCenter,origin);
+        }
         if (!badge.isEmpty()) {
             fontAt(p, 11, 750);
             auto w = p.fontMetrics().horizontalAdvance(badge) + 20;
@@ -202,6 +210,9 @@ class Tile : public QWidget {
         if (e->button() == Qt::RightButton && menu)
             menu();
     }
+    void mouseDoubleClickEvent(QMouseEvent *e) override {
+        if(delegated && e->button()==Qt::LeftButton && !QRect(172,188,52,52).contains(e->pos())) action();
+    }
     void mouseReleaseEvent(QMouseEvent *e) override {
         if (e->button() != Qt::LeftButton || (e->pos() - start).manhattanLength() > 10)
             return;
@@ -211,7 +222,7 @@ class Tile : public QWidget {
             pick();
     }
     void mouseMoveEvent(QMouseEvent *e) override {
-        if (id.isEmpty() || !(e->buttons() & Qt::LeftButton) ||
+        if (delegated || id.isEmpty() || !(e->buttons() & Qt::LeftButton) ||
             (e->pos() - start).manhattanLength() < QApplication::startDragDistance())
             return;
         auto drag = new QDrag(this);

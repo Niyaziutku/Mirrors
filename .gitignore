@@ -13,3 +13,5 @@
 /instance.lock
 __pycache__/
 *.user
+
+/emulators/

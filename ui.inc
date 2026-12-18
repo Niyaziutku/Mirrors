@@ -1,17 +1,11 @@
-QPushButton *libraryBtn = nullptr, *trashBtn = nullptr;
-QLabel *footer = nullptr, *count = nullptr;
-void build() {
-    english = settings.value("lang").toInt() == 1;
+QStackedWidget *pages=nullptr;
+QPushButton *modsBtn=nullptr, *systemsBtn=nullptr;
+void applyStyle(){
     accent = QColor(QStringList{"#6ee5c4", "#bda3ff", "#ffcc72", "#84cbff", "#ff9389"}.value(
         settings.value("color").toInt(), "#6ee5c4"));
-    while (auto x = base->takeAt(0)) {
-        if (x->widget()) {
-            x->widget()->hide();
-            x->widget()->deleteLater();
-        }
-        delete x;
-    }
-    setStyleSheet(Str::fromUtf8(R"CSS(
+    bool themed=!couch.value("theme").toString().isEmpty();
+    if(themed) accent=skin.active;
+    auto sheet=Str::fromUtf8(R"CSS(
   QWidget {color:#f1f3f7;font-family:"Noto Sans";font-size:14px;}
   #hub,QDialog,QMessageBox,QMenu,QInputDialog {background:#111419;}
   #header {background:#181c22;border-bottom:1px solid #2b3039}
@@ -54,7 +48,34 @@ void build() {
   QProgressBar{border:1px solid #3a4751;text-align:center;border-radius:5px;background:#25303b;}
   QProgressBar::chunk {background:#357968;border-radius:5px;}
   )CSS")
-                      .arg(accent.name(), accent.lighter(110).name()));
+                      .arg(accent.name(), accent.lighter(110).name());
+    if(themed) {
+        sheet.replace("#111419",skin.bg.name()).replace("#181c22",skin.card.name())
+             .replace("#1a2028",skin.card.name()).replace("#f1f3f7",skin.fg.name());
+    }
+    setStyleSheet(sheet);
+    update();
+}
+void switchPage(int idx) {
+    pages->setCurrentIndex(idx);
+    modsBtn->setChecked(idx==1);
+    systemsBtn->setChecked(idx==2);
+    libraryBtn->setChecked(idx==0 && !trash);
+    trashBtn->setChecked(idx==0 && trash);
+}
+QPushButton *libraryBtn = nullptr, *trashBtn = nullptr;
+QLabel *footer = nullptr, *count = nullptr;
+void build() {
+    english = settings.value("lang").toInt() == 1;
+    if (couch.contains("theme") && !themeSelect(couch.value("theme").toString())) themeSelect({});
+    applyStyle();
+    while (auto x = base->takeAt(0)) {
+        if (x->widget()) {
+            x->widget()->hide();
+            x->widget()->deleteLater();
+        }
+        delete x;
+    }
     auto head = new QWidget;
     head->setObjectName("header");
     auto h = line();
@@ -100,6 +121,7 @@ void build() {
         t("Kütüphane", "Library"),
         [this] {
             trash = false;
+            switchPage(0);
             selected.clear();
             search->clear();
             refresh();
@@ -109,6 +131,7 @@ void build() {
         t("Çöp", "Trash"),
         [this] {
             trash = true;
+            switchPage(0);
             selected.clear();
             search->clear();
             refresh();
@@ -120,6 +143,17 @@ void build() {
     trashBtn->setIcon(ico("user-trash"));
     n->addWidget(libraryBtn);
     n->addWidget(trashBtn);
+    systemsBtn=button(t("Emülatörler","Emulators"),[this]{switchPage(2); populateSystems();},"tab");
+    modsBtn=button("Mods",[this]{switchPage(1); populateMods();},"tab");
+    for(auto tab:{systemsBtn,modsBtn}) { tab->setCheckable(true); n->addWidget(tab); }
+    n->setSpacing(3);
+    n->setContentsMargins(15,10,15,10);
+    filterBox=new QComboBox;
+    for (auto key:filterIds) filterBox->addItem(filterLabel(key),key);
+    filterBox->setAccessibleName(t("Kaynak filtresi","Source filter"));
+    filterBox->setCurrentIndex(filterIds.indexOf(filterId()));
+    connect(filterBox,&QComboBox::currentIndexChanged,this,[this](int i){changeFilter(i);});
+    n->addWidget(filterBox);
     count = label("", "count");
     n->addWidget(count);
     n->addStretch();
@@ -133,6 +167,7 @@ void build() {
         refresh();
     });
     n->addWidget(order);
+    order->setMaximumWidth(126);
     base->addWidget(nav);
     message = label("", "note");
     message->setWordWrap(true);
@@ -141,7 +176,11 @@ void build() {
     scroll = new QScrollArea;
     scroll->setWidgetResizable(true);
     scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-    base->addWidget(scroll, 1);
+    pages=new QStackedWidget;
+    pages->addWidget(scroll);
+    pages->addWidget(modsPage());
+    pages->addWidget(systemsPage());
+    base->addWidget(pages,1);
     footer = label("", "status");
     base->addWidget(footer);
     if (tray) {
@@ -210,6 +249,7 @@ void activateSelected() {
         restore(selected);
         return;
     }
+    if (sources.contains(selected)) { playTitle(selected); return; }
     auto g = picked(selected);
     if (g.isEmpty())
         chooseFile(selected);
@@ -237,6 +277,8 @@ void navigate(int delta) {
 }
 void keyPressEvent(QKeyEvent *e) override {
     switch (e->key()) {
+    case Qt::Key_PageUp: cycleFilter(-1); break;
+    case Qt::Key_PageDown: cycleFilter(1); break;
     case Qt::Key_Left:
         navigate(-1);
         break;
@@ -394,7 +436,7 @@ void refresh() {
     for (auto b : boxes) {
         if (b.trash)
             bin++;
-        if (b.trash != trash)
+        if (b.trash != trash || (!trash && !matches(b.id)))
             continue;
         bool match = b.name.contains(query, Qt::CaseInsensitive);
         for (auto id : members(b.id)) {
@@ -410,10 +452,13 @@ void refresh() {
         if (match)
             shown << b.id;
     }
-    libraryBtn->setChecked(!trash);
-    trashBtn->setChecked(trash);
+    filterBox->setEnabled(!trash);
+    if(!trash)for(auto id:sources.keys())
+        if(matches(id) && sourceName(id).contains(query,Qt::CaseInsensitive)) shown<<id;
+    libraryBtn->setChecked(pages->currentIndex()==0 && !trash);
+    trashBtn->setChecked(pages->currentIndex()==0 && trash);
     trashBtn->setText(t("Çöp", "Trash") + (bin ? "  " + Str::number(bin) : ""));
-    count->setText(games.isEmpty() ? Str() : Str::number(games.size()) + t(" uygulama", " apps"));
+    count->setText(Str::number(shown.size()));
     footer->setText(
         "●   " + standard() + "       ·       " + Str::number(boxes.size() - bin) +
         " prefix       ·       " + Str::number(jobs.size()) + t(" çalışıyor", " running") +
@@ -424,7 +469,9 @@ void refresh() {
             return recent[a] > recent[b];
         if (sortBy == 2 && usage[a] != usage[b])
             return usage[a] > usage[b];
-        return boxes[a].name.localeAwareCompare(boxes[b].name) < 0;
+        auto title=[&](Str id){return sources.contains(id)?sourceName(id):boxes.value(id).name;};
+        int cmp=title(a).localeAwareCompare(title(b));
+        return cmp ? cmp<0 : a<b;
     });
     if (shown.isEmpty()) {
         v->addStretch();
@@ -455,12 +502,16 @@ void refresh() {
         row->setSpacing(18);
         bool expand = false;
         for (int i = start; i < qMin(start + cols, int(shown.size())); ++i) {
-            Str b = shown[i], id = picked(b);
+            Str b = shown[i];
+            if(sources.contains(b)){externalTile(row,b);continue;}
+            Str id = picked(b);
             auto ids = members(b);
             auto tile = new Tile;
             tile->b = b;
             tile->id = id;
             tile->title = ids.size() == 1 ? games[id].name : boxes[b].name;
+            tile->origin=badgeText(b);
+            tile->setAccessibleName(tile->title+" · "+filterLabel("local"));
             tile->active = jobs.contains(id);
             tile->current = selected == b;
             expand |= tile->current;

@@ -99,7 +99,7 @@ bool validButtons(QJsonArray list, bool keyboard) const {
     for (auto value : list) {
         auto n = value.toInt(-1);
         if (n < 0 || seen.contains(n) ||
-            (keyboard ? n == 0 || n == Qt::Key_F11 || n == Qt::Key_Tab || n == Qt::Key_Backtab ||
+            (keyboard ? n == 0 || n == Qt::Key_F11 || n==Qt::Key_PageUp || n==Qt::Key_PageDown || n == Qt::Key_Tab || n == Qt::Key_Backtab ||
                             n == Qt::Key_unknown
                       : n >= SDL_GAMEPAD_BUTTON_COUNT))
             return false;
@@ -108,7 +108,7 @@ bool validButtons(QJsonArray list, bool keyboard) const {
     return true;
 }
 int mappedKey(int key) const {
-    if (key == Qt::Key_F11)
+    if (key == Qt::Key_F11 || key==Qt::Key_PageUp || key==Qt::Key_PageDown)
         return key;
     auto values = binding("keyboard", shelf.value(cursor))["buttons"].toArray();
     if (!validButtons(values, true))
