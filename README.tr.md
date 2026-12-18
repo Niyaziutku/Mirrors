@@ -34,6 +34,8 @@ Komut yerelde derler, önceki bin dizinini ve kütüphaneyi `~/.Mirrors/backup-*
 2. **Prefix ayarları → Başlatma seçenekleri** altında varsayılanları belirle. EXE’ye özel ayarlar önceliklidir. **Ayarlar → Proton** ile sürüm indir. Durdur, seçili prefixteki Mirrors oturumlarını kapatır.
 3. **F11** ile tam ekrana geç. **Mods** ile tema seç. **Kaynaklar** Steam, GOG ve Epic’e, **Emülatörler** ise [yerel oyunlara](docs/linux-systems.md) erişir.
 
+**Arkadaşla Oyna**, birbirine erişebilen iki özel ağ ucunu Minecraft Java için eşleştirir. [Kurulum ve sınırlar](docs/friends.md)
+
 Başlatma sorunları için [kılavuza bak](docs/guide.tr.md#kurtarma). Prefix güvenlik yalıtımı sağlamaz. Donanım, oyun ve hile koruması uyumluluğu değişir. PS4 deneyseldir. PS5 desteği ve yerel Windows sürümü yoktur.
 
 [MIT](LICENSE) · [Ses kaynakları](themes/Drift/CREDITS.md)

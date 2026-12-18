@@ -103,6 +103,7 @@ void build() {
     h->addWidget(search, 1);
     h->addStretch();
     auto addBtn = button(t("＋  Ekle", "＋  Add"), [this] { chooseFile(); }, "primary");
+    h->addWidget(button(t("Arkadaşla Oyna","Play with a friend"),[this]{playTogether();}));
     h->addWidget(button(t("Kaynaklar","Sources"), [this] { sourcePanel(); }));
     h->addWidget(addBtn);
     auto fullscreen = button("⛶", [this] { enterTV(); });

@@ -34,6 +34,8 @@ This builds locally, backs up the old bin directory and library under `~/.Mirror
 2. Choose **Prefix settings → Launch options**. An EXE override takes priority. Use **Settings → Proton** for runner downloads. Stop closes Mirrors sessions in the selected prefix.
 3. Press **F11** for fullscreen. Use **Mods** for themes, **Sources** for Steam, GOG and Epic, and **Emulators** for [local games](docs/linux-systems.md).
 
+**Play with a friend** pairs two Minecraft Java clients on a reachable private network. See [setup and limitations](docs/friends.md).
+
 Use the [troubleshooting guide](docs/english.md#recovery) for launch failures. A prefix provides no security sandbox. Hardware, games and anti-cheat compatibility vary. PS4 is experimental. PS5 and native Windows releases are unavailable.
 
 [MIT](LICENSE) · [Sound credits](themes/Drift/CREDITS.md)

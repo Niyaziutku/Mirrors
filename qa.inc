@@ -125,6 +125,9 @@ QTimer::singleShot(380, &h, [&h] {
     for (auto &g : h.games) if (g.box == b && g.id != id) h.chosen[b] = g.id;
     h.refresh();
     shot("library");
+    h.playTogether();
+    if (!h.friendWindow || !h.friendWindow->isVisible()) qFatal("Friend dialog");
+    h.friendWindow->close();
     h.settings["lang"]=1;
     h.build();
     shot("library-en");

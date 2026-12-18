@@ -30,6 +30,11 @@ test -s "$work/app/library.json"
 echo "PASS library smoke"
 python3 -IB tests/worker.py
 python3 -IB tests/update.py
+if python3 -I -c 'import cryptography' 2>/dev/null; then
+    python3 -IB tests/friend.py
+else
+    echo "SKIP optional python-cryptography test"
+fi
 python3 -IB tests/packages.py | tail -n 1
 python3 -I tests/profiles.py "$work/build/mirrors"
 python3 -I tests/sources.py "$work/build/mirrors"
