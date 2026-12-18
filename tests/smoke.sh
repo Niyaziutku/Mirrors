@@ -29,6 +29,7 @@ if [[ -n ${MIRRORS_SHOTS:-} ]]; then cp "$work/app/"{library,library-en,rail,gri
 test -s "$work/app/library.json"
 echo "PASS library smoke"
 python3 -IB tests/worker.py
+python3 -IB tests/update.py
 python3 -IB tests/packages.py | tail -n 1
 python3 -I tests/profiles.py "$work/build/mirrors"
 python3 -I tests/sources.py "$work/build/mirrors"

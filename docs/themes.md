@@ -17,3 +17,7 @@ Kendi teman için `~/.Mirrors/themes/Drift` klasörünü aynı yerde yeni bir ad
 Use ASCII letters, digits, underscores or hyphens in folder and file stems. Put WAVs beside the manifest. Maximum size is 192 KiB per sound and 8 KiB for the manifest. Use little-endian 22050 Hz mono PCM16 WAV with a standard 16-byte fmt chunk. Unplayable audio stays silent. No script fields, URLs, symlinks, shared hardlinks or path components. Keep readable color contrast.
 
 Hazır paketlerde kullanılan seslerin [kaynakları ve CC BY 3.0 lisansı](../themes/Drift/CREDITS.md) her pakette bulunur. Keep attribution when sharing these sounds.
+
+**Mods → Local package** previews a directory. **Install and apply** stages only validated manifest and WAV data in ~/.Mirrors/themes and activates the package atomically. Invalid packages leave the active theme in place. **Restore default** goes back to the built-in appearance.
+
+**Mods → Yerel paket** ile klasörü önizle. **Kur ve Uygula** yalnız doğrulanan manifest ve WAV verilerini ~/.Mirrors/themes içine atomik olarak kurar. Geçersiz pakette önceki tema korunur. **Varsayılana dön** yerleşik görünüme döner.

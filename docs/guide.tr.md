@@ -1,6 +1,18 @@
 # Mirrors kullanıcı kılavuzu
 
-[Kurulum ve gereksinimler](../README.md)
+[Türkçe giriş](../README.tr.md) · [English](english.md)
+
+## Gereksinimler
+
+CachyOS x86-64, Plasma 6, systemd kullanıcı oturumu, multilib, GPU için Vulkan ve gerekirse 32 bit sürücüler gerekir. Komut sistemi de günceller. İşlem özetini kontrol et.
+
+```bash
+sudo pacman -Syu --needed base-devel git cmake ninja qt6-base qt6-svg qt6-wayland \
+  kglobalaccel kglobalacceld kservice sdl3 python umu-launcher proton-cachyos-slr \
+  libarchive rsync desktop-file-utils xdg-utils xorg-xwayland bubblewrap lib32-gcc-libs
+```
+
+[main dalını kur veya güncelle](../README.tr.md#kurulum). `--no-default` EXE tercihini korur. İlk açılış UMU indirmesi gerektirebilir. Kurucu birkaç GB boş alan ve sistemde CachyOS Proton ister. Mevcut kurulumu ezmez.
 
 CachyOS ve KDE Plasma 6 için bağımsız Proton kütüphanesi. C++20, Qt 6, KDE GlobalAccel ve SDL 3 kullanır. Kısa ömürlü Python yardımcısı kapak bulma ve Proton indirme işlerini yapar.
 
@@ -9,8 +21,8 @@ CachyOS ve KDE Plasma 6 için bağımsız Proton kütüphanesi. C++20, Qt 6, KDE
 - Dolphin'de güvendiğin bir Windows EXE dosyasını Mirrors ile aç. Normal çift tıklama ilk çalıştırmada dosya adından ve benzersiz bir kimlikten prefix oluşturur. Aynı dosya yolu sonraki sefer aynı ortama döner. Aynı isimde farklı dosyalar ayrıdır.
 - **Ekle** veya pencereye sürükleme dosyayı çalıştırmadan ekler. Karttaki üçgen başlatır. Kartın gövdesine tıklayınca altındaki araçlar açılır. Sağ tık menüsü de kullanılabilir.
 - **Kurulum** için setup.exe dosyasını aç, oyunu o prefixin C: sürücüsüne kur. Çıkınca bulunan yeni EXE dosyalarını seç. Bulunmayanlar için karttan **+ EXE**'yi kullan. Kurulum dosyası da listede kalabilir.
-- **Paylaşım** için bir kartı başka bir kartın üstüne bırak. Grup içindeki seçili EXE taşınır. Dışarıdaki EXE yerinde kalır. Prefix içindeki bir uygulamanın kendine ait klasörü varsa aynı göreli konuma taşınır. Çakışma varsa işlem reddedilir. Kayıt defteri, farklı dizinlerdeki kayıtlar ve ek bileşenler otomatik birleştirilmez. Gerekirse hedef prefixte yeniden kur. Eski prefixi kontrol etmeden kalıcı silme.
-- Ortak kartta listeden bir program seçip başlat, sonra diğerini seçip başlat. Durdur düğmesi o prefixteki tüm açık programları durdurur. Oyun süresi işlem başlatma ve kapanma arasındaki yaklaşık süredir. Başlatıcı ve yükleme süreleri dahil olabilir.
+- **Paylaşım** için kartuşu başka bir prefix başlığına bırak. Grup içindeki seçili EXE taşınır. Dışarıdaki EXE yerinde kalır. Prefix içindeki bir uygulamanın kendine ait klasörü varsa aynı göreli konuma taşınır. Çakışma varsa işlem reddedilir. Kayıt defteri, farklı dizinlerdeki kayıtlar ve ek bileşenler otomatik birleştirilmez. Gerekirse hedef prefixte yeniden kur. Eski prefixi kontrol etmeden kalıcı silme.
+- Aynı prefixin altından bir program seçip başlat, sonra diğerini seçip başlat. Durdur düğmesi o prefixteki tüm açık programları durdurur. Oyun süresi işlem başlatma ve kapanma arasındaki yaklaşık süredir. Başlatıcı ve yükleme süreleri dahil olabilir.
 - **Kaldır** her zaman kütüphane kaydını kaldırır. Dosya kutusu seçilirse uygun oyun klasörü veya belirtilen EXE masaüstü çöpüne taşınır. Harici klasör seçeneğinde gösterilen yolu dikkatle kontrol et. Bazı sistem ve paylaşılan dizinler korunur. Prefix kutusu kalıcı silme için ayrıca onay ister. Bu işlem içindeki kayıtları da siler. Başka kayıt varsa prefix silinemez.
 - Kullanılmayan prefixler **Çöp** altında durur. Dosyaları diskte yer kaplamaya devam eder. Geri yükledikten sonra + EXE ile tekrar bağlayabilirsin. Boş prefixte EXE çalıştırana kadar Windows dosyaları oluşmaz.
 - **Ayarlar → Proton** menüsünden sürüm listesini yenileyip indirme yapabilirsin. İndirilen sürümü seçip kaydetmek yeni prefixlerin varsayılanını değiştirir. Eski prefixler için ayrı olarak **Prefix ayarları** kullan. Sürüm değişikliği öncesi önemli kayıtlarını yedekle.
@@ -35,7 +47,7 @@ CachyOS ve KDE Plasma 6 için bağımsız Proton kütüphanesi. C++20, Qt 6, KDE
 **Sağ tık → Başlatma seçenekleri** veya **Düzenle → Başlatma seçenekleri** seç. Ortak prefixte önce istediğin EXE’yi seç. **Uygula** formu doldurur, **Kaydet** seçili EXE’yi günceller. İsteğe bağlı ad alanını doldurursan aynı ayarları başka kartlarda seçebilirsin. Aynı adlı şablonun üstüne yazmak onay ister. Daha önce uygulanan kopyalar değişmez.
 
 - Varsayılan tüm ek seçenekleri temizler. Oyun DXVK’de FPS gösterir. Eski oyun WineD3D/OpenGL kullanır. Uygulama DXVK üzerinden 30 FPS sınırı ister. DXVK kullanmayan programlarda gösterge ve sınır etkisizdir.
-- **Boş prefix** oluştururken veya **Prefix ayarları** içinde şablon seçersen yalnızca bundan sonra eklediğin EXE’lere kopyalanır. Taşınan EXE kendi ayarlarını korur. Şablonlar bağımlılık kurmaz, Windows dosyalarını klonlamaz ve Proton sürümünü değiştirmez.
+- **Prefix ayarları → Başlatma seçenekleri** ile iki pencereyi de kaydet. Özel ayarı olmayan EXE’ler bağlı oldukları prefixin güncel ayarlarını kullanır. EXE’ye özel ayarlar tüm varsayılanların yerini alır. **Prefix ayarlarını kullan** ile geri dön. Önceden kaydedilmiş dolu profiller bağımsız kalır. Şablonlar bağımlılık kurmaz, Windows dosyalarını klonlamaz ve Proton sürümünü değiştirmez.
 - Satır başına bir argüman yaz. Örneğin ilk satıra `-profile`, ikinciye `Player One` yaz. Boş satırlar atlanır. Tırnak, `%command%`, `$HOME` ve kabuk karakterleri olduğu gibi aktarılır. Çalışma dizinini boş bırakırsan EXE’nin klasörü kullanılır. Şablonda mutlak bir dizin varsa başka oyuna uyguladıktan sonra kontrol et.
 - Ortamda her satıra tek bir `AD=değer` yaz. İzinli adlar `GAME_*`, `APP_*` (büyük harf, rakam ve alt çizgi), `DXVK_HUD`, `DXVK_FRAME_RATE`, `DXVK_LOG_LEVEL`, `DXVK_STATE_CACHE`, `VKD3D_DEBUG`, `WINEDEBUG`, `SDL_AUDIODRIVER`, `SDL_VIDEODRIVER`, `LANG`, `LC_ALL`, `TZ`, `MESA_VK_WSI_PRESENT_MODE` ve `vblank_mode`. Örneğin `DXVK_HUD=fps`. Değerler library.json içinde düz metindir. Parola veya anahtar girme.
 - **Proton ve araçlar** WineD3D, FSync kapatma ve Proton günlüğü seçeneklerini sunar. Destek Proton sürümüne bağlıdır. Gamescope, GameMode ve MangoHud sırasıyla `/usr/bin/gamescope --`, `/usr/bin/gamemoderun` ve `/usr/bin/mangohud` ile UMU’yu sarar. Eksik seçili araç veya geçersiz dizin başlatmayı durdurur. Araç algılama yalnızca çalıştırılabilir dosyayı doğrular. Steam ayarları değişmez.
@@ -52,7 +64,7 @@ CachyOS ve KDE Plasma 6 için bağımsız Proton kütüphanesi. C++20, Qt 6, KDE
 
 ## Emülatörler (main)
 
-**Kaynaklar → Emülatörler** altında GBA için mGBA, Switch için uyumlu bir Ryujinx seç. Yalnızca güvendiğin, yerel ve çalıştırılabilir dosyayı kullan. Oyun klasörünü seçip **Tara ve kaydet** düğmesine bas. Her platformun son seçilen klasörünün üst düzeyi taranır. Sembolik bağlantılar, alt klasörler ve arşivler atlanır. Listeyi yenilemek için tekrar tara. Oyunları Kaynaklar veya tam ekrandan aç.
+**Emülatörler → Ekle** altında GBA için mGBA, Switch için uyumlu bir Ryujinx seç. Yalnızca güvendiğin, yerel ve çalıştırılabilir dosyayı kullan. Oyun klasörünü seçip **Tara ve kaydet** düğmesine bas. Her platformun son seçilen klasörünün üst düzeyi taranır. Sembolik bağlantılar, alt klasörler ve arşivler atlanır. Listeyi yenilemek için tekrar tara. Oyunları Kaynaklar veya tam ekrandan aç.
 
 GBA için .gba, Switch için .xci ve .nsp uzantıları tanınır. Yalnızca tek oyun yolunu argüman olarak kabul eden sürümler hedeflenir. Gerçek oyun uyumluluğu doğrulanmadı. Keys ve firmware alanları isteğe bağlı yerel dosya varlığı kontrolüdür. İçerik okunmaz. Bu yollar Mirrors’a kaydedilmez, emülatöre iletilmez ve kurulum yapılmaz. Kurulumu ve oyun içi tuş eşlemelerini emülatörün kendi arayüzünden doğrula.
 
@@ -63,3 +75,13 @@ GBA için .gba, Switch için .xci ve .nsp uzantıları tanınır. Yalnızca tek 
 Windows x64 için çapraz derlenen EXE geçici Wine/Xvfb oturumunda açılış testini geçti. Gerçek Windows, MSVC ve ZIP doğrulaması bekliyor.
 
 [Linux sistemleri, klasör biçimleri ve kumanda ayarları](linux-systems.md)
+
+## Kurtarma
+
+[v1.0.0](https://github.com/Niyaziutku/Mirrors/releases/tag/v1.0.0) için hazır CachyOS arşivini SHA256SUMS ile doğrula. Açılan klasörde ilk kurulum için `bash install.sh --no-default ./bin/mirrors` çalıştır. Mevcut kurulumda [update.py](../README.tr.md#kurulum) bin dizinini yeniler ve eksik hazır temaları ekler. Eski src kopyası korunur. Yeni derlemeler için Git dizinini kullan. Kilit varsa Mirrors’ı kapat. Geri dönüşte Mirrors kapalıyken güncel kütüphaneyi ayrıca yedekle, bin dizinini kenara al, aynı yedekten bin ve library.json dosyalarını geri kopyala. Yedekten sonraki değişiklikleri elle kontrol et.
+
+Başlatma hatasında prefix ayarlarını, EXE yolunu, çalışma dizinini, seçili araçları ve `~/.Mirrors/logs` altındaki son günlüğü kontrol et. EXE ilişkisi yoksa Dolphin’de **Birlikte Aç** kullan. Durdur yalnız o prefixteki Mirrors oturumlarını hedefler. Çıkmadan önce oyunu kaydet. İstemci oyunlarını Steam veya Heroic’ten durdur.
+
+Proton yenilemesi GitHub, yerel Steam ve pacman verilerini kullanır. Aynı isimli yeni paket ayrı sürüm olarak saklanır. Eski derleme kaydı yoksa durum bilinmiyor olarak görünür. İşlemi iptal edebilir veya ayarları kapatabilirsin. Geri dönmek için eski sürümü seç. Yerel Valve karşılaştırması sürüm, manifest, başlatıcı ve wineserver dosyalarını kapsar. SteamCMD, Experimental sürümünü istek üzerine denetler. Ağ ve paket verilerinin güncelliği sonuçları etkiler.
+
+Arama harf büyüklüğü, noktalama ve boşluk farklarını yok sayar. Elle kapak ararken çakışan Steam kimliklerinden birini seç. Otomatik arama çakışmaları atlar. Kaynak filtrelerini PgUp/PgDn veya kumanda omuz tuşlarıyla değiştir. **Mods → Kur ve Uygula** iki görünümü de yeniler.

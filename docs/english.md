@@ -1,14 +1,16 @@
 # Mirrors
 
-[Turkish guide](../README.md) · [Download](https://github.com/Niyaziutku/Mirrors/releases/latest) · [MIT](../LICENSE)
+[English overview](../README.md) · [Türkçe](guide.tr.md) · [Download](https://github.com/Niyaziutku/Mirrors/releases/latest) · [MIT](../LICENSE)
 
 Mirrors is a standalone Proton launcher for CachyOS x86-64 and KDE Plasma 6. Open a trusted Windows EXE in Dolphin to give it a dedicated Windows environment (prefix). Open it again to reuse that environment. Different paths get their own cards, even when the filenames match.
 
-![Sample library with a shared prefix for a game and its mod manager](library.png)
+![Sample library with a shared prefix for a game and its mod manager](library-en.png)
 
 **Development branch** · [Changes](../CHANGELOG.md). Use `--branch main` in the clone command for unreleased features. Back up your library before switching versions. The old release drops newer fields when saving.
 
 ## Install from source
+
+The example installs **v1.0.0**. For current features see [main installation and update](../README.md#quick-start).
 
 Use a Plasma 6 session with systemd user services, the CachyOS and multilib repositories, and Vulkan drivers for your GPU including 32-bit support where needed. The first command also updates your system. Review the package transaction before accepting it.
 
@@ -29,7 +31,7 @@ The installer refuses to overwrite an existing `~/.Mirrors` directory or desktop
 ## Play
 
 - Drop a game onto the window to add it without launching. Open a setup EXE to run it, install to C: and select the installed application afterwards. Use **+ EXE** if discovery misses it.
-- Drag one card onto another to share a prefix. External EXEs stay in place. A dedicated application folder inside a prefix can move, but registry entries and scattered saves do not merge. **Stop** affects every active program in that prefix.
+- Drag one card onto another prefix header to share a prefix. External EXEs stay in place. A dedicated application folder inside a prefix can move, but registry entries and scattered saves do not merge. **Stop** affects every active program in that prefix.
 - Open **Settings → Proton** to pick the default for new prefixes. Existing cards have their own prefix settings. Import installed Valve Stable, Hotfix or Experimental copies, fetch Experimental through anonymous SteamCMD, or browse GE-Proton, UMU-Proton and CachyOS builds. Valve Proton 9.0 needs a local copy. UMU-Proton 9.0 is a community build.
 - Use **Meta+Alt+M** while Mirrors is running to toggle the library. Game shortcuts, Turkish and English UI, accent colors and SDL 3 controller navigation are available. Automatic Steam cover lookup is off by default and sends the game title when enabled.
 
@@ -45,7 +47,7 @@ Build with a C++20 compiler, CMake 3.22+, Ninja, Qt 6 Widgets/Network/SVG, KF6 G
 
 ## Launch profiles on main
 
-Right-click a card → **Launch options**. Select an EXE first on shared cards. Choose a template and **Apply** to fill the form, then **Save**. Enter an optional name to reuse it on another card. Replacing a named template needs confirmation. Copies already applied remain independent. Empty prefix and Prefix settings can seed newly added EXEs. Templates install no dependencies and clone no files.
+Right-click a card → **Launch options**. Select an EXE first on shared cards. Choose a template and **Apply** to fill the form, then **Save**. Enter an optional name to reuse it on another card. Replacing a named template needs confirmation. Copies already applied remain independent. Use **Prefix settings → Launch options** and save both dialogs. Every EXE without a personal override inherits the current prefix settings. An EXE profile replaces the whole set. **Use prefix defaults** restores inheritance. Existing nonempty profiles stay independent. Templates install no dependencies and clone no files.
 
 Default clears extra options. Game requests a DXVK FPS counter, Legacy game uses WineD3D and Application requests a 30 FPS DXVK cap. DXVK settings only affect DXVK applications. Each nonempty argument line becomes one literal argument, including spaces. No shell, quoting or Steam placeholder expansion. The working directory defaults to the EXE directory. Check any copied absolute path. Enter one NAME=value per line using the [supported names](guide.tr.md#başlatma-seçenekleri-main), e.g. `GAME_MODE=practice`. Do not store secrets in this plaintext file.
 
@@ -63,7 +65,7 @@ Use F11 or controller Back to enter. Move with arrows, D-pad or left stick. A / 
 
 ## Emulators on main
 
-**Sources → Emulators** selects a trusted local executable and one top-level game folder per platform. **Scan and save** replaces only that platform’s index. No recursion, symlinks, archives or file moves. Start from Sources or fullscreen. The adapter passes a single absolute path to [mGBA Qt](https://manpages.ubuntu.com/manpages/jammy/man6/mgba-qt.6.html) (.gba) or a [Ryujinx build accepting positional launch paths](https://deepwiki.com/alula/Ryujinx/7.2-apphost-and-emulation-loop) (.xci, .nsp). Executable names accepted are mgba, mgba-qt, Ryujinx, Ryujinx.Ava and Ryujinx.AppImage. No actual emulator version or game has been tested. Optional file checks only inspect metadata and do not persist or forward key or firmware paths. Check installation and in-game controls inside the emulator.
+Choose **Emulators → Add**. See the [Linux adapter table and profile limits](linux-systems.md). Use the emulator for in-game mappings and user-provided keys or firmware. Mirrors only checks optional paths for existence and does not save or forward them.
 
 ## Navigation bindings on main
 
@@ -72,3 +74,13 @@ Open **Sources → Controls**. Select keyboard, all controllers, or the connecte
 The Windows x64 cross-build passed its isolated Wine/Xvfb startup smoke test. Native Windows CI and ZIP verification are pending.
 
 [Linux systems, local emulators and controller settings](linux-systems.md)
+
+## Recovery
+
+For v1.0.0 use the [release](https://github.com/Niyaziutku/Mirrors/releases/tag/v1.0.0), verify the downloaded archive against SHA256SUMS and install in a new location as described above. For an existing installation use [update.py](../README.md#quick-start). It updates bin and adds missing bundled themes. Continue building from your Git checkout. The original src snapshot stays unchanged. A lock means Mirrors must be closed. For rollback, close Mirrors, save a copy of the current library, move bin aside and copy bin and library.json from the same backup. Changes since the backup need to be reconciled manually.
+
+If a launch fails, check **Prefix settings**, EXE path, working directory, optional wrappers and the latest log under `~/.Mirrors/logs`. Use **Open With** in Dolphin if the association is missing. **Stop** targets Mirrors sessions in that prefix. Save progress before quitting. Control delegated titles in Steam or Heroic.
+
+**Settings → Proton** refreshes the available GitHub builds, Steam copies and local pacman metadata. Updated packages with the same name get a separate revision. A missing build record is shown as unknown. Cancel the operation or close settings to abort. Select the previous runner to roll back. Local Valve detection compares version, manifest, launcher and wineserver. SteamCMD checks Experimental on demand. Metadata and network availability limit results.
+
+Search ignores case, punctuation and spacing. Manual cover lookup lets you disambiguate Steam IDs. Automatic lookup skips ambiguous results. Use PgUp/PgDn or controller shoulders for source filters. **Mods → Install and apply** updates both views. [Theme format](themes.md)
