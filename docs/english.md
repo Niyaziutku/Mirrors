@@ -87,8 +87,8 @@ Search ignores case, punctuation and spacing. Manual cover lookup lets you disam
 
 ## Translation
 
-On **main**, close the game and right-click its local EXE card. Choose **Translate with Diyalog** and select the trusted local Diyalog launch script `Baslat.sh`. Choose source and target languages and fast or quality mode. Prepare the required models in Diyalog first. Mirrors invokes CLI v1 offline with separate arguments. Models and caches remain in Diyalog.
+On **main**, close the game and right-click its local EXE card. Choose **Settings → Translation → Translate game** and select the trusted local Diyalog launch script `Baslat.sh`. Choose source and target languages and fast or quality mode. Prepare the required models in Diyalog first. Mirrors invokes CLI v1 offline with separate arguments. Models and caches remain in Diyalog.
 
-Use a dedicated game directory and allow space for a full copy. Support depends on Diyalog recognizing RPG Maker MV/MZ or Unity games with external localization. Output lives under `~/.Mirrors/games/translation-*`. Mirrors checks the completion report and compares the copied executable with the original. Confirm to launch the copy in a separate prefix. Declining leaves the copy on disk. Existing prefix components and saves are not cloned.
+Use a dedicated game directory and allow space for a full copy. Support depends on Diyalog recognizing RPG Maker MV/MZ or Unity games with external localization. Output lives under `~/.Mirrors/games/translation-*`. Mirrors checks the completion report and compares the copied executable with the original. Mirrors displays the latest progress message, followed by changed and skipped line counts. Select **Launch translated copy in a new prefix** to play. Closing the dialog leaves the copy on disk without running it. Existing prefix components and saves are not cloned.
 
 [Play with a friend and network limits](friends.md)

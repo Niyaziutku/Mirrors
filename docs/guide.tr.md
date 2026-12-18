@@ -88,8 +88,8 @@ Arama harf büyüklüğü, noktalama ve boşluk farklarını yok sayar. Elle kap
 
 ## Çeviri
 
-**main** dalında oyunu kapat. Yerel EXE kartına sağ tıkla, **Diyalog ile çevir** seç. Güvendiğin yerel Diyalog kurulumunun `Baslat.sh` dosyasını seç. Kaynak ve hedef dili, ardından fast veya quality modunu seç. Gereken modelleri önceden Diyalog’da hazırla. Mirrors sadece CLI v1’i çevrimdışı modda, ayrı argümanlarla çağırır. Model ve önbellek Diyalog’da kalır.
+**main** dalında oyunu kapat. Yerel EXE kartına sağ tıkla, **Ayarlar → Çeviri → Oyunu çevir** yolunu izle. Güvendiğin yerel Diyalog kurulumunun `Baslat.sh` dosyasını seç. Kaynak ve hedef dili, ardından fast veya quality modunu seç. Gereken modelleri önceden Diyalog’da hazırla. Mirrors sadece CLI v1’i çevrimdışı modda, ayrı argümanlarla çağırır. Model ve önbellek Diyalog’da kalır.
 
-Oyun kendine ait bir klasörde olmalı. Klasörün kopyası için yeterli alan gerekir. Destek, Diyalog’un tanıdığı RPG Maker MV/MZ ve dış yerelleştirmeli Unity oyunlarıyla sınırlıdır. Çeviri `~/.Mirrors/games/translation-*` altına yazılır. Başarılı rapor ve aynı EXE içeriği doğrulanır. Onay verirsen kopya ayrı prefixte açılır. Onay vermezsen kopya diskte kalır. Asıl prefixin bileşenleri ve kayıtları klonlanmaz.
+Oyun kendine ait bir klasörde olmalı. Klasörün kopyası için yeterli alan gerekir. Destek, Diyalog’un tanıdığı RPG Maker MV/MZ ve dış yerelleştirmeli Unity oyunlarıyla sınırlıdır. Çeviri `~/.Mirrors/games/translation-*` altına yazılır. Başarılı rapor ve aynı EXE içeriği doğrulanır. Mirrors işlem sırasında Diyalog’un son durum mesajını, bittiğinde değişen ve atlanan satır sayılarını gösterir. Yalnız **Çevrilmiş kopyayı yeni prefixte aç** seçilirse oyun başlar. Kapatırsan kopya diskte kalır. Asıl prefixin bileşenleri ve kayıtları klonlanmaz.
 
 [Arkadaşla Oyna ve ağ sınırları](friends.md)

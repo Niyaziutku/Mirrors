@@ -54,19 +54,24 @@ print(json.dumps([sys.argv[1:], os.getcwd(), {k:os.getenv(k) for k in (
     assert argv == [str(exe)] and cwd == str(exe.parent) and not data['GAME_TEST']
     launcher=tools/'Baslat.sh'
     launcher.write_text("""#!/usr/bin/python3
-import json, shutil, sys
+import json, shutil, sys, time
 from pathlib import Path
 args=sys.argv[1:]
 assert args[0]=='--cli-v1' and args[-1]=='--offline'
 opts=dict(zip(args[1:-1:2],args[2:-1:2]))
-assert opts['--source']=='en' and opts['--target']=='tr' and opts['--mode']=='fast'
+assert opts['--source']=='ja' and opts['--target']=='tr' and opts['--mode']=='fast'
 src=Path(opts['--input'])
 dest=Path(opts['--output'])
+print(json.dumps(dict(version=1,event='progress',message='Fixture 2/3')),flush=True)
+time.sleep(.25)
 dest.mkdir()
 shutil.copy2(src,dest/src.name)
-print(json.dumps(dict(version=1,event='done',report=dict(output=str(dest),source=str(src.parent),exe=src.name,pair='en_tr'))))
+print(json.dumps(dict(version=1,event='done',report=dict(output=str(dest),source=str(src.parent),exe=src.name,pair='ja_tr',changed=2,skipped=1))))
 """)
     launcher.chmod(0o700)
+    run(MIRRORS_QA='1', MIRRORS_TRANSLATE='1', MIRRORS_DECLINE='1')
+    assert len(json.loads(library.read_text())['games'])==1
+    print('PASS card settings, language selection, live progress, no launch on dismiss')
     run(MIRRORS_QA='1', MIRRORS_TRANSLATE='1')
     translated=next(g for g in json.loads(library.read_text())['games'] if g['id']!='legacy')
     test_args,_,test_env=json.loads((root/('logs/'+translated['id']+'.log')).read_text())

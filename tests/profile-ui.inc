@@ -3,22 +3,57 @@ if (qEnvironmentVariableIsSet("MIRRORS_FIXTURE")) {
     if (qEnvironmentVariableIsSet("MIRRORS_TRANSLATE")) {
         auto original=h.games.value("legacy");
         h.translationTool=root+"/tools/Baslat.sh";
-        QTimer::singleShot(50,&h,[]{
-            auto d=QApplication::activeModalWidget();
-            d->findChild<QPushButton *>("primary")->click();
-        });
-        QTimer confirm;
-        QObject::connect(&confirm,&QTimer::timeout,&h,[&]{
-            auto prompt=qobject_cast<QMessageBox *>(QApplication::activeModalWidget());
-            if (!prompt) return;
-            for (auto btn:prompt->buttons()) if (prompt->buttonRole(btn)==QMessageBox::AcceptRole) {
-                btn->click();
-                return;
+        bool decline=qEnvironmentVariableIsSet("MIRRORS_DECLINE");
+        bool entered=false, sawProgress=false, finished=false;
+        QTimer monitor;
+        QObject::connect(&monitor,&QTimer::timeout,&h,[&]{
+            auto d=qobject_cast<QDialog *>(QApplication::activeModalWidget());
+            if (!d) return;
+            auto bar=d->findChild<QProgressBar *>("translationProgress");
+            auto label=d->findChild<QLabel *>("translationStatus");
+            if (!bar || !label) qFatal("Translation controls");
+            if (!entered) {
+                entered=true;
+                auto from=d->findChild<QComboBox *>("sourceLanguage");
+                auto to=d->findChild<QComboBox *>("targetLanguage");
+                from->setCurrentIndex(from->findData("ja"));
+                to->setCurrentIndex(to->findData("tr"));
+                d->findChild<QPushButton *>("primary")->click();
+            }
+            if (bar->isVisible() && bar->maximum()==0 && label->text()=="Fixture 2/3")
+                sawProgress=true;
+            auto launch=d->findChild<QPushButton *>("launchCopy");
+            if (launch->isVisible()) {
+                if (!sawProgress || bar->value()!=100 || !h.jobs.isEmpty() || h.games.size()!=1)
+                    qFatal("Progress or premature launch");
+                finished=true;
+                if (decline) d->reject();
+                else launch->click();
             }
         });
-        confirm.start(30);
-        h.translateGame("legacy");
-        confirm.stop();
+        monitor.start(15);
+        QTimer::singleShot(35,&h,[]{
+            auto menu=qobject_cast<QMenu *>(QApplication::activePopupWidget());
+            if (!menu) qFatal("Card context");
+            auto rootMenu=menu;
+            for (auto part:{"Settings","Translation","Translate game"}) {
+                if (!menu) qFatal("Missing submenu");
+                QAction *match=nullptr;
+                for (auto action:menu->actions()) if (action->text()==part) match=action;
+                if (!match) qFatal("Missing translation command");
+                if (match->menu()) menu=match->menu();
+                else match->trigger();
+            }
+            rootMenu->close();
+        });
+        h.context(original.box,"legacy");
+        monitor.stop();
+        if (!finished) qFatal("Translation did not finish");
+        if (decline) {
+            if (!h.jobs.isEmpty() || h.games.size()!=1 || h.boxes.size()!=1) qFatal("Consent");
+            h.close();
+            return;
+        }
         if (h.jobs.size()!=1 || h.games.size()!=2 || h.games["legacy"].file!=original.file ||
             h.games["legacy"].box!=original.box) qFatal("Translated launch");
         auto copy=h.games.value(h.jobs.firstKey());
@@ -29,8 +64,8 @@ if (qEnvironmentVariableIsSet("MIRRORS_FIXTURE")) {
         modified.close();
         auto dir=QFileInfo(copy.file).absolutePath();
         J report{{"output",dir},{"source",QFileInfo(original.file).absolutePath()},
-                 {"pair","en_tr"},{"exe",QFileInfo(copy.file).fileName()}};
-        if (h.verifiedCopy(report,original.file,dir,"en_tr")) qFatal("Modified EXE");
+                 {"pair","ja_tr"},{"exe",QFileInfo(copy.file).fileName()}};
+        if (h.verifiedCopy(report,original.file,dir,"ja_tr")) qFatal("Modified EXE");
         QTimer::singleShot(600,&h,[&h]{if(!h.jobs.isEmpty()) qFatal("Translated worker"); h.close();});
         return;
     }

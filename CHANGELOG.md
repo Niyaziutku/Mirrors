@@ -1,6 +1,8 @@
 # Mirrors
 
 ## main · Henüz yayımlanmadı / Unreleased
+- Oyun profili seçimi, Minecraft Java ve deneysel Luanti UDP bağlantısı. Explicit profile selection, Minecraft Java and experimental framed Luanti UDP over TLS.
+- Kart ayarlarında çeviri ilerlemesi ve isteğe bağlı başlatma. Live translation progress and opt-in launch in card settings.
 - Yerel Diyalog CLI v1 ile ayrı çevrilmiş kopya ve onaylı başlatma. Optional offline copy translation with launch confirmation.
 - Minecraft Java için süreli LAN daveti. Optional paired Minecraft Java LAN session.
 - Unicode arama ve kapak seçimi, açılır prefixler ve EXE önceliği. Unicode search, cover disambiguation, collapsible prefixes and EXE overrides.
