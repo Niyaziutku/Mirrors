@@ -385,6 +385,7 @@ class Hub : public QWidget {
             }
     }
 #include "sources.inc"
+#include "adapters.inc"
 #include "emulators.inc"
 #include "controls.inc"
 #include "lounge.inc"

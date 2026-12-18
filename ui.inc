@@ -418,7 +418,7 @@ void refresh() {
         "●   " + standard() + "       ·       " + Str::number(boxes.size() - bin) +
         " prefix       ·       " + Str::number(jobs.size()) + t(" çalışıyor", " running") +
         "       ·       " +
-        (flag("pad", true) && pad ? t("Kumanda bağlı", "Controller connected") : opt("hot", "Meta+Alt+M")));
+        (flag("pad", true) && pad ? padFamily(SDL_GetGamepadID(pad)) + t(" bağlı", " connected") : opt("hot", "Meta+Alt+M")));
     std::sort(shown.begin(), shown.end(), [&](auto a, auto b) {
         if (sortBy == 0 && recent[a] != recent[b])
             return recent[a] > recent[b];

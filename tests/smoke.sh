@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Build the instrumented app in a temporary home. No actual Windows program runs.
 set -euo pipefail
+ulimit -c 0
 cd -- "$(dirname -- "$0")/.."
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
@@ -16,7 +17,7 @@ cp -R themes "$work/app/"
 cp -R themes/Drift "$work/app/themes/Bad"
 mv "$work/app/themes/Bad/back.wav" "$work/escape.wav"
 ln -s "$work/escape.wav" "$work/app/themes/Bad/back.wav"
-export SDL_AUDIO_DRIVER=dummy MIRRORS_TV_TEST=1
+export QT_FORCE_STDERR_LOGGING=1 SDL_AUDIO_DRIVER=dummy MIRRORS_TV_TEST=1
 QT_QPA_PLATFORM=offscreen MIRRORS_QA=1 timeout 30s "$work/app/bin/mirrors"
 test -s "$work/app/library.png"
 test -s "$work/app/settings.png"

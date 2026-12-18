@@ -82,24 +82,27 @@ void setupGamepad() {
         }
         return;
     }
-    if (!sdlReady)
+    if (!sdlReady) {
+        for (auto name : {SDL_HINT_JOYSTICK_HIDAPI_PS3, SDL_HINT_JOYSTICK_HIDAPI_PS4,
+                          SDL_HINT_JOYSTICK_HIDAPI_PS5, SDL_HINT_JOYSTICK_HIDAPI_SWITCH,
+                          SDL_HINT_JOYSTICK_HIDAPI_JOY_CONS})
+            SDL_SetHintWithPriority(name, "1", SDL_HINT_DEFAULT);
+        if (flag("wiiHid")) SDL_SetHintWithPriority(SDL_HINT_JOYSTICK_HIDAPI_WII,"1",SDL_HINT_DEFAULT);
         sdlReady = SDL_InitSubSystem(SDL_INIT_GAMEPAD);
+    }
     if (sdlReady) {
         padTimer.start(45);
         padClock.start();
+        rescan.start();
     }
 }
+QElapsedTimer rescan;
 void pollPad() {
     SDL_UpdateGamepads();
-    if (!pad || !SDL_GamepadConnected(pad)) {
-        if (pad)
-            SDL_CloseGamepad(pad);
-        int n = 0;
-        auto ids = SDL_GetGamepads(&n);
-        pad = n ? SDL_OpenGamepad(ids[0]) : nullptr;
-        SDL_free(ids);
-        padTimer.setInterval(pad ? 40 : 1400);
-        return;
+    if (!pad || !SDL_GamepadConnected(pad) || rescan.elapsed() >= 2000) {
+        chooseController();
+        rescan.restart();
+        if(!pad) return;
     }
     if (!isActiveWindow() || QApplication::activeModalWidget())
         return;
@@ -107,7 +110,7 @@ void pollPad() {
     if (tv) {
         auto key = padAction();
         bool repeat = key == Qt::Key_Left || key == Qt::Key_Right || key == Qt::Key_Up || key == Qt::Key_Down;
-        if (key && ((!held && padClock.elapsed()>80) || (repeat && padClock.elapsed()>195))) {
+        if (key && ((!held && padClock.elapsed()>80) || (repeat && padClock.elapsed()>repeatDelay()))) {
             tvKey(key);
             padClock.restart();
         }
@@ -132,7 +135,7 @@ void pollPad() {
         navigate(step);
     } else if (down(SDL_GAMEPAD_BUTTON_SOUTH))
         activateSelected();
-    else if (down(SDL_GAMEPAD_BUTTON_EAST)) {
+    else if (down(nintendoPad() ? SDL_GAMEPAD_BUTTON_SOUTH : SDL_GAMEPAD_BUTTON_EAST)) {
         selected.clear();
         refresh();
     } else if (down(SDL_GAMEPAD_BUTTON_WEST))
@@ -172,6 +175,9 @@ void settingsPanel() {
     form->addRow(t("Kütüphaneyi göster / gizle", "Show / hide library"), key);
     auto padOpt = check(t("Oyun kumandasıyla gezin", "Gamepad navigation"), flag("pad", true));
     gl->addWidget(padOpt);
+    auto wii=check(t("Wii HIDAPI · Yeniden başlatınca etkinleşir, DolphinBar ile kullanma",
+                     "Wii HIDAPI · Restart required, avoid with DolphinBar"),flag("wiiHid"));
+    gl->addWidget(wii);
     gl->addWidget(label(t("Yön tuşları / sol çubuk · A oyna · X EXE değiştir · B geri",
                           "D-pad / left stick · A play · X cycle EXEs · B back"),
                         "muted"));
@@ -261,7 +267,7 @@ void settingsPanel() {
             if (!acceptKey(key->keySequence(), opt("hot", "Meta+Alt+M")))
                 return;
             settings = J{{"lang", lang->currentIndex()},           {"color", hue->currentIndex()},
-                         {"covers", covers->isChecked()},          {"pad", padOpt->isChecked()},
+                         {"covers", covers->isChecked()},          {"pad", padOpt->isChecked()}, {"wiiHid", wii->isChecked()},
                          {"runtimeUpdates", updates->isChecked()}, {"default", def->currentText()},
                          {"hot", key->keySequence().toString()},   {"deleteGame", delGame->isChecked()},
                          {"deletePrefix", delPrefix->isChecked()}};

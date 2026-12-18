@@ -134,7 +134,7 @@ void playTitle(Str id) {
     }
     auto row = sources.value(id).toObject();
     auto provider = row["source"].toString();
-    if (provider == "GBA" || provider == "Switch") {
+    if (adapter(provider)) {
         if (!playRom(provider, row["target"].toString()))
             error(
                 t("Oyun veya emülatör bulunamadı. Yeniden tara.", "Game or emulator unavailable. Rescan."));
@@ -162,7 +162,10 @@ void sourcePanel() {
     auto populate = [&] {
         QStringList counts;
         list->clear();
-        for (Str provider : {"Steam", "GOG", "Epic", "GBA", "Switch"}) {
+        QStringList providers{"Steam", "GOG", "Epic"};
+        for (const auto &a:adapters()) providers<<a.system;
+        int offline=0;
+        for (auto provider:providers) {
             int n = 0;
             for (auto it = sources.constBegin(); it != sources.constEnd(); ++it) {
                 auto obj = it.value().toObject();
@@ -172,11 +175,13 @@ void sourcePanel() {
                 auto row = new QListWidgetItem("[" + provider + "]    " + obj["name"].toString(), list);
                 row->setData(Qt::UserRole, it.key());
             }
+            if(adapter(provider)) {offline+=n;continue;}
             auto status = n ? Str::number(n) : t("Kurulum bulunamadı", "No installation detected");
             auto tools = detectedTools.value(provider);
             counts << provider + "   ·   " + status +
                           (tools.isEmpty() ? "" : "    /    " + tools.mid(0, 4).join(", "));
         }
+        counts<<t("Emülatör oyunları · ","Emulator titles · ")+Str::number(offline);
         list->sortItems();
         summary->setText(counts.join("\n"));
         if (list->count())

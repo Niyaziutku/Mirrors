@@ -13,6 +13,7 @@ Dolphin’de bir `.exe` dosyasına çift tıkla. Mirrors ilk açılışta o dosy
 *Örnek kütüphanede altı uygulama beş prefix kullanıyor. Outpost ve Mod aynı kartta.*
 
 ## main dalındaki yenilikler
+- [17 sistem için Linux adaptörleri](docs/linux-systems.md) ve kumanda profilleri. PS4 bağlantısı deneysel. PS5 desteği yok.
 
 [Değişiklikler](CHANGELOG.md) · [Başlatma kılavuzu](docs/guide.tr.md#başlatma-seçenekleri-main) · [Tema hazırlama](docs/themes.md)
 

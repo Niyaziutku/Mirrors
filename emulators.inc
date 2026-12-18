@@ -1,51 +1,4 @@
 J emulators;
-
-static bool romType(Str platform, Str path) {
-    auto suffix = QFileInfo(path).suffix().toLower();
-    return platform == "GBA" ? suffix == "gba"
-                             : platform == "Switch" && (suffix == "xci" || suffix == "nsp");
-}
-bool emulatorBinary(Str platform, Str path) const {
-    QFileInfo f(path);
-    if (!f.isAbsolute() || !f.isFile() || !f.isExecutable())
-        return false;
-    auto name = f.fileName().toLower();
-    if (platform == "GBA")
-        return name == "mgba-qt" || name == "mgba";
-    return platform == "Switch" &&
-           (name == "ryujinx" || name == "ryujinx.ava" || name == "ryujinx.appimage");
-}
-bool scanRoms(Str platform, Str folder, Str program) {
-    if (!emulatorBinary(platform, program) || !QFileInfo(folder).isDir() ||
-        !QFileInfo(folder).isReadable() || !QFileInfo(folder).isAbsolute())
-        return false;
-    folder = canonical(folder);
-    if (folder.isEmpty() || folder == "/")
-        return false;
-    J next = sources;
-    for (auto id : next.keys())
-        if (next[id].toObject()["source"] == platform)
-            next.remove(id);
-    QDirIterator files(folder, QDir::Files | QDir::NoSymLinks | QDir::Readable);
-    while (files.hasNext()) {
-        auto path = files.next();
-        if (!romType(platform, path))
-            continue;
-        next[sourceKey(platform, path)] =
-            J{{"source", platform}, {"name", QFileInfo(path).completeBaseName()}, {"target", path}};
-    }
-    sources = next;
-    emulators[platform] = J{{"folder", folder}, {"program", program}};
-    return true;
-}
-bool playRom(Str platform, Str path) {
-    auto config = emulators[platform].toObject();
-    auto program = config["program"].toString();
-    QFileInfo f(path);
-    return emulatorBinary(platform, program) && romType(platform, path) && f.isFile() && f.isReadable() &&
-           f.isAbsolute() && !f.isSymLink() && canonical(path) == path &&
-           f.absolutePath() == config["folder"].toString() && dispatch(program, {path});
-}
 // Optional user-entered locations are checked only for existence and never persisted.
 static bool localResource(Str path) {
     QFileInfo f(path);
@@ -56,20 +9,33 @@ void emulatorPanel(QWidget *parent) {
     d.setWindowTitle(t("Emülatörler", "Emulators"));
     d.setMinimumWidth(620);
     auto l = vbox(&d);
-    auto tabs = new QTabWidget;
-    l->addWidget(tabs);
-    for (Str type : {"GBA", "Switch"}) {
+    auto selector = new QComboBox;
+    selector->setObjectName("system");
+    l->addWidget(label(t("Önce sistemi seç. ISO ve CHD gibi biçimlerde seçimin belirleyicidir.",
+                         "Choose the system first. Your choice determines how ISO and CHD files launch."),
+                       "muted"));
+    l->addWidget(selector);
+    auto pages = new QStackedWidget;
+    l->addWidget(pages);
+    for (const auto &a : adapters()) {
+        auto type = a.system;
+        selector->addItem(type + "  ·  " + a.label +
+                          (type == "PS4" ? t(" · Deneysel", " · Experimental") : ""));
         auto page = new QWidget;
-        tabs->addTab(page, type);
+        pages->addWidget(page);
         auto layout = vbox(page);
         auto config = emulators[type].toObject();
         auto program = new QLineEdit(config["program"].toString());
-        if (program->text().isEmpty() && type == "GBA" && available("mgba-qt"))
-            program->setText(toolPath("mgba-qt"));
+        program->setObjectName("program");
+        program->setPlaceholderText(t("Yerel emülatör yolu", "Local emulator path"));
+        for (const auto &exe : a.binaries)
+            if (program->text().isEmpty() && available(exe))
+                program->setText(toolPath(exe));
         auto folder = new QLineEdit(config["folder"].toString());
+        folder->setObjectName("folder");
         auto row = line();
         row->addWidget(program);
-        row->addWidget(button(type == "GBA" ? "mGBA…" : "Ryujinx…", [&, program] {
+        row->addWidget(button(a.label + "…", [&, program] {
             auto path = QFileDialog::getOpenFileName(
                 &d, t("Güvendiğin emülatörü seç", "Choose a trusted emulator"));
             if (!path.isEmpty())
@@ -84,7 +50,13 @@ void emulatorPanel(QWidget *parent) {
                 folder->setText(path);
         }));
         layout->addLayout(dir);
-        layout->addWidget(label(type == "GBA" ? "mGBA · .gba" : "Ryujinx · .xci / .nsp", "muted"));
+        auto formats = a.bootFiles.isEmpty() ? "." + a.extensions.join("  .") : a.bootFiles.join("  /  ");
+        layout->addWidget(label(type + "  ·  " + formats, "muted"));
+        if (!a.core.isEmpty())
+            layout->addWidget(label((coreReady(a) ? t("Çekirdek bulundu · ", "Core found · ")
+                                                  : t("Çekirdek eksik · ", "Missing core · ")) +
+                                        coreFile(a),
+                                    "muted"));
         if (type == "Switch") {
             auto hint = label(t("Yerel dosyalar isteğe bağlıdır. Yalnızca yol kontrol edilir. Kurulum "
                                 "durumu emülatörde doğrulanır.",
@@ -127,14 +99,22 @@ void emulatorPanel(QWidget *parent) {
         layout->addWidget(button(
             t("Tara ve kaydet", "Scan and save"),
             [&, type, folder, program] {
+                auto oldSources = sources, oldSettings = emulators;
                 if (!scanRoms(type, folder->text(), program->text())) {
-                    error(t("Klasör veya emülatör geçersiz.", "Invalid folder or emulator."));
+                    error(t(
+                        "Eşleşen oyun bulunamadı. Sistem, klasör, çekirdek ve emülatör yolunu kontrol et.",
+                        "No matching game. Check the system, folder, core and emulator path."));
                     return;
                 }
                 if (save())
                     d.accept();
+                else {
+                    sources = oldSources;
+                    emulators = oldSettings;
+                }
             },
             "primary"));
     }
+    connect(selector, &QComboBox::currentIndexChanged, pages, &QStackedWidget::setCurrentIndex);
     d.exec();
 }

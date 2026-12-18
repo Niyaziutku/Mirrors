@@ -1,6 +1,7 @@
 # Mirrors
 
 ## main · Henüz yayımlanmadı / Unreleased
+- Linux’ta 17 sistem için adaptörler, SDL cihaz seçimi ve Nintendo düzeni. Linux adapters, per-model controller selection and Nintendo controls. PS4 is experimental.
 - Klavye ve SDL gezinme profilleri. Fullscreen keyboard and controller mappings per title and device model.
 - GBA ve Switch için yerel klasör desteği. Local folder indexing and single-path emulator launch.
 - Steam, GOG ve Epic için salt okunur yerel keşif. Read-only Steam and Heroic discovery and client handoff.
