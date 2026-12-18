@@ -1,4 +1,4 @@
-"""One explicitly paired Minecraft Java session. JSON lines over the launcher's pipes."""
+"""One selected game and one paired guest. JSON lines over the launcher's pipes."""
 import asyncio
 import base64
 import datetime as dt
@@ -7,6 +7,7 @@ import ipaddress
 import json
 import os
 import select
+import socket
 import ssl
 import sys
 import time
@@ -16,6 +17,7 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.x509.oid import NameOID
 
+PROFILES = {"java": "mirrors-java-1", "luanti": "mirrors-mtp-1"}
 PAIR_SECONDS = 600
 PLAY_SECONDS = 7200
 NETWORKS = tuple(map(ipaddress.ip_network, ("10.0.0.0/8","172.16.0.0/12","192.168.0.0/16","127.0.0.1/32")))
@@ -93,7 +95,8 @@ def trust(ctx, peer):
     return fingerprint(der)
 
 
-def verify(writer, pin, end):
+def verify(writer, pin, end, profile):
+    require(writer.get_extra_info('ssl_object').selected_alpn_protocol() == PROFILES[profile])
     actual = writer.get_extra_info('ssl_object').getpeercert(binary_form=True)
     require(time.time() < end and fingerprint(actual) == pin)
 
@@ -139,10 +142,93 @@ async def handshake(reader):
     return packet
 
 
+# Luanti MTP: src/network/mtp/internal.h. A two-byte length inside TLS
+# preserves datagram boundaries. Neither peer supplies a forwarding address.
+MAX_MTP = 1500
+
+
+def mtp(data, server, initial=False):
+    if not 8 <= len(data) <= MAX_MTP or data[:4] != bytes.fromhex("4f457403"):
+        return False
+    peer = int.from_bytes(data[4:6], 'big')
+    if initial and peer != 0:
+        return False
+    if (peer == 1) != server or data[6] >= 3 or data[7] >= 4:
+        return False
+    return len(data) >= (9, 8, 15, 11)[data[7]]
+
+
+async def receive_mtp(reader, server, initial=False):
+    size = int.from_bytes(await reader.readexactly(2), 'big')
+    require(8 <= size <= MAX_MTP)
+    data = await reader.readexactly(size)
+    require(mtp(data, server, initial))
+    return data
+
+
+async def send_mtp(writer, data):
+    writer.write(len(data).to_bytes(2, 'big') + data)
+    await writer.drain()
+
+
+async def datagrams(sock, reader, writer, host):
+    loop = asyncio.get_running_loop()
+
+    async def upstream():
+        while True:
+            data = await asyncio.wait_for(loop.sock_recv(sock, MAX_MTP+1), 90)
+            if mtp(data, host):
+                await send_mtp(writer, data)
+
+    async def downstream():
+        while True:
+            data = await asyncio.wait_for(receive_mtp(reader, not host), 90)
+            await loop.sock_sendall(sock, data)
+
+    emit(active=True)
+    tasks = [asyncio.create_task(f()) for f in (upstream, downstream)]
+    try:
+        await asyncio.wait(tasks, timeout=PLAY_SECONDS, return_when=asyncio.FIRST_COMPLETED)
+    finally:
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
+
+
+def local_udp():
+    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    sock.setblocking(False)
+    sock.bind(('127.0.0.1', 0))
+    return sock
+
+
+async def join_luanti(remote, ctx, pin, end):
+    loop = asyncio.get_running_loop()
+    with local_udp() as sock:
+        emit(connect='127.0.0.1:'+str(sock.getsockname()[1]))
+        async with asyncio.timeout(max(0,end-time.time())):
+            while True:
+                data, addr = await loop.sock_recvfrom(sock, MAX_MTP+1)
+                if addr[0]=='127.0.0.1' and mtp(data, False, initial=True):
+                    break
+        sock.connect(addr)  # Only this local game's source port may send more packets.
+        async with asyncio.timeout(8):
+            reader, writer = await asyncio.open_connection(*remote, ssl=ctx, server_hostname='mirrors')
+        try:
+            verify(writer, pin, end, 'luanti')
+            await send_mtp(writer, data)
+            await datagrams(sock, reader, writer, False)
+        finally:
+            writer.close()
+
+
 async def run(config):
     host = config['role']=='host'
     require(host or config['role']=='guest')
+    profile = config["profile"]
+    require(profile in PROFILES)
     ctx, own = identity(host)
+    ctx.set_alpn_protocols([PROFILES[profile]])
     own64 = base64.b64encode(own).decode()
     end = int(time.time())+PAIR_SECONDS
     if host:
@@ -150,33 +236,44 @@ async def run(config):
         bind = address(config['ip'])
         game = port(config['game'])
     else:
-        emit(pair=encode(dict(kind='guest',cert=own64,end=end)))
+        emit(pair=encode(dict(kind='guest',profile=profile,cert=own64,end=end)))
         require(select.select([sys.stdin],[],[],PAIR_SECONDS)[0])
         peer = decode(read(),'host')
         require(peer['recipient']==fingerprint(own))
         bind = '127.0.0.1'
         remote = address(peer['ip']),port(peer['port'])
+    require(peer['profile']==profile)
     pin = trust(ctx,peer)
     end = min(peer['end'],end)
+    if not host and profile == "luanti":
+        return await join_luanti(remote, ctx, pin, end)
     started, done = asyncio.Event(), asyncio.Event()
 
     async def accept(reader,writer):
         owner = False
         other = None
         try:
-            async with asyncio.timeout(8):
+            async with asyncio.timeout(8) as limit:
                 if host:
-                    verify(writer,pin,end)
-                packet = await handshake(reader)
+                    verify(writer,pin,end,profile)
+                packet = (await receive_mtp(reader, False, initial=True)
+                          if profile == 'luanti' else await handshake(reader))
                 require(not started.is_set() and time.time()<end)
                 owner = True
                 started.set()
                 server.close()
+                if profile == 'luanti':
+                    with local_udp() as sock:
+                        sock.connect(('127.0.0.1',game))
+                        await asyncio.get_running_loop().sock_sendall(sock,packet)
+                        limit.reschedule(None)
+                        await datagrams(sock,reader,writer,True)
+                        return
                 if host:
                     source,other = await asyncio.open_connection('127.0.0.1',game)
                 else:
                     source,other = await asyncio.open_connection(*remote,ssl=ctx,server_hostname='mirrors')
-                    verify(other,pin,end)
+                    verify(other,pin,end,profile)
                 other.write(packet)
                 await other.drain()
             emit(active=True)
@@ -197,7 +294,7 @@ async def run(config):
         await server.start_serving()
         local = server.sockets[0].getsockname()[1]
         if host:
-            emit(invite=encode(dict(kind='host',ip=bind,port=local,cert=own64,recipient=pin,end=end)))
+            emit(invite=encode(dict(kind='host',profile=profile,ip=bind,port=local,cert=own64,recipient=pin,end=end)))
         else:
             emit(connect='127.0.0.1:'+str(local))
         await asyncio.wait_for(started.wait(),max(0,end-time.time()))

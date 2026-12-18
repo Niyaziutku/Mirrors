@@ -127,6 +127,11 @@ QTimer::singleShot(380, &h, [&h] {
     shot("library");
     h.playTogether();
     if (!h.friendWindow || !h.friendWindow->isVisible()) qFatal("Friend dialog");
+    auto profiles=h.friendWindow->findChild<QComboBox *>("gameProfile");
+    if (!profiles || profiles->count()!=3 || !profiles->currentData().toString().isEmpty())
+        qFatal("Missing explicit game picker");
+    profiles->setCurrentIndex(2);
+    if (profiles->currentData()!="luanti") qFatal("Luanti selection");
     h.friendWindow->close();
     h.settings["lang"]=1;
     h.build();

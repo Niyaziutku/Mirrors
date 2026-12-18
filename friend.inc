@@ -1,4 +1,4 @@
-// One local Java session. Pairing data travels over stdin/stdout, never argv or the library.
+// One selected local game session. Pairing data travels over stdin/stdout, never argv or the library.
 QPointer<QDialog> friendWindow;
 void playTogether() {
     if (friendWindow) { friendWindow->show(); friendWindow->raise(); return; }
@@ -8,7 +8,13 @@ void playTogether() {
     d->setWindowTitle(t("Arkadaşla Oyna","Play with a friend"));
     d->setMinimumWidth(520);
     auto l=vbox(d);
-    l->addWidget(label("Minecraft Java   ·   LAN   ·   TLS 1.3","h3"));
+    l->addWidget(label(t("Oyun profili   ·   LAN   ·   TLS 1.3","Game profile   ·   LAN   ·   TLS 1.3"),"h3"));
+    auto game=new QComboBox;
+    game->setObjectName("gameProfile");
+    game->addItem(t("Oyun seç…","Select game…"),"");
+    game->addItem("Minecraft Java   ·   TCP","java");
+    game->addItem(t("Luanti   ·   UDP   ·   Deneysel","Luanti   ·   UDP   ·   Experimental"),"luanti");
+    l->addWidget(game);
     auto info=label(t("Yalnızca güvendiğin arkadaşınla özel kanaldan paylaş. Katılan kişi önce eşleşme kodunu gönderir. Ev sahibi kendi LAN adresini ve oyunda gösterilen portu girer. Davet 10 dakika, tek bağlantı en fazla 2 saat geçerlidir. Bu pencereyi kapatmak oturumu bitirir.",
                       "Use a trusted private channel. The guest sends a pairing code first. The host enters their LAN address and the port shown by the game. Invite expires in 10 minutes. One connection, up to 2 hours. Close this window to end the session."),"muted");
     info->setWordWrap(true);
@@ -19,7 +25,7 @@ void playTogether() {
     auto ip=new QLineEdit;
     ip->setPlaceholderText(t("Kendi LAN IPv4 adresin","Your LAN IPv4 address"));
     auto port=new QLineEdit;
-    port->setPlaceholderText(t("Minecraft Java oyun portu","Minecraft Java game port"));
+    port->setPlaceholderText(t("Seçilen oyunun yerel portu","Selected game’s local port"));
     port->setValidator(new QIntValidator(1024,65535,port));
     for (auto f:{ip,port}) {
         l->addWidget(f);
@@ -30,7 +36,8 @@ void playTogether() {
     input->setMaxLength(4096);
     input->setPlaceholderText(t("Arkadaşından gelen kod","Code from your friend"));
     l->addWidget(input);
-    auto status=label(t("Önce rolünü seç.","Select a role to begin."),"muted");
+    auto status=label(t("İki kişi de aynı oyunu seçmeli.","Both players must select the same game."),"muted");
+
     status->setWordWrap(true);
     l->addWidget(status);
     auto output=new QLineEdit;
@@ -38,6 +45,8 @@ void playTogether() {
     l->addWidget(output);
     auto copy=button(t("Kodu kopyala","Copy code"),[output]{ output->selectAll(); output->copy(); });
     auto start=button(t("Oturumu başlat","Start session"),[]{},"primary");
+    start->setEnabled(false);
+    connect(game,&QComboBox::currentIndexChanged,start,[start](int i){start->setEnabled(i>0);});
     auto join=button(t("Daveti kabul et","Accept invitation"),[]{});
     join->hide();
     auto row=line();
@@ -53,8 +62,9 @@ void playTogether() {
             return;
         }
         auto proc=worker(7900000);
-        auto config=J{{"role",host?"host":"guest"},{"ip",ip->text().trimmed()},
+        auto config=J{{"profile",game->currentData().toString()},{"role",host?"host":"guest"},{"ip",ip->text().trimmed()},
                       {"game",port->text().toInt()},{"peer",input->text().trimmed()}};
+        game->setEnabled(false);
         role->setEnabled(false);
         start->hide();
         ip->setEnabled(false);
@@ -83,7 +93,9 @@ void playTogether() {
                                          : t("Kodu gönder. Gelen daveti üst alana yapıştır.","Share your code. Paste the invitation above."));
                 } else if(msg.contains("connect")) {
                     output->setText(msg["connect"].toString());
-                    status->setText(t("Oyunda Doğrudan Bağlan alanına bu adresi gir.","Enter this address in Direct Connection."));
+                    status->setText(game->currentData()=="luanti"
+                        ? t("Luanti’de adres ve portu ayrı gir. LAN keşfi yok.","Enter address and port separately in Luanti. No LAN discovery.")
+                        : t("Oyunda Doğrudan Bağlan alanına bu adresi gir.","Enter this address in Direct Connection."));
                 } else if(msg.contains("active")) {
                     status->setText(t("Oyun bağlantısı etkin.","Game session active."));
                     output->clear();

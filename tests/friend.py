@@ -18,11 +18,11 @@ def receive(child):
     return json.loads(child.stdout.readline())
 
 
-def start(role,**options):
+def start(role,profile='java',**options):
     child=stack.enter_context(subprocess.Popen([sys.executable,'-IB','friend.py'],
                                 text=True,stdin=subprocess.PIPE,stdout=subprocess.PIPE))
     stack.callback(child.kill)
-    send(child,dict(role=role,**options))
+    send(child,dict(role=role,profile=profile,**options))
     return child
 
 
@@ -71,3 +71,49 @@ with ExitStack() as stack:
     for addr in (local,remote):
         with socket.socket() as s:assert s.connect_ex(addr)!=0
 print("PASS two TLS peers, Java handshake, duplex, expiry, wrong guest, unauthenticated peer and cleanup")
+
+with ExitStack() as stack:
+    def udp():
+        sock=stack.enter_context(socket.socket(socket.AF_INET,socket.SOCK_DGRAM))
+        sock.bind(('127.0.0.1',0))
+        sock.settimeout(3)
+        return sock
+
+    server,player,other=udp(),udp(),udp()
+    guest=start('guest','luanti')
+    pair=receive(guest)['pair']
+    host_options=dict(ip='127.0.0.1',game=server.getsockname()[1],peer=pair)
+    for profile in ('java','generic'):
+        wrong=start('host',profile,**host_options)
+        assert receive(wrong)=={'error':True} and wrong.wait(3)==1
+    host=start('host','luanti',**host_options)
+    invite=receive(host)['invite']
+    send(guest,invite)
+    local=('127.0.0.1',int(receive(guest)['connect'].split(':')[1]))
+    first=bytes.fromhex('4f457403 0000 00 03 ffde 01')
+    reply=bytes.fromhex('4f457403 0001 00 00 01 0002')
+    later=bytes.fromhex('4f457403 0002 01 01 1020')
+    for data in (b'other game',first+b'x'*1500,reply,later,first[:7]):
+        player.sendto(data,local)
+    assert not select.select([server],[],[],0.2)[0]
+    player.sendto(first,local)
+    data,addr=server.recvfrom(2048)
+    assert data==first and addr[0]=='127.0.0.1'
+    assert receive(guest)==receive(host)=={'active':True}
+    other.sendto(reply,addr)
+    server.sendto(later,addr)
+    other.sendto(later,local)
+    player.sendto(b'wrong game',local)
+    assert not select.select([server,player],[],[],0.2)[0]
+    server.sendto(reply,addr)
+    assert player.recv(2048)==reply
+    for data in (later,later+b'x'):
+        player.sendto(data,local)
+    assert [server.recv(2048),server.recv(2048)]==[later,later+b'x']
+    guest.terminate()
+    guest.wait(3)
+    assert host.wait(4)==0
+    for bound in (local,addr):
+        with socket.socket(socket.AF_INET,socket.SOCK_DGRAM) as s:
+            s.bind(bound)
+print("PASS Luanti MTP fixture, UDP boundaries, profile mismatch, packet rejection, endpoint pinning and shutdown")
