@@ -6,8 +6,9 @@ if (qEnvironmentVariableIsSet("MIRRORS_CLIENT_TEST")) {
         qFatal("Local discovery");
     if (h.delegate(J{{"source", "Epic"}, {"target", "abc&runner=bad"}}))
         qFatal("Invalid ID");
+    #include "roms.inc"
     h.enterTV();
-    if (h.shelf.size() != 3)
+    if (h.shelf.size() != 5)
         qFatal("TV imports");
     for (auto id : h.shelf)
         h.playTitle(id);

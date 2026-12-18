@@ -13,6 +13,7 @@ Dolphin’de bir `.exe` dosyasına çift tıkla. Mirrors ilk açılışta o dosy
 *Örnek kütüphanede altı uygulama beş prefix kullanıyor. Outpost ve Mod aynı kartta.*
 
 ## main dalındaki yenilikler
+- **Emülatörler** yerel mGBA ve uyumlu Ryujinx sürümlerine oyun yolu iletir. Gerçek oyun doğrulaması henüz yok.
 - **Kaynaklar** yerel Steam, Heroic GOG ve Epic oyunlarını listeler ve başlatmayı istemciye devreder. Hesap eşitlemesi yoktur.
 - [Windows x64 önizlemesi](docs/windows.md) ayrı bir hedefte derlenir. Yerel EXE ve istemci üzerinden oyun başlatmayı kapsar.
 

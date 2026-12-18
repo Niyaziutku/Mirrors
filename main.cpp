@@ -271,6 +271,7 @@ class Hub : public QWidget {
         settings = db.value("settings").toObject();
         couch = db.value("couch").toObject();
         sources = db.value("sources").toObject();
+        emulators = db.value("emulators").toObject();
         if (!db["boxes"].isArray() || !db["games"].isArray() ||
             (db.contains("profiles") && !db["profiles"].isObject()))
             throw std::runtime_error("Invalid library collections");
@@ -310,7 +311,7 @@ class Hub : public QWidget {
                         {"last", g.last},
                         {"launch", g.launchOptions}});
         auto bytes =
-            QJsonDocument(J{{"format", 1}, {"settings", settings}, {"profiles", profiles}, {"sources", sources}, {"couch", panel >= 0 ? preview : couch},
+            QJsonDocument(J{{"format", 1}, {"settings", settings}, {"profiles", profiles}, {"sources", sources}, {"emulators", emulators}, {"couch", panel >= 0 ? preview : couch},
                             {"boxes", bs}, {"games", gs}}).toJson();
         QSaveFile f(root + "/library.json");
         if (!f.open(QIODevice::WriteOnly) || f.write(bytes) != bytes.size() || !f.commit()) {
@@ -370,6 +371,7 @@ class Hub : public QWidget {
             }
     }
 #include "sources.inc"
+#include "emulators.inc"
 #include "lounge.inc"
 #include "profiles.inc"
 #include "engine.inc"

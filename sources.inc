@@ -132,7 +132,15 @@ void playTitle(Str id) {
         launch(id);
         return;
     }
-    if (!delegate(sources.value(id).toObject()))
+    auto row = sources.value(id).toObject();
+    auto provider = row["source"].toString();
+    if (provider == "GBA" || provider == "Switch") {
+        if (!playRom(provider, row["target"].toString()))
+            error(
+                t("Oyun veya emülatör bulunamadı. Yeniden tara.", "Game or emulator unavailable. Rescan."));
+        return;
+    }
+    if (!delegate(row))
         error(t("İstemci bulunamadı veya oyun kimliği geçersiz. İstemcide oturum açıp listeyi yenile.",
                 "Client missing or invalid game ID. Sign in through the client and refresh."));
 }
@@ -154,7 +162,7 @@ void sourcePanel() {
     auto populate = [&] {
         QStringList counts;
         list->clear();
-        for (Str provider : {"Steam", "GOG", "Epic"}) {
+        for (Str provider : {"Steam", "GOG", "Epic", "GBA", "Switch"}) {
             int n = 0;
             for (auto it = sources.constBegin(); it != sources.constEnd(); ++it) {
                 auto obj = it.value().toObject();
@@ -179,6 +187,10 @@ void sourcePanel() {
     bar->addWidget(button(t("Yerel oyunları yenile", "Refresh local games"), [&] {
         discoverClients();
         save();
+        populate();
+    }));
+    bar->addWidget(button(t("Emülatörler", "Emulators"), [&] {
+        emulatorPanel(&d);
         populate();
     }));
     bar->addStretch();

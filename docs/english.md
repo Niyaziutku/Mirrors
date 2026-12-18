@@ -60,3 +60,7 @@ Use F11 or controller Back to enter. Move with arrows, D-pad or left stick. A / 
 ## Local clients on main
 
 **Sources → Refresh local games** replaces the local client index using installed Steam manifests and Heroic’s GOG and Epic lists. Native and Flatpak default locations are checked. Reconnect removable drives and refresh to restore missing titles. Launches delegate to [Steam](https://help.steampowered.com/en/faqs/view/0188-6BB7-D467-08E1) or [Heroic’s launch protocol](https://github.com/Heroic-Games-Launcher/HeroicGamesLauncher/blob/main/src/backend/shortcuts/shortcuts/shortcuts.ts). Use the client for login, stopping games and runner management. Runner folders are candidates only. Per-game selection is unknown. No account sync.
+
+## Emulators on main
+
+**Sources → Emulators** selects a trusted local executable and one top-level game folder per platform. **Scan and save** replaces only that platform’s index. No recursion, symlinks, archives or file moves. Start from Sources or fullscreen. The adapter passes a single absolute path to [mGBA Qt](https://manpages.ubuntu.com/manpages/jammy/man6/mgba-qt.6.html) (.gba) or a [Ryujinx build accepting positional launch paths](https://deepwiki.com/alula/Ryujinx/7.2-apphost-and-emulation-loop) (.xci, .nsp). Executable names accepted are mgba, mgba-qt, Ryujinx, Ryujinx.Ava and Ryujinx.AppImage. No actual emulator version or game has been tested. Optional file checks only inspect metadata and do not persist or forward key or firmware paths. Check installation and in-game controls inside the emulator.

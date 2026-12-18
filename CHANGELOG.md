@@ -1,6 +1,7 @@
 # Mirrors
 
 ## main · Henüz yayımlanmadı / Unreleased
+- GBA ve Switch için yerel klasör desteği. Local folder indexing and single-path emulator launch.
 - Steam, GOG ve Epic için salt okunur yerel keşif. Read-only Steam and Heroic discovery and client handoff.
 - Windows x64 için ayrı Qt/SDL önizlemesi. Native EXE and client launch preview with Windows CI and ZIP artifact.
 

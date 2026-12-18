@@ -24,7 +24,12 @@ with tempfile.TemporaryDirectory() as temp:
         {'installed': [{'appName': '22', 'title': 'Test B'}]*2}))
     (heroic/'legendaryConfig/legendary/installed.json').write_text(json.dumps(
         {'abc_4': {'title': 'Test C'}, 'x&runner=bad': {'title':'invalid'}}))
-    for binary in ('steam','heroic'):
+    folder = root/'test games'
+    folder.mkdir()
+    for f in (folder/'A game.gba',folder/'B game.xci',folder/'not-a-game.txt',root/'other.gba',root/'dummy.fixture'):
+        f.touch()
+    (folder/'link.gba').symlink_to(root/'other.gba')
+    for binary in ('steam','heroic','Ryujinx','mgba-qt'):
         exe = tools/binary
         exe.write_text('''#!/usr/bin/python3
 from pathlib import Path
@@ -40,11 +45,15 @@ with (Path(__file__).parent / 'argv').open('a') as f:
                MIRRORS_FIXTURE='1', QT_QPA_PLATFORM='offscreen')
     subprocess.run([app], env=env, check=True, timeout=12)
     for _ in range(100):
-        if (tools/'argv').exists() and len((tools/'argv').read_text().splitlines())==3:
+        if (tools/'argv').exists() and len((tools/'argv').read_text().splitlines())==5:
             break
         time.sleep(.03)
     assert snapshot()==original
     assert sorted(json.loads(line) for line in (tools/'argv').read_text().splitlines())==[
-        ['-applaunch','42'], ['heroic://launch?appName=22&runner=gog'],
+        ['-applaunch','42'], [str(folder/'A game.gba')], [str(folder/'B game.xci')], ['heroic://launch?appName=22&runner=gog'],
         ['heroic://launch?appName=abc_4&runner=legendary']]
+    assert 'dummy.fixture' not in (root/'library.json').read_text()
+    assert not list((root/'logs').iterdir())
+    assert (folder/'A game.gba').stat().st_size == 0
+    print('PASS GBA, Switch, no resource persistence, no logging, symlink and folder boundaries')
     print('PASS Steam, GOG, Epic, repeat scan, invalid IDs, 3 delegated argv, read-only fixtures')
