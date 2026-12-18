@@ -1,0 +1,15 @@
+/build*/
+/bin/
+/runners/
+/prefixes/
+/art/
+/logs/
+/state/
+/cache/
+/config/
+/games/
+/data/
+/library.json*
+/instance.lock
+__pycache__/
+*.user

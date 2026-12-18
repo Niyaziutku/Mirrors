@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+cd -- "$(dirname -- "$0")"
+make_default=1
+if [[ ${1:-} == --no-default ]]; then
+  make_default=0
+  shift
+fi
+if [[ $# -gt 1 || ${1:-} == -* ]]; then
+  echo 'Usage: bash install.sh [--no-default] [./bin/mirrors]' >&2
+  exit 2
+fi
+if (( EUID == 0 )); then
+  echo 'Install Mirrors as your desktop user, without sudo.' >&2
+  exit 1
+fi
+dest="$HOME/.Mirrors"
+desktop="${XDG_DATA_HOME:-$HOME/.local/share}/applications/mirrors.desktop"
+if [[ -e "$dest" || -L "$dest" || -e "$desktop" || -L "$desktop" ]]; then
+  echo 'Mirrors installation or desktop entry already exists. Nothing was overwritten.' >&2
+  exit 1
+fi
+for util in systemd-run umu-run desktop-file-validate xdg-mime bsdtar rsync kbuildsycoca6 python3; do
+  command -v "$util" >/dev/null || { echo "Missing command: $util" >&2; exit 1; }
+done
+runner=/usr/share/steam/compatibilitytools.d/proton-cachyos-slr
+if [[ ! -x "$runner/proton" || ! -r "$runner/version" ]]; then
+  echo "Missing proton-cachyos-slr at $runner. See README.md." >&2
+  exit 1
+fi
+version=$(awk '{print $2}' "$runner/version" | sed -E 's/^cachyos-([0-9.]+)-([0-9]+)-slr$/CachyOS-\1.\2/')
+[[ $version =~ ^CachyOS-[0-9.]+$ ]] || { echo 'Unknown CachyOS Proton version format.' >&2; exit 1; }
+if [[ $# -gt 0 ]]; then
+  binary=$(realpath "$1")
+else
+  cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DMIRRORS_TEST=OFF
+  cmake --build build
+  binary="$PWD/build/mirrors"
+fi
+test -x "$binary"
+mkdir -p "$dest"/{bin,src,runners,config,logs,data/umu,cache,prefixes,art,state} "$(dirname "$desktop")"
+install -m755 "$binary" "$dest/bin/mirrors"
+install -m644 worker.py mirrors.svg "$dest/bin/"
+cp -- *.inc main.cpp art.h CMakeLists.txt worker.py mirrors.svg install.sh README.md LICENSE "$dest/src/"
+cp -R -- docs tests "$dest/src/"
+cp -a --reflink=auto "$runner" "$dest/runners/$version"
+# Reuse the local UMU runtime without sharing its writable state or temporary mounts.
+for runtime in steamrt3 steamrt4; do
+  rt="$HOME/.local/share/umu/$runtime"
+  if [[ -x "$rt/_v2-entry-point" && -e "$rt/.installed.ok" ]]; then
+    rsync -a --exclude='/var/' "$rt/" "$dest/data/umu/$runtime/"
+  fi
+done
+mime=application/vnd.microsoft.portable-executable
+xdg-mime query default "$mime" > "$dest/config/previous-mime.txt" || true
+cat > "$desktop" <<ENTRY
+[Desktop Entry]
+Type=Application
+Name=Mirrors
+Comment=Launch Windows games in dedicated Proton prefixes
+Comment[tr]=Windows oyunlarını ayrı Proton ortamlarında çalıştır
+Exec="$dest/bin/mirrors" %F
+Icon=$dest/bin/mirrors.svg
+Terminal=false
+Categories=Game;
+MimeType=$mime;
+StartupNotify=false
+Keywords=Proton;Windows;EXE;UMU;
+ENTRY
+desktop-file-validate "$desktop"
+kbuildsycoca6 --noincremental
+if (( make_default )); then
+  xdg-mime default mirrors.desktop "$mime"
+  kbuildsycoca6
+  echo "Default EXE handler: $(xdg-mime query default "$mime")"
+fi
+echo "Installed: $dest/bin/mirrors"

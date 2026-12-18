@@ -1,0 +1,502 @@
+QPushButton *libraryBtn = nullptr, *trashBtn = nullptr;
+QLabel *footer = nullptr, *count = nullptr;
+void build() {
+    english = settings.value("lang").toInt() == 1;
+    accent = QColor(QStringList{"#6ee5c4", "#bda3ff", "#ffcc72", "#84cbff", "#ff9389"}.value(
+        settings.value("color").toInt(), "#6ee5c4"));
+    while (auto x = base->takeAt(0)) {
+        if (x->widget()) {
+            x->widget()->hide();
+            x->widget()->deleteLater();
+        }
+        delete x;
+    }
+    setStyleSheet(Str::fromUtf8(R"CSS(
+  QWidget {color:#f1f3f7;font-family:"Noto Sans";font-size:14px;}
+  #hub,QDialog,QMessageBox,QMenu,QInputDialog {background:#111419;}
+  #header {background:#181c22;border-bottom:1px solid #2b3039}
+  #brand {font-size:25px;font-weight:850;letter-spacing:-1px}
+  #h2 {font-size:24px;font-weight:760}
+  #h3 {font-size:16px;font-weight:700}
+  #muted {color:#a4aeba;font-size:13px;}
+  #count {color:#87929e;font-size:13px;}
+  #note {background:#212c31;color:%1;padding:10px 22px;}
+  #status {border-top:1px solid #2b3039;background:#171b21;color:#a4afbb;padding:9px 25px;font-size:12px;}
+  QPushButton,QComboBox,QLineEdit,QKeySequenceEdit,QListWidget {border:1px solid #373e49;border-radius:8px;background:#222831;padding:8px 13px;min-height:20px;color:#f3f6fa;}
+  QKeySequenceEdit QLineEdit{padding:0px;border:0px}
+  QLineEdit,QListWidget {background:#13171c;selection-background-color:#376c65;}
+  QLineEdit:focus,QComboBox:focus,QPushButton:focus{border-color:%1;}
+  QPushButton{font-size:13px;font-weight:630;}
+  QPushButton:disabled{color:#727987;background:#23272d;}
+  QPushButton:hover,QComboBox:hover{background:#303743;border-color:#545f70;}
+  QPushButton:pressed{background:#353e4b;}
+  QPushButton#primary{color:#101c20;background:%1;border-color:%1;font-weight:750;}
+  QPushButton#primary:hover{background:%2;}
+  QPushButton#danger{color:#ff9b93;background:#351f26;border-color:#583239;}
+  QPushButton#danger:hover{background:#522732;}
+  QPushButton#tab{border:none;background:transparent;color:#99a4b0;font-size:15px;padding:8px 12px;}
+  QPushButton#tab:checked,QPushButton#tab:hover{background:#222b32;color:%1;}
+  QPushButton#bare{background:transparent;border:none;color:#c2ccd7;}
+  QPushButton#bare:hover{background:#2a313c;}
+  QScrollArea,#page,#page QWidget#empty{background:#111419;border:none}
+  QScrollBar:vertical{background:transparent;width:9px;}
+  QScrollBar::handle:vertical{background:#404b57;border-radius:4px;min-height:40px;}
+  QScrollBar::add-line:vertical,QScrollBar::sub-line:vertical{height:0}
+  #tools{background:#1a2028;border:1px solid #343f4b;border-radius:12px;}
+  QMenu {background:#1c222b;border:1px solid #363f49;padding:6px;}
+  QMenu::item {padding:7px 20px;}
+  QMenu::item:selected,QListWidget::item:selected{background:#35404c;}
+  QComboBox QAbstractItemView{background-color:#212832;color:white;selection-background-color:#34414d;}
+  QTabWidget::pane{border:1px solid #303743;border-radius:10px;background:#181c22}
+  QTabBar::tab{padding:10px 14px;border-bottom:2px solid #242c35;color:#acb4c2;}
+  QTabBar::tab:selected{border-bottom-color:%1;color:%1;}
+  QCheckBox{spacing:9px;min-height:24px}
+  QProgressBar{border:1px solid #3a4751;text-align:center;border-radius:5px;background:#25303b;}
+  QProgressBar::chunk {background:#357968;border-radius:5px;}
+  )CSS")
+                      .arg(accent.name(), accent.lighter(110).name()));
+    auto head = new QWidget;
+    head->setObjectName("header");
+    auto h = line();
+    head->setLayout(h);
+    h->setContentsMargins(24, 16, 24, 16);
+    auto icon = label("");
+    icon->setPixmap(windowIcon().pixmap(39, 39));
+    h->addWidget(icon);
+    h->addWidget(label("Mirrors", "brand"));
+    h->addStretch();
+    search = new QLineEdit;
+    search->setMinimumWidth(185);
+    search->setMaximumWidth(340);
+    search->setPlaceholderText(t("Oyun veya prefix ara…", "Search games or prefixes…"));
+    search->setClearButtonEnabled(true);
+    search->addAction(ico("search"), QLineEdit::LeadingPosition);
+    search->setText(query);
+    connect(search, &QLineEdit::textChanged, this, [this](auto s) {
+        query = s;
+        refresh();
+    });
+    h->addWidget(search, 1);
+    h->addStretch();
+    auto addBtn = button(t("＋  Ekle", "＋  Add"), [this] { chooseFile(); }, "primary");
+    h->addWidget(addBtn);
+    auto gear = button("", [this] { settingsPanel(); });
+    gear->setAccessibleName(t("Ayarlar", "Settings"));
+    gear->setIcon(ico("settings-configure"));
+    gear->setIconSize({20, 20});
+    gear->setFixedSize(40, 40);
+    gear->setToolTip(t("Ayarlar", "Settings"));
+    h->addWidget(gear);
+    base->addWidget(head);
+    auto nav = new QWidget;
+    auto n = line();
+    nav->setLayout(n);
+    n->setContentsMargins(24, 18, 24, 14);
+    libraryBtn = button(
+        t("Kütüphane", "Library"),
+        [this] {
+            trash = false;
+            selected.clear();
+            search->clear();
+            refresh();
+        },
+        "tab");
+    trashBtn = button(
+        t("Çöp", "Trash"),
+        [this] {
+            trash = true;
+            selected.clear();
+            search->clear();
+            refresh();
+        },
+        "tab");
+    libraryBtn->setCheckable(true);
+    trashBtn->setCheckable(true);
+    libraryBtn->setIcon(ico("view-grid"));
+    trashBtn->setIcon(ico("user-trash"));
+    n->addWidget(libraryBtn);
+    n->addWidget(trashBtn);
+    count = label("", "count");
+    n->addWidget(count);
+    n->addStretch();
+    n->addWidget(button(t("＋  Boş prefix", "＋  Empty prefix"), [this] { newBox(); }, "bare"));
+    auto order = new QComboBox;
+    order->addItems(
+        {t("Son oynanan", "Recent"), t("Ad  A – Z", "Title  A – Z"), t("Oyun süresi", "Playtime")});
+    order->setCurrentIndex(sortBy);
+    connect(order, &QComboBox::currentIndexChanged, this, [this](int index) {
+        sortBy = index;
+        refresh();
+    });
+    n->addWidget(order);
+    base->addWidget(nav);
+    message = label("", "note");
+    message->setWordWrap(true);
+    message->hide();
+    base->addWidget(message);
+    scroll = new QScrollArea;
+    scroll->setWidgetResizable(true);
+    scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    base->addWidget(scroll, 1);
+    footer = label("", "status");
+    base->addWidget(footer);
+    if (tray) {
+        auto old = tray->contextMenu();
+        auto menu = new QMenu(this);
+        menu->addAction(t("Göster / gizle", "Show / hide"), [this] { toggle(); });
+        menu->addAction(t("Çıkış", "Quit"), [this] {
+            front();
+            close();
+        });
+        tray->setContextMenu(menu);
+        if (old)
+            old->deleteLater();
+    }
+    refresh();
+    setFocusPolicy(Qt::StrongFocus);
+    setFocus();
+}
+void context(Str b, Str id) {
+    QMenu m(this);
+    if (boxes.value(b).trash) {
+        m.addAction(t("Geri yükle", "Restore"), [this, b] { restore(b); });
+        m.addAction(t("Kalıcı sil", "Delete permanently"), [this, b] { emptyAction(b); });
+    } else {
+        if (!id.isEmpty()) {
+            m.addAction(busy(b) ? t("Prefixi durdur", "Stop prefix") : t("Oyna", "Play"), [=, this] {
+                if (busy(b))
+                    stop(b);
+                else
+                    launch(id);
+            });
+            m.addAction(t("Dosya konumu", "Open location"),
+                        [=, this] { reveal(QFileInfo(games.value(id).file).absolutePath()); });
+            m.addAction(t("Düzenle ve kapak", "Edit and artwork"), [=, this] { editGame(id); });
+            m.addAction(t("Başka prefixe taşı", "Move to prefix"), [=, this] { chooseBox(id); });
+        }
+        m.addAction(t("Prefix ayarları", "Prefix settings"), [=, this] { editBox(b); });
+        m.addAction(t("EXE ekle", "Add EXE"), [=, this] { chooseFile(b); });
+        m.addSeparator();
+        m.addAction(t("Kaldır", "Remove"), [=, this] {
+            if (id.isEmpty())
+                emptyAction(b);
+            else
+                removeGame(id);
+        });
+    }
+    m.exec(QCursor::pos());
+}
+void restore(Str b) {
+    if (!boxes.contains(b))
+        return;
+    boxes[b].trash = false;
+    trash = false;
+    selected = b;
+    commit();
+}
+void activateSelected() {
+    if (selected.isEmpty() || !shown.contains(selected)) {
+        selected = shown.value(0);
+        refresh();
+        return;
+    }
+    if (trash) {
+        restore(selected);
+        return;
+    }
+    auto g = picked(selected);
+    if (g.isEmpty())
+        chooseFile(selected);
+    else if (!jobs.contains(g))
+        launch(g);
+}
+void cycleGame() {
+    auto ids = members(selected);
+    if (ids.size() > 1) {
+        chosen[selected] = ids[(ids.indexOf(picked(selected)) + 1) % ids.size()];
+        refresh();
+    }
+}
+void navigate(int delta) {
+    if (shown.isEmpty())
+        return;
+    int i = shown.indexOf(selected);
+    i = i < 0 ? 0 : qBound(0, i + delta, int(shown.size() - 1));
+    selected = shown[i];
+    refresh();
+    QTimer::singleShot(0, this, [this, i] {
+        if (tiles.value(i))
+            scroll->ensureWidgetVisible(tiles[i], 15, 90);
+    });
+}
+void keyPressEvent(QKeyEvent *e) override {
+    switch (e->key()) {
+    case Qt::Key_Left:
+        navigate(-1);
+        break;
+    case Qt::Key_Right:
+        navigate(1);
+        break;
+    case Qt::Key_Up:
+        navigate(-cols);
+        break;
+    case Qt::Key_Down:
+        navigate(cols);
+        break;
+    case Qt::Key_Return:
+    case Qt::Key_Enter:
+        activateSelected();
+        break;
+    case Qt::Key_Escape:
+        search->clear();
+        selected.clear();
+        setFocus();
+        refresh();
+        break;
+    case Qt::Key_Delete:
+        if (!selected.isEmpty() && boxes.contains(selected)) {
+            auto id = picked(selected);
+            if (id.isEmpty())
+                emptyAction(selected);
+            else
+                removeGame(id);
+        }
+        break;
+    case Qt::Key_F:
+        if (e->modifiers() & Qt::ControlModifier)
+            search->setFocus();
+        break;
+    default:
+        QWidget::keyPressEvent(e);
+    }
+}
+void dragEnterEvent(QDragEnterEvent *e) override {
+    if (!filesOf(e->mimeData()).isEmpty()) {
+        e->setDropAction(Qt::CopyAction);
+        e->accept();
+    }
+}
+void dropEvent(QDropEvent *e) override {
+    auto paths = filesOf(e->mimeData());
+    if (paths.isEmpty())
+        return;
+    e->setDropAction(Qt::CopyAction);
+    e->accept();
+    for (auto &f : paths)
+        add(f, {}, false);
+}
+int columns() const { return qMax(1, (width() - 46) / 250); }
+void resizeEvent(QResizeEvent *) override {
+    if (scroll && columns() != cols)
+        refresh();
+}
+QWidget *details(Str b) {
+    auto w = new QWidget;
+    w->setObjectName("tools");
+    auto l = vbox(w, 13);
+    auto id = picked(b);
+    auto g = games.value(id);
+    auto ids = members(b);
+    auto head = line();
+    head->addWidget(label(boxes[b].name, "h3"));
+    head->addStretch();
+    head->addWidget(label(boxes[b].runner, "muted"));
+    l->addLayout(head);
+    if (trash) {
+        auto a = line();
+        a->addWidget(button(t("Geri yükle", "Restore"), [=, this] { restore(b); }, "primary"));
+        a->addWidget(button(t("Klasörü aç", "Open folder"), [b] { reveal(pref(b)); }));
+        a->addStretch();
+        a->addWidget(
+            button(t("Kalıcı sil", "Delete permanently"), [=, this] { emptyAction(b); }, "danger"));
+        l->addLayout(a);
+        return w;
+    }
+    auto row = line();
+    if (!id.isEmpty()) {
+        if (ids.size() > 1) {
+            auto list = new QComboBox;
+            for (auto k : ids)
+                list->addItem((jobs.contains(k) ? "●  " : "") + games[k].name + "  ·  " +
+                                  timeLabel(games[k].seconds),
+                              k);
+            list->setCurrentIndex(ids.indexOf(id));
+            connect(list, &QComboBox::currentIndexChanged, this, [=, this](int i) {
+                chosen[b] = ids.value(i);
+                refresh();
+            });
+            l->addWidget(list);
+        }
+        auto start = button(
+            jobs.contains(id) ? t("■  Durdur", "■  Stop") : t("▶  Oyna", "▶  Play"),
+            [=, this] {
+                if (jobs.contains(id))
+                    stop(b);
+                else
+                    launch(id);
+            },
+            "primary");
+        if (jobs.contains(id)) {
+            start->setToolTip(t("Bu prefixte çalışan tüm uygulamaları kapatır.",
+                                "Stops all applications in this prefix."));
+        }
+        row->addWidget(start);
+        row->addWidget(
+            button(t("Dosya konumu", "Location"), [=] { reveal(QFileInfo(g.file).absolutePath()); }));
+        auto edit = button(t("Düzenle", "Edit"), [=, this] { editGame(id); });
+        edit->setEnabled(!jobs.contains(id));
+        row->addWidget(edit);
+        row->addWidget(button(t("Taşı", "Move"), [=, this] { chooseBox(id); }));
+    }
+    row->addWidget(button(t("Prefix ayarları", "Prefix settings"), [this, b] { editBox(b); }));
+    row->addWidget(button(t("＋ EXE", "＋ EXE"), [=, this] { chooseFile(b); }));
+    row->addStretch();
+    auto rem = button(
+        t("Kaldır", "Remove"),
+        [=, this] {
+            if (id.isEmpty())
+                emptyAction(b);
+            else
+                removeGame(id);
+        },
+        "danger");
+    rem->setEnabled(!busy(b));
+    row->addWidget(rem);
+    l->addLayout(row);
+    return w;
+}
+void refresh() {
+    if (!scroll)
+        return;
+    int oldPos = scroll->verticalScrollBar()->value();
+    if (auto old = scroll->takeWidget()) {
+        old->hide();
+        old->deleteLater();
+    }
+    auto page = new QWidget;
+    page->setObjectName("page");
+    auto v = vbox(page, 0);
+    v->setContentsMargins(20, 6, 20, 18);
+    v->setSpacing(16);
+    shown.clear();
+    tiles.clear();
+    cols = columns();
+    QMap<Str, qint64> usage, recent;
+    int bin = 0;
+    for (auto b : boxes) {
+        if (b.trash)
+            bin++;
+        if (b.trash != trash)
+            continue;
+        bool match = b.name.contains(query, Qt::CaseInsensitive);
+        for (auto id : members(b.id)) {
+            auto &g = games[id];
+            if (g.name.contains(query, Qt::CaseInsensitive)) {
+                if (!match && !query.isEmpty())
+                    chosen[b.id] = id;
+                match = true;
+            }
+            usage[b.id] += g.seconds;
+            recent[b.id] = std::max(recent.value(b.id), g.last);
+        }
+        if (match)
+            shown << b.id;
+    }
+    libraryBtn->setChecked(!trash);
+    trashBtn->setChecked(trash);
+    trashBtn->setText(t("Çöp", "Trash") + (bin ? "  " + Str::number(bin) : ""));
+    count->setText(games.isEmpty() ? Str() : Str::number(games.size()) + t(" uygulama", " apps"));
+    footer->setText(
+        "●   " + standard() + "       ·       " + Str::number(boxes.size() - bin) +
+        " prefix       ·       " + Str::number(jobs.size()) + t(" çalışıyor", " running") +
+        "       ·       " +
+        (flag("pad", true) && pad ? t("Kumanda bağlı", "Controller connected") : opt("hot", "Meta+Alt+M")));
+    std::sort(shown.begin(), shown.end(), [&](auto a, auto b) {
+        if (sortBy == 0 && recent[a] != recent[b])
+            return recent[a] > recent[b];
+        if (sortBy == 2 && usage[a] != usage[b])
+            return usage[a] > usage[b];
+        return boxes[a].name.localeAwareCompare(boxes[b].name) < 0;
+    });
+    if (shown.isEmpty()) {
+        v->addStretch();
+        if (!trash && query.isEmpty())
+            v->addWidget(new Poster);
+        v->addWidget(label(!query.isEmpty() ? t("Eşleşme yok", "No matches")
+                           : trash          ? t("Çöp boş", "Trash is empty")
+                                            : t("İlk kartuşunu ekle", "Add your first cartridge"),
+                           "h2"),
+                     0, Qt::AlignHCenter);
+        if (!trash && query.isEmpty()) {
+            v->addWidget(
+                label(t("Bir EXE sürükle veya dosyayı Mirrors ile aç. Her oyun kendi prefixinde çalışır.",
+                        "Drop an EXE or open it with Mirrors. Each game gets its own prefix."),
+                      "muted"),
+                0, Qt::AlignHCenter);
+            v->addWidget(button(
+                             t("＋  EXE seç", "＋  Choose EXE"), [this] { chooseFile(); }, "primary"),
+                         0, Qt::AlignHCenter);
+        } else if (trash)
+            v->addWidget(label(t("Boşa çıkan prefixler burada saklanır.", "Unused prefixes are kept here."),
+                               "muted"),
+                         0, Qt::AlignHCenter);
+        v->addStretch();
+    }
+    for (int start = 0; start < shown.size(); start += cols) {
+        auto row = line();
+        row->setSpacing(18);
+        bool expand = false;
+        for (int i = start; i < qMin(start + cols, int(shown.size())); ++i) {
+            Str b = shown[i], id = picked(b);
+            auto ids = members(b);
+            auto tile = new Tile;
+            tile->b = b;
+            tile->id = id;
+            tile->title = ids.size() == 1 ? games[id].name : boxes[b].name;
+            tile->active = jobs.contains(id);
+            tile->current = selected == b;
+            expand |= tile->current;
+            tile->subtitle = ids.isEmpty()
+                                 ? t("Boş prefix", "Empty prefix")
+                                 : timeLabel(usage[b]) + "   ·   " + boxes[b].runner.section('-', 0, 0);
+            tile->badge = busy(b)          ? t("●  Çalışıyor", "●  Running")
+                          : ids.size() > 1 ? Str::number(ids.size()) + " EXE"
+                          : ids.isEmpty()  ? t("BOŞ", "EMPTY")
+                                           : Str();
+            if (!id.isEmpty())
+                tile->art = scaledArt(coverFile(id), {400, 300});
+            tile->setToolTip(boxes[b].name + "   ·   " + boxes[b].runner +
+                             (ids.size() > 1 ? "\n" + games[id].name : ""));
+            tile->pick = [this, b] {
+                setFocus();
+                selected = selected == b ? Str() : b;
+                refresh();
+            };
+            tile->action = [=, this] {
+                if (jobs.contains(id))
+                    stop(b);
+                else
+                    launch(id);
+            };
+            tile->menu = [=, this] { context(b, id); };
+            tile->dropped = [this, b](Str id) {
+                QTimer::singleShot(0, this, [this, id, b] { move(id, b); });
+            };
+            tile->external = [this, b](auto paths) {
+                if (!trash)
+                    for (auto &f : paths)
+                        add(f, b, false);
+            };
+            row->addWidget(tile);
+            tiles << tile;
+        }
+        row->addStretch();
+        v->addLayout(row);
+        if (expand)
+            v->addWidget(details(selected));
+    }
+    if (!shown.isEmpty())
+        v->addStretch();
+    scroll->setWidget(page);
+    scroll->verticalScrollBar()->setValue(oldPos);
+}

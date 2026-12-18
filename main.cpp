@@ -1,0 +1,354 @@
+#include <unistd.h>
+#include <QtWidgets>
+#include <QtNetwork>
+#include <KGlobalAccel>
+#include <SDL3/SDL.h>
+#include <sys/stat.h>
+#include <functional>
+#include <algorithm>
+using namespace std::chrono_literals;
+using Str = QString;
+using J = QJsonObject;
+using Fn = std::function<void()>;
+static Str root;
+static bool english = false;
+static QColor accent("#65e2c0");
+static Str t(const char *tr, const char *en) { return QString::fromUtf8(english ? en : tr); }
+static Str uid() { return QUuid::createUuid().toString(QUuid::Id128).left(14); }
+static Str pref(Str id) { return root + "/prefixes/" + id; }
+static Str coverFile(Str id) { return root + "/art/" + id + ".jpg"; }
+static bool validId(const Str &v) {
+    static QRegularExpression rx("^[a-zA-Z0-9_-]{1,80}$");
+    return rx.match(v).hasMatch();
+}
+static Str canonical(Str p) { return QFileInfo(p).canonicalFilePath(); }
+static bool inside(Str p, Str dir) { return !dir.isEmpty() && p.startsWith(dir + "/"); }
+static Str timeLabel(qint64 s) {
+    if (s < 60)
+        return Str::number(s) + t(" sn", " sec");
+    return (s >= 3600 ? Str::number(s / 3600) + t(" sa ", " h ") : "") + Str::number((s / 60) % 60) +
+           t(" dk", " min");
+}
+static Str titleFor(Str file) {
+    Str n = QFileInfo(file).completeBaseName();
+    n.remove(QRegularExpression("(?i)[-_. ]+(win(32|64)|x64|x86)([-_. ]+shipping)?$"));
+    n.replace('_', ' ');
+    return n.simplified().left(90);
+}
+static Str slug(Str name) {
+    name = name.toLower()
+               .normalized(Str::NormalizationForm_D)
+               .remove(QRegularExpression("\\p{Mn}"))
+               .replace("ı", "i");
+    name.replace(QRegularExpression("[^a-z0-9]+"), "-");
+    return name.left(38) + "-" + uid().left(10);
+}
+static QStringList filesOf(const QMimeData *data) {
+    QStringList list;
+    for (auto u : data->urls())
+        if (u.isLocalFile() && u.toLocalFile().endsWith(".exe", Qt::CaseInsensitive))
+            list << u.toLocalFile();
+    return list;
+}
+static void reveal(Str path) { QDesktopServices::openUrl(QUrl::fromLocalFile(path)); }
+static QPushButton *button(Str name, Fn fn, Str style = "") {
+    auto b = new QPushButton(name);
+    b->setObjectName(style);
+    b->setCursor(Qt::PointingHandCursor);
+    b->setAutoDefault(false);
+    QObject::connect(b, &QPushButton::clicked, b, [fn]() { fn(); });
+    return b;
+}
+static QLabel *label(Str text, Str style = "") {
+    auto l = new QLabel(text);
+    l->setTextFormat(Qt::PlainText);
+    l->setObjectName(style);
+    return l;
+}
+static QCheckBox *check(Str text, bool val) {
+    auto c = new QCheckBox(text);
+    c->setChecked(val);
+    return c;
+}
+static QHBoxLayout *line() {
+    auto x = new QHBoxLayout;
+    x->setSpacing(9);
+    x->setContentsMargins(0, 0, 0, 0);
+    return x;
+}
+static QVBoxLayout *vbox(QWidget *parent, int m = 20) {
+    auto b = new QVBoxLayout(parent);
+    b->setContentsMargins(m, m, m, m);
+    b->setSpacing(12);
+    return b;
+}
+static QIcon ico(Str name) {
+    QPixmap px(48, 48);
+    px.fill(Qt::transparent);
+    QPainter p(&px);
+    p.setRenderHint(QPainter::Antialiasing);
+    p.scale(2, 2);
+    p.setPen(QPen(QColor("#d8e1e9"), 1.85, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    if (name == "settings-configure") {
+        p.translate(12, 12);
+        p.drawEllipse(QPointF(), 3.2, 3.2);
+        p.drawEllipse(QPointF(), 7.65, 7.65);
+        for (int j = 0; j < 8; j++) {
+            p.drawLine(QPointF(0, -7.8), QPointF(0, -10.2));
+            p.rotate(45);
+        }
+    } else if (name == "search") {
+        p.drawEllipse(QPointF(10, 10), 6.7, 6.7);
+        p.drawLine(15, 15, 21, 21);
+    } else if (name == "view-grid") {
+        for (auto x : {3, 14})
+            for (auto y : {3, 14})
+                p.drawRoundedRect(QRect(x, y, 7, 7), 1, 1);
+    } else {
+        p.drawLine(3, 6, 21, 6);
+        p.drawLine(9, 3, 15, 3);
+        p.drawLine(5, 7, 7, 21);
+        p.drawLine(7, 21, 17, 21);
+        p.drawLine(17, 21, 19, 7);
+        p.drawLine(10, 10, 10, 17);
+        p.drawLine(14, 10, 14, 17);
+    }
+    p.end();
+    return QIcon(px);
+}
+static QPixmap scaledArt(Str path, QSize s) {
+    QImageReader r(path);
+    auto size = r.size();
+    if (!size.isValid() || size.width() > 18000 || size.height() > 18000)
+        return {};
+    r.setAutoTransform(true);
+    r.setScaledSize(size.scaled(s, Qt::KeepAspectRatioByExpanding));
+    return QPixmap::fromImage(r.read());
+}
+struct Box {
+    Str id, name, runner;
+    bool trash = false;
+};
+struct Game {
+    Str id, name, file, box, hot;
+    qint64 seconds = 0, last = 0;
+};
+struct Session {
+    QProcess *proc;
+    Str box, unit;
+    QElapsedTimer clock;
+    bool stopping = false;
+};
+#include "art.h"
+class Hub : public QWidget {
+  public:
+    QMap<Str, Box> boxes;
+    QMap<Str, Game> games;
+    QMap<Str, Session> jobs;
+    QMap<Str, QAction *> bindings;
+    QMap<Str, Str> chosen;
+    J settings;
+    Str selected, query;
+    bool trash = false, closing = false;
+    int sortBy = 0, cols = 0;
+    QVBoxLayout *base;
+    QScrollArea *scroll = nullptr;
+    QLabel *message = nullptr;
+    QTimer messageTimer, gameTimer, padTimer;
+    QLineEdit *search = nullptr;
+    QSystemTrayIcon *tray = nullptr;
+    SDL_Gamepad *pad = nullptr;
+    bool sdlReady = false;
+    QElapsedTimer padClock;
+    QList<QWidget *> tiles;
+    QStringList shown;
+    QSet<Str> loadingCovers;
+    QProcess *installer = nullptr;
+    bool testing = qEnvironmentVariableIsSet("MIRRORS_QA");
+    Hub() {
+        setObjectName("hub");
+        setWindowTitle("Mirrors");
+        setAcceptDrops(true);
+        resize(1120, 750);
+        setMinimumSize(820, 585);
+        QDir d(root);
+        for (auto sub : {"prefixes", "logs", "art", "runners", "data", "cache", "config", "state", "games"})
+            d.mkpath(sub);
+        load();
+        base = vbox(this, 0);
+        base->setSpacing(0);
+        if (!testing && QSystemTrayIcon::isSystemTrayAvailable()) {
+            tray = new QSystemTrayIcon(windowIcon(), this);
+            connect(tray, &QSystemTrayIcon::activated, this, [this](auto r) {
+                if (r == QSystemTrayIcon::Trigger)
+                    toggle();
+            });
+            tray->show();
+        }
+        build();
+        hotkeys();
+        setupGamepad();
+        connect(&messageTimer, &QTimer::timeout, this, [this] {
+            if (message)
+                message->hide();
+        });
+        connect(&gameTimer, &QTimer::timeout, this, [this] {
+            if (!jobs.isEmpty()) {
+                tick();
+                save();
+                refresh();
+            }
+        });
+        gameTimer.start(30000);
+        connect(&padTimer, &QTimer::timeout, this, [this] { pollPad(); });
+    }
+    ~Hub() {
+        if (pad)
+            SDL_CloseGamepad(pad);
+        if (sdlReady)
+            SDL_QuitSubSystem(SDL_INIT_GAMEPAD);
+    }
+    bool flag(Str k, bool def = false) const { return settings.value(k).toBool(def); }
+    Str opt(Str k, Str def = {}) const { return settings.value(k).toString(def); }
+    QStringList runners() const {
+        QDir d(root + "/runners");
+        QStringList l;
+        for (auto n : d.entryList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name | QDir::Reversed))
+            if (QFileInfo(d.filePath(n + "/proton")).isExecutable() &&
+                canonical(d.filePath(n)) == d.filePath(n))
+                l << n;
+        return l;
+    }
+    Str standard() const {
+        auto r = runners();
+        auto v = opt("default");
+        if (r.contains(v))
+            return v;
+        for (auto n : r)
+            if (n.startsWith("CachyOS"))
+                return n;
+        return r.value(0);
+    }
+    QStringList members(Str b) const {
+        QStringList l;
+        for (auto &g : games)
+            if (g.box == b)
+                l << g.id;
+        std::sort(l.begin(), l.end(), [this](auto a, auto b) {
+            return games.value(a).name.localeAwareCompare(games.value(b).name) < 0;
+        });
+        return l;
+    }
+    Str picked(Str b) {
+        auto l = members(b);
+        return l.contains(chosen.value(b)) ? chosen.value(b) : l.value(0);
+    }
+    bool busy(Str b) const {
+        for (auto &j : jobs)
+            if (j.box == b)
+                return true;
+        return false;
+    }
+    void load() {
+        QFile f(root + "/library.json");
+        if (!f.exists())
+            return;
+        if (!f.open(QIODevice::ReadOnly))
+            throw std::runtime_error("library.json");
+        auto db = QJsonDocument::fromJson(f.readAll()).object();
+        if (db["format"].toInt() != 1)
+            throw std::runtime_error("Invalid library.json");
+        settings = db.value("settings").toObject();
+        for (auto v : db.value("boxes").toArray()) {
+            J o = v.toObject();
+            Box b{o["id"].toString(), o["name"].toString(), o["runner"].toString(), o["trash"].toBool()};
+            if (!validId(b.id))
+                throw std::runtime_error("Invalid prefix");
+            boxes.insert(b.id, b);
+        }
+        for (auto v : db.value("games").toArray()) {
+            J o = v.toObject();
+            Game g{o["id"].toString(),  o["name"].toString(),     o["file"].toString(), o["box"].toString(),
+                   o["hot"].toString(), o["seconds"].toInteger(), o["last"].toInteger()};
+            if (!validId(g.id) || !boxes.contains(g.box))
+                throw std::runtime_error("Invalid game");
+            games.insert(g.id, g);
+        }
+    }
+    bool save() {
+        QJsonArray bs, gs;
+        for (auto &b : boxes)
+            bs.append(J{{"id", b.id}, {"name", b.name}, {"runner", b.runner}, {"trash", b.trash}});
+        for (auto &g : games)
+            gs.append(J{{"id", g.id},
+                        {"name", g.name},
+                        {"file", g.file},
+                        {"box", g.box},
+                        {"hot", g.hot},
+                        {"seconds", g.seconds},
+                        {"last", g.last}});
+        auto bytes =
+            QJsonDocument(J{{"format", 1}, {"settings", settings}, {"boxes", bs}, {"games", gs}}).toJson();
+        QSaveFile f(root + "/library.json");
+        if (!f.open(QIODevice::WriteOnly) || f.write(bytes) != bytes.size() || !f.commit()) {
+            error(t("Kütüphane kaydedilemedi.", "Failed to save library."));
+            return false;
+        }
+        return true;
+    }
+    void error(Str msg) {
+        QMessageBox box(QMessageBox::Warning, "Mirrors", msg, QMessageBox::Ok, this);
+        box.setTextFormat(Qt::PlainText);
+        box.exec();
+    }
+    bool confirm(Str title, Str msg, Str action) {
+        QMessageBox box(QMessageBox::Question, title, msg, QMessageBox::NoButton, this);
+        box.setTextFormat(Qt::PlainText);
+        auto yes = box.addButton(action, QMessageBox::AcceptRole);
+        auto no = box.addButton(t("Vazgeç", "Cancel"), QMessageBox::RejectRole);
+        box.setDefaultButton(no);
+        box.exec();
+        return box.clickedButton() == yes;
+    }
+    void note(Str msg) {
+        if (!message)
+            return;
+        message->setText(msg);
+        message->show();
+        messageTimer.start(6000);
+    }
+    void front() {
+        if (isMinimized())
+            showNormal();
+        else
+            show();
+        raise();
+        activateWindow();
+    }
+    void toggle() {
+        if (QApplication::activeModalWidget())
+            return;
+        if (isVisible() && !isMinimized()) {
+            if (tray)
+                hide();
+            else
+                showMinimized();
+        } else
+            front();
+    }
+    void commit() {
+        save();
+        refresh();
+    }
+    void tick() {
+        for (auto it = jobs.begin(); it != jobs.end(); ++it)
+            if (games.contains(it.key())) {
+                games[it.key()].seconds += it->clock.restart() / 1000;
+            }
+    }
+#include "engine.inc"
+#include "library.inc"
+#include "settings.inc"
+#include "ui.inc"
+};
+#include "entry.inc"

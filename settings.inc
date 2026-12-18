@@ -1,0 +1,400 @@
+void fetchCover(Str id, bool automatic = false, Str name = {}) {
+    if (loadingCovers.contains(id) || !games.contains(id))
+        return;
+    loadingCovers.insert(id);
+    auto p = new QProcess(this);
+    connect(p, &QProcess::finished, this, [=, this](int code) {
+        auto bytes = p->readAllStandardOutput();
+        loadingCovers.remove(id);
+        p->deleteLater();
+        if (!games.contains(id))
+            return;
+        auto art = QImage::fromData(bytes);
+        if (code || art.isNull()) {
+            if (!automatic)
+                note(t("Tam eşleşme yok. Yerel görsel seçebilirsin.",
+                       "No exact match. Choose a local cover."));
+            return;
+        }
+        art.scaled(650, 900, Qt::KeepAspectRatio, Qt::SmoothTransformation).save(coverFile(id), "JPG", 91);
+        refresh();
+        if (!automatic)
+            note(t("Kapak kaydedildi.", "Cover saved."));
+    });
+    p->start("/usr/bin/python3",
+             {"-I", root + "/bin/worker.py", "cover", name.isEmpty() ? games[id].name : name});
+}
+bool acceptKey(QKeySequence key, Str previous) {
+    if (key.isEmpty() || key == QKeySequence(previous) || testing)
+        return true;
+    if (key[0].keyboardModifiers() == Qt::NoModifier || !KGlobalAccel::isGlobalShortcutAvailable(key)) {
+        error(t("Bu kısayol kullanımda veya değiştirici tuş eksik.",
+                "Shortcut taken or missing a modifier."));
+        return false;
+    }
+    return true;
+}
+void hotkeys() {
+    if (testing)
+        return;
+    QMap<Str, Str> wanted;
+    wanted["toggle"] = opt("hot", "Meta+Alt+M");
+    for (auto &g : games)
+        if (!g.hot.isEmpty())
+            wanted[g.id] = g.hot;
+    for (auto k : bindings.keys())
+        if (!wanted.contains(k) || wanted[k].isEmpty() || bindings[k]->data().toString() != wanted[k]) {
+            auto a = bindings.take(k);
+            KGlobalAccel::self()->removeAllShortcuts(a);
+            a->deleteLater();
+        }
+    for (auto k : wanted.keys()) {
+        if (wanted[k].isEmpty() || bindings.contains(k))
+            continue;
+        auto a = new QAction(k == "toggle" ? "Mirrors" : games.value(k).name, this);
+        a->setObjectName("mirrors-" + k);
+        a->setProperty("componentName", "mirrors");
+        a->setProperty("componentDisplayName", "Mirrors");
+        connect(a, &QAction::triggered, this, [=, this] {
+            if (k == "toggle")
+                toggle();
+            else
+                launch(k);
+        });
+        auto key = QKeySequence(wanted[k]);
+        a->setData(wanted[k]);
+        bindings[k] = a;
+        if (!KGlobalAccel::self()->setShortcut(a, {key}, KGlobalAccel::NoAutoloading) ||
+            !KGlobalAccel::self()->shortcut(a).contains(key))
+            note(t("KDE kısayolu atanamadı: ", "KDE shortcut unavailable: ") + wanted[k]);
+    }
+}
+void setupGamepad() {
+    if (!flag("pad", true) || testing) {
+        padTimer.stop();
+        if (pad) {
+            SDL_CloseGamepad(pad);
+            pad = nullptr;
+        }
+        if (sdlReady) {
+            SDL_QuitSubSystem(SDL_INIT_GAMEPAD);
+            sdlReady = false;
+        }
+        return;
+    }
+    if (!sdlReady)
+        sdlReady = SDL_InitSubSystem(SDL_INIT_GAMEPAD);
+    if (sdlReady) {
+        padTimer.start(45);
+        padClock.start();
+    }
+}
+void pollPad() {
+    SDL_UpdateGamepads();
+    if (!pad || !SDL_GamepadConnected(pad)) {
+        if (pad)
+            SDL_CloseGamepad(pad);
+        int n = 0;
+        auto ids = SDL_GetGamepads(&n);
+        pad = n ? SDL_OpenGamepad(ids[0]) : nullptr;
+        SDL_free(ids);
+        padTimer.setInterval(pad ? 40 : 1400);
+        return;
+    }
+    if (!isActiveWindow() || QApplication::activeModalWidget() || shown.isEmpty() ||
+        padClock.elapsed() < 195)
+        return;
+    auto down = [&](auto key) { return SDL_GetGamepadButton(pad, key); };
+    int x = SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_LEFTX),
+        y = SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_LEFTY);
+    int step = (down(SDL_GAMEPAD_BUTTON_DPAD_LEFT) || x < -18000)   ? -1
+               : (down(SDL_GAMEPAD_BUTTON_DPAD_RIGHT) || x > 18000) ? 1
+               : (down(SDL_GAMEPAD_BUTTON_DPAD_UP) || y < -18000)   ? -cols
+               : (down(SDL_GAMEPAD_BUTTON_DPAD_DOWN) || y > 18000)  ? cols
+                                                                    : 0;
+    if (step) {
+        navigate(step);
+    } else if (down(SDL_GAMEPAD_BUTTON_SOUTH))
+        activateSelected();
+    else if (down(SDL_GAMEPAD_BUTTON_EAST)) {
+        selected.clear();
+        refresh();
+    } else if (down(SDL_GAMEPAD_BUTTON_WEST))
+        cycleGame();
+    else if (down(SDL_GAMEPAD_BUTTON_START))
+        settingsPanel();
+    else
+        return;
+    padClock.restart();
+}
+void settingsPanel() {
+    QDialog d(this);
+    d.setWindowTitle("Mirrors");
+    d.resize(680, 590);
+    auto l = vbox(&d);
+    l->addWidget(label(t("Ayarlar", "Settings"), "h2"));
+    auto tabs = new QTabWidget;
+    l->addWidget(tabs);
+    auto general = new QWidget;
+    auto gl = vbox(general, 16);
+    tabs->addTab(general, t("Genel", "General"));
+    auto form = new QFormLayout;
+    form->setVerticalSpacing(13);
+    gl->addLayout(form);
+    auto lang = new QComboBox;
+    lang->addItems({"Türkçe", "English"});
+    lang->setCurrentIndex(english ? 1 : 0);
+    form->addRow(t("Dil", "Language"), lang);
+    auto hue = new QComboBox;
+    hue->addItems({t("Nane", "Mint"), t("Lavanta", "Lavender"), t("Kehribar", "Amber"),
+                   t("Buz mavisi", "Ice blue"), t("Mercan", "Coral")});
+    hue->setCurrentIndex(settings.value("color").toInt());
+    form->addRow(t("Tema rengi", "Accent"), hue);
+    auto key = new QKeySequenceEdit(QKeySequence(opt("hot", "Meta+Alt+M")));
+    key->setMaximumSequenceLength(1);
+    key->setClearButtonEnabled(true);
+    form->addRow(t("Kütüphaneyi göster / gizle", "Show / hide library"), key);
+    auto padOpt = check(t("Oyun kumandasıyla gezin", "Gamepad navigation"), flag("pad", true));
+    gl->addWidget(padOpt);
+    gl->addWidget(label(t("Yön tuşları / sol çubuk · A oyna · X EXE değiştir · B geri",
+                          "D-pad / left stick · A play · X cycle EXEs · B back"),
+                        "muted"));
+    auto covers =
+        check(t("Yeni oyunların kapaklarını otomatik bul", "Automatically find covers for new games"),
+              flag("covers"));
+    gl->addWidget(covers);
+    auto desc = label(t("Yalnızca oyun adı Steam mağazasına gönderilir. Tam eşleşme aranır.",
+                        "Sends only the title to the Steam store for an exact match."),
+                      "muted");
+    desc->setWordWrap(true);
+    gl->addWidget(desc);
+    gl->addStretch();
+    auto proton = new QWidget;
+    auto pl = vbox(proton, 16);
+    tabs->addTab(proton, "Proton");
+    auto def = new QComboBox;
+    def->addItems(runners());
+    def->setCurrentText(standard());
+    pl->addWidget(label(t("Yeni prefixler için varsayılan", "Default for new prefixes")));
+    pl->addWidget(def);
+    auto info = label(t("Stable genel kullanım, Experimental yeni düzeltmeler, Hotfix belirli oyunlar "
+                        "içindir. UMU-Proton 9.0 ayrı bir topluluk derlemesidir.",
+                        "Stable is for general use, Experimental for new fixes and Hotfix for specific "
+                        "games. UMU-Proton 9.0 is a separate community build."),
+                      "muted");
+    info->setWordWrap(true);
+    pl->addWidget(info);
+    auto filter = new QComboBox;
+    filter->addItems({t("Tümü", "All"), "Valve", "UMU", "GE", "CachyOS"});
+    auto sync = button(t("Listeyi yenile", "Refresh"), [] {});
+    auto sources = line();
+    sources->addWidget(label(t("Sürüm kataloğu", "Release catalog"), "h3"));
+    sources->addStretch();
+    sources->addWidget(filter);
+    sources->addWidget(sync);
+    pl->addLayout(sources);
+    auto list = new QComboBox;
+    list->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+    list->setMinimumContentsLength(26);
+    list->setMaxVisibleItems(18);
+    auto install = button(t("İndir", "Download"), [] {}, "primary");
+    install->setEnabled(false);
+    auto row = line();
+    row->addWidget(list, 1);
+    row->addWidget(install);
+    pl->addLayout(row);
+    auto progress = new QProgressBar;
+    progress->hide();
+    pl->addWidget(progress);
+    auto status = label("", "muted");
+    status->setWordWrap(true);
+    pl->addWidget(status);
+    auto updates = check(t("UMU çalışma ortamını açılışta güncelle", "Update UMU runtime on launch"),
+                         flag("runtimeUpdates"));
+    pl->addWidget(updates);
+    pl->addStretch();
+    auto cleanup = new QWidget;
+    auto cl = vbox(cleanup, 16);
+    tabs->addTab(cleanup, t("Kaldırma", "Removal"));
+    cl->addWidget(label(t("Kaldırırken ilk seçimler", "Default removal options"), "h3"));
+    auto delGame =
+        check(t("Prefix içindeki oyun dosyalarını da kaldır", "Also remove game files inside the prefix"),
+              flag("deleteGame"));
+    auto delPrefix =
+        check(t("Paylaşılmayan prefixi kalıcı olarak sil", "Permanently erase unshared prefixes"),
+              flag("deletePrefix"));
+    cl->addWidget(delGame);
+    cl->addWidget(delPrefix);
+    auto warn =
+        label(t("Dışarıdaki EXE için her seferinde ayrıca seçim gerekir. Başka oyuna bağlı prefixler "
+                "korunur. Silinmeyen boş prefixleri Çöp sekmesinden geri yükleyebilirsin.",
+                "External EXEs always require a separate choice. Shared prefixes are protected. Restore "
+                "unused prefixes from Trash."),
+              "muted");
+    warn->setWordWrap(true);
+    cl->addWidget(warn);
+    cl->addStretch();
+    auto actions = line();
+    actions->addWidget(button(t("Mirrors klasörü", "Mirrors folder"), [] { reveal(root); }));
+    actions->addStretch();
+    auto back = button(t("Vazgeç", "Cancel"), [&] { d.reject(); });
+    actions->addWidget(back);
+    auto ok = button(
+        t("Kaydet", "Save"),
+        [&] {
+            if (!acceptKey(key->keySequence(), opt("hot", "Meta+Alt+M")))
+                return;
+            settings = J{{"lang", lang->currentIndex()},           {"color", hue->currentIndex()},
+                         {"covers", covers->isChecked()},          {"pad", padOpt->isChecked()},
+                         {"runtimeUpdates", updates->isChecked()}, {"default", def->currentText()},
+                         {"hot", key->keySequence().toString()},   {"deleteGame", delGame->isChecked()},
+                         {"deletePrefix", delPrefix->isChecked()}};
+            d.accept();
+            save();
+            QTimer::singleShot(0, this, [this] {
+                build();
+                hotkeys();
+                setupGamepad();
+            });
+        },
+        "primary");
+    actions->addWidget(ok);
+    l->addLayout(actions);
+    auto available = [=, this] {
+        auto item = list->currentData().toJsonObject();
+        auto kind = item["source"].toString();
+        bool local = kind == "local", anonymous = kind == "anonymous";
+        bool exists = runners().contains(item["key"].toString());
+        install->setEnabled(!item.isEmpty() && !exists && !installer && sync->isEnabled());
+        install->setText(exists      ? t("Kurulu", "Installed")
+                         : local     ? t("Kopyala", "Copy")
+                         : anonymous ? t("İndir / güncelle", "Get / update")
+                                     : t("İndir", "Download"));
+    };
+    auto fill = [=, this] {
+        QSignalBlocker guard(list);
+        auto old = list->currentData().toJsonObject()["key"].toString();
+        list->clear();
+        auto items = list->property("catalog").toJsonArray();
+        auto current = runners();
+        for (auto v : items) {
+            auto item = v.toObject();
+            auto key = item["key"].toString();
+            if (filter->currentIndex() && !key.startsWith(filter->currentText() + "-"))
+                continue;
+            auto source = item["source"].toString();
+            QString text = key;
+            if (source == "anonymous")
+                text = t("Valve Experimental · Çevrimiçi (SteamCMD)",
+                         "Valve Experimental · Online (SteamCMD)");
+            else if (current.contains(key))
+                text += t("  ·  Kurulu", "  ·  Installed");
+            else if (source == "local")
+                text += t("  ·  Yerel Steam", "  ·  Local Steam");
+            else
+                text += "  ·  " + Str::number(item["size"].toInteger() / 1048576) + " MB";
+            list->addItem(text, item);
+            if (key == old)
+                list->setCurrentIndex(list->count() - 1);
+        }
+        available();
+    };
+    connect(list, &QComboBox::currentIndexChanged, &d, available);
+    connect(filter, &QComboBox::currentIndexChanged, &d, fill);
+    connect(sync, &QPushButton::clicked, &d, [=, this, &d] {
+        sync->setEnabled(false);
+        install->setEnabled(false);
+        progress->hide();
+        status->setText(
+            t("Yerel Steam, Pacman ve GitHub taranıyor…", "Checking local Steam, Pacman and GitHub…"));
+        auto proc = new QProcess(this);
+        auto readCatalog = [=] {
+            while (proc->canReadLine()) {
+                auto doc = QJsonDocument::fromJson(proc->readLine());
+                if (doc.isArray()) {
+                    list->setProperty("catalog", doc.array());
+                    fill();
+                }
+            }
+        };
+        connect(proc, &QProcess::readyReadStandardOutput, &d, readCatalog);
+        connect(proc, &QProcess::finished, proc, &QObject::deleteLater);
+        connect(proc, &QProcess::finished, &d, [=, this](int rc) {
+            readCatalog();
+            sync->setEnabled(true);
+            available();
+            status->setText(
+                rc ? t("Bazı kaynaklara ulaşılamadı. Yerel sürümler kullanılabilir.",
+                       "Some sources are offline. Local builds are available.")
+                   : t("Yerel sürümler kopyalanır. Experimental, SteamCMD ile oturum açmadan "
+                       "indirilebilir.",
+                       "Local builds are copied. Experimental can be downloaded with anonymous SteamCMD."));
+        });
+        proc->start("/usr/bin/python3", {"-I", root + "/bin/worker.py", "catalog"});
+    });
+    connect(tabs, &QTabWidget::currentChanged, &d, [=](int i) {
+        if (i == 1 && !list->count() && sync->isEnabled())
+            sync->click();
+    });
+    connect(install, &QPushButton::clicked, &d, [=, this, &d] {
+        if (installer)
+            return;
+        auto item = list->currentData().toJsonObject();
+        auto kind = item["source"].toString();
+        auto proc = new QProcess(this);
+        installer = proc;
+        proc->setProperty("key", item["key"].toString());
+        progress->show();
+        progress->setValue(0);
+        sync->setEnabled(false);
+        list->setEnabled(false);
+        install->setEnabled(false);
+        filter->setEnabled(false);
+        status->setText(kind == "local" ? t("Bağımsız kopya hazırlanıyor…", "Creating a private copy…")
+                        : kind == "anonymous" ? t("Yalıtılmış SteamCMD ile Experimental alınıyor…",
+                                                  "Downloading Experimental with isolated SteamCMD…")
+                                              : t("İndiriliyor…", "Downloading…"));
+        connect(proc, &QProcess::readyReadStandardOutput, proc, [proc] {
+            while (proc->canReadLine()) {
+                auto data = proc->readLine().trimmed();
+                if (data.startsWith("installed:"))
+                    proc->setProperty("key", Str::fromUtf8(data.mid(10)));
+                else
+                    proc->setProperty("percent", data.toInt());
+            }
+        });
+        connect(proc, &QProcess::readyReadStandardOutput, &d, [=] {
+            int p = proc->property("percent").toInt();
+            progress->setValue(p);
+            if (p >= 92)
+                status->setText(t("Doğrulanıyor ve hazırlanıyor…", "Verifying and preparing…"));
+        });
+        connect(proc, &QProcess::finished, this, [=, this](int rc) {
+            installer = nullptr;
+            proc->deleteLater();
+            note(rc ? t("Kurulum başarısız.", "Install failed.")
+                    : proc->property("key").toString() + t(" hazır.", " ready."));
+        });
+        connect(proc, &QProcess::finished, &d, [=, this](int rc) {
+            sync->setEnabled(true);
+            list->setEnabled(true);
+            filter->setEnabled(true);
+            fill();
+            Str runner = proc->property("key").toString();
+            if (!rc && runners().contains(runner)) {
+                progress->setValue(100);
+                def->clear();
+                def->addItems(runners());
+                def->setCurrentText(runner);
+                status->setText(runner + t(" hazır. Varsayılan yapmak için Kaydet.",
+                                           " ready. Save to set as default."));
+            } else
+                status->setText(t("Kurulum başarısız. ", "Installation failed. ") +
+                                Str::fromUtf8(proc->readAllStandardError()).right(145));
+        });
+        proc->start("/usr/bin/python3",
+                    {"-I", root + "/bin/worker.py", "install",
+                     Str::fromUtf8(QJsonDocument(item).toJson(QJsonDocument::Compact))});
+    });
+    d.exec();
+}

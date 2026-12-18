@@ -1,0 +1,430 @@
+void editGame(Str id) {
+    if (!games.contains(id) || jobs.contains(id))
+        return;
+    Game g = games[id];
+    QDialog d(this);
+    d.setWindowTitle(t("Oyunu düzenle", "Edit game"));
+    d.setMinimumWidth(500);
+    auto l = vbox(&d);
+    auto name = new QLineEdit(g.name);
+    name->setMaxLength(90);
+    l->addWidget(label(t("Oyun adı", "Game title")));
+    l->addWidget(name);
+    auto f = new QLineEdit(g.file);
+    f->setReadOnly(true);
+    auto a = line();
+    a->addWidget(f);
+    a->addWidget(button(t("Bul", "Browse"), [&] {
+        auto path =
+            QFileDialog::getOpenFileName(&d, "EXE", QFileInfo(g.file).absolutePath(), "EXE (*.exe *.EXE)");
+        if (!path.isEmpty())
+            f->setText(canonical(path));
+    }));
+    l->addLayout(a);
+    auto key = new QKeySequenceEdit(QKeySequence(g.hot));
+    key->setMaximumSequenceLength(1);
+    key->setClearButtonEnabled(true);
+    l->addWidget(label(t("KDE başlatma kısayolu", "KDE launch shortcut")));
+    l->addWidget(key);
+    auto art = line();
+    art->addWidget(button(t("Kapak bul", "Find cover"), [&] { fetchCover(id, false, name->text()); }));
+    art->addWidget(button(t("Görsel seç", "From file"), [&] {
+        auto p = QFileDialog::getOpenFileName(&d, "Mirrors", {}, "Images (*.png *.jpg *.jpeg *.webp)");
+        if (!p.isEmpty()) {
+            auto img = scaledArt(p, {480, 600});
+            if (!img.isNull()) {
+                img.save(coverFile(id), "JPG", 90);
+                refresh();
+            }
+        }
+    }));
+    art->addWidget(button(t("Kapağı kaldır", "Clear cover"), [&] {
+        QFile::remove(coverFile(id));
+        refresh();
+    }));
+    l->addLayout(art);
+    auto hint = label(t("Kapak araması yalnızca oyun adını Steam mağazasına gönderir.",
+                        "Cover lookup sends only the title to the Steam store."),
+                      "muted");
+    hint->setWordWrap(true);
+    l->addWidget(hint);
+    l->addWidget(button(
+        t("Kaydet", "Save"),
+        [&] {
+            auto path = f->text();
+            if (name->text().simplified().isEmpty())
+                return;
+            if (path != g.file) {
+                if (inside(path, root) && !inside(path, pref(g.box))) {
+                    error(t("Bu dosya başka bir ortama ait.", "File belongs to a different environment."));
+                    return;
+                }
+                for (auto &other : games)
+                    if (other.file == path) {
+                        error(t("Bu dosya zaten ekli.", "Already in library."));
+                        return;
+                    }
+            }
+            if (!acceptKey(key->keySequence(), g.hot))
+                return;
+            if (!games.contains(id))
+                return;
+            games[id].hot = key->keySequence().toString();
+            games[id].name = name->text().simplified();
+            games[id].file = path;
+            if (members(g.box).size() == 1 && boxes[g.box].name == g.name)
+                boxes[g.box].name = games[id].name;
+            d.accept();
+            hotkeys();
+            commit();
+        },
+        "primary"));
+    d.exec();
+}
+void editBox(Str b) {
+    if (!boxes.contains(b))
+        return;
+    QDialog d(this);
+    d.setMinimumWidth(460);
+    d.setWindowTitle(t("Prefix ayarları", "Prefix settings"));
+    auto l = vbox(&d);
+    auto name = new QLineEdit(boxes[b].name);
+    name->setMaxLength(90);
+    l->addWidget(label(t("Prefix adı", "Prefix name")));
+    l->addWidget(name);
+    auto run = new QComboBox;
+    run->addItems(runners());
+    run->setCurrentText(boxes[b].runner);
+    run->setEnabled(!busy(b));
+    l->addWidget(label(t("Bu prefixin Proton sürümü", "Proton for this prefix")));
+    l->addWidget(run);
+    auto loc = label(pref(b), "muted");
+    loc->setWordWrap(true);
+    loc->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    l->addWidget(loc);
+    auto a = line();
+    a->addWidget(button(t("Klasörü aç", "Open folder"), [b] { reveal(pref(b)); }));
+    a->addWidget(button("Winecfg", [&] {
+        d.accept();
+        launch({}, b);
+    }));
+    a->addWidget(button(t("EXE ekle", "Add EXE"), [&] {
+        d.accept();
+        chooseFile(b);
+    }));
+    l->addLayout(a);
+    l->addWidget(button(
+        t("Kaydet", "Save"),
+        [&] {
+            if (name->text().trimmed().isEmpty() || !boxes.contains(b))
+                return;
+            boxes[b].name = name->text().simplified();
+            if (!busy(b) && !run->currentText().isEmpty())
+                boxes[b].runner = run->currentText();
+            d.accept();
+            commit();
+        },
+        "primary"));
+    d.exec();
+}
+void chooseFile(Str b = {}) {
+    auto path = QFileDialog::getOpenFileName(this, t("Uygulama ekle", "Add an application"),
+                                             b.isEmpty() ? QDir::homePath() : pref(b) + "/drive_c",
+                                             "EXE (*.exe *.EXE)");
+    if (!path.isEmpty())
+        add(path, b, false);
+}
+void newBox() {
+    bool ok = false;
+    auto name = QInputDialog::getText(this, t("Boş prefix", "Empty prefix"), t("Bir ad ver", "Name"),
+                                      QLineEdit::Normal, {}, &ok)
+                    .simplified();
+    if (ok && !name.isEmpty()) {
+        selected = makeBox(name.left(80));
+        trash = false;
+        search->clear();
+        commit();
+    }
+}
+Str appFolder(const Game &g) {
+    const Str base = pref(g.box) + "/drive_c";
+    if (!inside(g.file, base) || canonical(g.file) != g.file)
+        return {};
+    auto parts = g.file.mid(base.size() + 1).split('/');
+    if (parts.size() < 2)
+        return {};
+    int depth = 1;
+    auto head = parts.first().toLower();
+    if (head == "windows" || head == "programdata")
+        return {};
+    if (head == "program files" || head == "program files (x86)" || head == "games" || head == "mirrors")
+        depth = 2;
+    if (head == "users") {
+        if (parts.size() < 6 || parts[2].toLower() != "appdata" ||
+            !QStringList{"local", "roaming", "locallow"}.contains(parts[3].toLower()))
+            return {};
+        depth = parts[4].toLower() == "programs" ? 6 : 5;
+    }
+    if (parts.size() <= depth)
+        return {};
+    Str dir = base + "/" + parts.mid(0, depth).join('/');
+    if (canonical(dir) != dir || !inside(dir, base) || QFileInfo(dir).isSymLink())
+        return {};
+    for (auto &other : games)
+        if (g.id != other.id && inside(other.file, dir))
+            return {};
+    return dir;
+}
+bool moveGame(Str id, Str b) {
+    if (!games.contains(id) || !boxes.contains(b) || boxes[b].trash)
+        return false;
+    auto g = games[id];
+    if (g.box == b || busy(b) || busy(g.box))
+        return false;
+    Str next = g.file, from, to;
+    if (inside(g.file, pref(g.box))) {
+        from = appFolder(g);
+        if (from.isEmpty()) {
+            error(t("Ortak veya sistem klasörü taşınamaz. Hedef prefixte kurulumu yeniden çalıştır.",
+                    "Shared or system directory. Run the installer in the target prefix."));
+            return false;
+        }
+        Str base = pref(b) + "/drive_c";
+        if (canonical(pref(b)) != pref(b) || QFileInfo(base).isSymLink() || !QDir().mkpath(base) ||
+            canonical(base) != base)
+            return false;
+        to = base + from.mid((pref(g.box) + "/drive_c").size());
+        Str parent = QFileInfo(to).absolutePath();
+        Str current = base;
+        for (auto part : parent.mid(base.size()).split('/', Qt::SkipEmptyParts)) {
+            current += "/" + part;
+            if (QFileInfo(current).isSymLink() || !QDir().mkpath(current) || canonical(current) != current)
+                return false;
+        }
+        if (QFileInfo::exists(to) || QFileInfo(to).isSymLink() || !QDir().rename(from, to)) {
+            error(t("Hedef klasör dolu veya taşıma başarısız. Üzerine yazılmadı.",
+                    "Destination occupied or move failed. Nothing overwritten."));
+            return false;
+        }
+        next = to + g.file.mid(from.size());
+    }
+    games[id].file = next;
+    games[id].box = b;
+    if (!save()) {
+        games[id] = g;
+        if (!from.isEmpty())
+            QDir().rename(to, from);
+        return false;
+    }
+    selected = b;
+    chosen[b] = id;
+    return true;
+}
+void move(Str id, Str b) {
+    if (!games.contains(id) || !boxes.contains(b) || games[id].box == b)
+        return;
+    auto g = games[id];
+    if (busy(b) || busy(g.box)) {
+        error(t("Önce iki prefixteki uygulamaları da kapat.", "Stop both prefixes first."));
+        return;
+    }
+    Str text = g.name + "  →  " + boxes[b].name + "\n\n";
+    if (inside(g.file, pref(g.box)))
+        text += t("Uygulama klasörü taşınacak. Kayıt defteri ve ayrı kayıt dosyaları aktarılmaz. Bazı "
+                  "oyunlar yeniden kurulum isteyebilir.",
+                  "Moves the app directory. Registry and separate save files stay behind. Some games need "
+                  "reinstallation.");
+    else
+        text +=
+            t("EXE yerinde kalacak. Bundan sonra hedef prefixin ayarlarını ve Proton sürümünü kullanacak.",
+              "The EXE stays in place and will use the target prefix and Proton version.");
+    if (!confirm(t("Prefix değiştir", "Move to prefix"), text, t("Taşı", "Move")) || !moveGame(id, b))
+        return;
+    if (members(g.box).isEmpty() &&
+        confirm("Mirrors",
+                t("Eski prefix boşaldı. Çöpe taşınsın mı? Kayıtları geri yükleyebilirsin.",
+                  "The old prefix is empty. Move it to trash? Its data can be restored."),
+                t("Çöpe taşı", "Move to trash")))
+        boxes[g.box].trash = true;
+    commit();
+}
+void chooseBox(Str id) {
+    if (!games.contains(id))
+        return;
+    QMenu menu(this);
+    for (auto b : boxes)
+        if (!b.trash && b.id != games[id].box)
+            menu.addAction(b.name + "   ·   " + b.id.right(5), [=, this] { move(id, b.id); });
+    menu.addAction(t("Yeni prefix…", "New prefix…"), [this, id] {
+        auto b = makeBox(games[id].name);
+        if (!b.isEmpty()) {
+            move(id, b);
+            commit();
+        }
+    });
+    menu.exec(QCursor::pos());
+}
+bool purge(Str b) {
+    if (!boxes.contains(b) || !validId(b) || busy(b) || !members(b).isEmpty())
+        return false;
+    auto path = pref(b);
+    if (QFileInfo(path).isSymLink() || canonical(path) != path ||
+        canonical(root + "/prefixes") != root + "/prefixes")
+        return false;
+    QFile mounts("/proc/self/mountinfo");
+    if (!mounts.open(QIODevice::ReadOnly))
+        return false;
+    for (auto ln : mounts.readAll().split('\n')) {
+        auto mount = QString::fromUtf8(ln.split(' ').value(4)).replace("\\040", " ");
+        if (mount == path || inside(mount, path))
+            return false;
+    }
+    if (!QDir(path).removeRecursively())
+        return false;
+    boxes.remove(b);
+    return true;
+}
+void emptyAction(Str b) {
+    if (!boxes.contains(b) || busy(b) || !members(b).isEmpty())
+        return;
+    if (!boxes[b].trash) {
+        boxes[b].trash = true;
+        selected.clear();
+        commit();
+        return;
+    }
+    if (!confirm(t("Kalıcı sil", "Delete permanently"),
+                 pref(b) + "\n\n" +
+                     t("Kayıtlar dahil tüm prefix kalıcı olarak silinecek.",
+                       "This permanently deletes all prefix contents including saves."),
+                 t("Kalıcı sil", "Delete permanently")))
+        return;
+    if (!purge(b)) {
+        error(t("Prefix silinemedi.", "Cannot delete prefix."));
+    }
+    commit();
+}
+void removeGame(Str id) {
+    if (!games.contains(id))
+        return;
+    Game g = games[id];
+    Str b = g.box;
+    if (busy(b)) {
+        error(t("Önce prefixi durdur.", "Stop the prefix first."));
+        return;
+    }
+    const bool shared = members(b).size() > 1;
+    Str folder = appFolder(g);
+    bool internal = inside(g.file, pref(b));
+    QDialog d(this);
+    d.setWindowTitle(t("Kaldır", "Remove"));
+    d.setFixedWidth(530);
+    auto l = vbox(&d);
+    l->addWidget(label(g.name, "h2"));
+    auto blurb = label(t("Kütüphane kaydı kaldırılacak. Dosya işlemlerini seç.",
+                         "The entry will be removed. Choose what happens to the files."),
+                       "muted");
+    blurb->setWordWrap(true);
+    l->addWidget(blurb);
+    auto del =
+        check(folder.isEmpty() ? t("EXE dosyasını sistem çöpüne taşı", "Move EXE to system trash")
+                               : t("Oyun klasörünü sistem çöpüne taşı", "Move game folder to system trash"),
+              flag("deleteGame") && internal);
+    Str target = folder.isEmpty() ? g.file : folder;
+    auto path = label(target, "muted");
+    path->setWordWrap(true);
+    l->addWidget(del);
+    l->addWidget(path);
+    Str parent = QFileInfo(target).absolutePath();
+    auto whole = check(
+        t("EXE yerine tüm oyun klasörünü çöpe taşı", "Move the whole game folder to trash instead"), false);
+    bool safeFolder = !internal && inside(parent, QDir::homePath()) &&
+                      !parent.startsWith(QDir::homePath() + "/.") &&
+                      QFileInfo(parent).absolutePath() != QDir::homePath() &&
+                      !parent.contains("/steamapps/", Qt::CaseInsensitive) &&
+                      !parent.contains("/prefixes/", Qt::CaseInsensitive) &&
+                      !parent.contains("/compatdata/") && !QFileInfo::exists(parent + "/system.reg");
+    for (auto &other : games)
+        if (other.id != id && inside(other.file, parent))
+            safeFolder = false;
+    if (safeFolder) {
+        l->addWidget(whole);
+        whole->setEnabled(del->isChecked());
+        connect(del, &QCheckBox::toggled, whole, &QCheckBox::setEnabled);
+        connect(whole, &QCheckBox::toggled, &d, [=](bool on) { path->setText(on ? parent : target); });
+    } else
+        whole->setParent(&d);
+    if (!safeFolder)
+        whole->hide();
+    auto dp =
+        check(t("Prefixi ve içindeki tüm verileri kalıcı sil", "Permanently erase prefix and all its data"),
+              !shared && flag("deletePrefix"));
+    dp->setEnabled(!shared);
+    l->addWidget(dp);
+    auto info = label(shared ? t("Paylaşılan prefix korunur.", "Shared prefix is preserved.")
+                             : t("İşaretlemezsen boş prefix Mirrors çöpünde saklanır.",
+                                 "Otherwise the empty prefix stays in Mirrors trash."),
+                      "muted");
+    info->setWordWrap(true);
+    l->addWidget(info);
+    if (internal) {
+        auto updateChoice = [=] {
+            del->setEnabled(!dp->isChecked());
+            if (dp->isChecked())
+                del->setChecked(true);
+        };
+        connect(dp, &QCheckBox::toggled, &d, updateChoice);
+        updateChoice();
+    }
+    auto actions = line();
+    actions->addStretch();
+    actions->addWidget(button(t("Vazgeç", "Cancel"), [&] { d.reject(); }));
+    actions->addWidget(button(t("Kaldır", "Remove"), [&] { d.accept(); }, "danger"));
+    l->addLayout(actions);
+    if (!d.exec() || !games.contains(id) || busy(b))
+        return;
+    if (dp->isChecked() &&
+        (members(b).size() != 1 || !confirm("Mirrors",
+                                            pref(b) + "\n" +
+                                                t("Geri alınamaz. Kayıtlar da silinecek.",
+                                                  "This also deletes saves. Cannot be undone."),
+                                            t("Kalıcı sil", "Erase"))))
+        return;
+    if (del->isChecked() && whole->isChecked() && safeFolder) {
+        if (!confirm("Mirrors",
+                     parent + "\n\n" +
+                         t("Bu klasör, tüm alt klasörler ve dosyalar sistem çöpüne taşınacak. Yalnızca bu "
+                           "oyuna ait olduğundan emin misin?",
+                           "This moves the entire folder and its contents to trash. Is it dedicated to "
+                           "this game?"),
+                     t("Klasörü çöpe taşı", "Trash folder")))
+            return;
+        for (auto &other : games)
+            if (other.id != id && inside(other.file, parent))
+                return;
+        target = parent;
+    }
+    if (del->isChecked() && !(dp->isChecked() && internal) && QFileInfo::exists(target)) {
+        if (canonical(target) != target ||
+            (!internal && (!inside(target, QDir::homePath()) || inside(target, root) ||
+                           target.startsWith(QDir::homePath() + "/.") || target.contains("/.wine/") ||
+                           target.contains("/.steam/") || target.contains("/steamapps/") ||
+                           target.contains("/.local/share/Steam/"))) ||
+            !QFile::moveToTrash(target)) {
+            error(t("Dosya korumalı veya çöp kutusuna taşınamadı. İşlem durdu.",
+                    "Protected file or trash unavailable. Removal cancelled."));
+            return;
+        }
+    }
+    games.remove(id);
+    QFile::remove(coverFile(id));
+    chosen.remove(b);
+    if (members(b).isEmpty()) {
+        boxes[b].trash = true;
+        if (dp->isChecked() && !purge(b))
+            error(t("Prefix silinemedi, çöpte tutuluyor.", "Prefix retained in trash."));
+    }
+    hotkeys();
+    selected.clear();
+    commit();
+}
