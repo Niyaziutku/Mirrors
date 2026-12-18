@@ -45,3 +45,7 @@ CachyOS ve KDE Plasma 6 için bağımsız Proton kütüphanesi. C++20, Qt 6, KDE
 **F11** veya üstteki tam ekran simgesiyle aç. Kumandada Back ile gir. D-pad veya sol çubuk ile gez. A / Enter oyunu açar. B / Esc masaüstüne döner. Start / F2 ile görünüm menüsüne gir, yukarı ve aşağıyla satır değiştir, sağ ve solla önizle. Ses düzeyini, sessiz modu ve açılış tercihini ayarla. **Uygula ve dön** kaydeder. [Tema hazırlama](themes.md)
 
 [Windows x64 önizlemesinin kapsamı ve kullanımı](windows.md)
+
+## Mağazalar (main)
+
+**Kaynaklar → Yerel oyunları yenile** ile Steam’in yerel kurulu oyun manifestlerini ve Heroic’in GOG ve Epic kurulum listelerini tara. Kaynak listesi ve tam ekran kütüphane bu kayıtları kullanır. Çevrimiçi hesap eşitlemesi yoktur. Her yenileme görünür istemci kayıtlarını yeniler. Bağlı olmayan diskleri tekrar bağlayıp listeyi yenile. Başlatma Steam veya Heroic’e devredilir. Giriş gerekiyorsa ilgili istemciyi aç. Yerel ve Flatpak standart konumları desteklenir. Bulunan runner klasörleri adaydır. Oyun başına etkin sürüm doğrulanamadığında bilinmiyor olarak gösterilir. Bu kayıtlar için prefix yönetimi ve durdurma istemciye aittir.

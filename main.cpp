@@ -144,6 +144,7 @@ struct Session {
 };
 #include "art.h"
 #include "theme.inc"
+#include "client.h"
 class Hub : public QWidget {
   public:
     QMap<Str, Box> boxes;
@@ -269,6 +270,7 @@ class Hub : public QWidget {
             throw std::runtime_error("Invalid library.json");
         settings = db.value("settings").toObject();
         couch = db.value("couch").toObject();
+        sources = db.value("sources").toObject();
         if (!db["boxes"].isArray() || !db["games"].isArray() ||
             (db.contains("profiles") && !db["profiles"].isObject()))
             throw std::runtime_error("Invalid library collections");
@@ -308,7 +310,7 @@ class Hub : public QWidget {
                         {"last", g.last},
                         {"launch", g.launchOptions}});
         auto bytes =
-            QJsonDocument(J{{"format", 1}, {"settings", settings}, {"profiles", profiles}, {"couch", panel >= 0 ? preview : couch},
+            QJsonDocument(J{{"format", 1}, {"settings", settings}, {"profiles", profiles}, {"sources", sources}, {"couch", panel >= 0 ? preview : couch},
                             {"boxes", bs}, {"games", gs}}).toJson();
         QSaveFile f(root + "/library.json");
         if (!f.open(QIODevice::WriteOnly) || f.write(bytes) != bytes.size() || !f.commit()) {
@@ -367,6 +369,7 @@ class Hub : public QWidget {
                 games[it.key()].seconds += it->clock.restart() / 1000;
             }
     }
+#include "sources.inc"
 #include "lounge.inc"
 #include "profiles.inc"
 #include "engine.inc"

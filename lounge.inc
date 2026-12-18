@@ -83,15 +83,15 @@ void paintLounge(QPainter &p) {
         write(60, 300, 1100, 36, t("Masaüstünden oyun ekle", "Add a game from the desktop"), skin.fg);
     else {
         auto item = games.value(selectedId);
-        write(60, 92, 940, 38, item.name, skin.fg, 800);
+        write(60, 92, 940, 38, sourceName(selectedId), skin.fg, 800);
         write(60, 148, 1090, 21,
-              boxes.value(item.box).runner + "   ·   " + timeLabel(item.seconds) +
+              sources.contains(selectedId) ? sources[selectedId].toObject()["source"].toString() : boxes.value(item.box).runner + "   ·   " + timeLabel(item.seconds) +
                   (jobs.contains(item.id) ? t("  ·  Çalışıyor", "  ·  Running") : ""),
               skin.active);
     }
     for (int i = first; i < qMin(int(shelf.size()), first + (skin.grid ? 8 : 5)); ++i) {
         auto id = shelf[i];
-        auto game = games.value(id);
+        auto title = sourceName(id);
         int slot = i - first;
         bool focus = cursor == i;
         QRect r = skin.grid ? QRect(62 + slot % 4 * 294, 213 + slot / 4 * 207, 270, 184)
@@ -110,7 +110,7 @@ void paintLounge(QPainter &p) {
         clip.addRoundedRect(img, skin.radius * .7, skin.radius * .7);
         p.save();
         p.setClipPath(clip);
-        auto cover = scaledArt(coverFile(id), img.size());
+        auto cover = sources.contains(id) ? QPixmap{} : scaledArt(coverFile(id), img.size());
         if (!cover.isNull()) {
             auto crop = QRect(QPoint(), img.size());
             crop.moveCenter(cover.rect().center());
@@ -118,10 +118,10 @@ void paintLounge(QPainter &p) {
         } else {
             p.translate(img.topLeft());
             p.scale(img.width() / 200., img.height() / 150.);
-            landscape(p, int(qHash(game.name) % 5));
+            landscape(p, int(qHash(title) % 5));
         }
         p.restore();
-        write(r.x() + 15, r.bottom() - 45, r.width() - 30, 20, game.name, skin.fg, 750);
+        write(r.x() + 15, r.bottom() - 45, r.width() - 30, 20, title, skin.fg, 750);
         if (focus) {
             p.setPen(QPen(skin.active, 5));
             p.setBrush(Qt::NoBrush);
@@ -226,7 +226,7 @@ void tvKey(int k) {
         cursor = qBound(0, cursor + dx + dy * (skin.grid ? 4 : 1), int(shelf.size() - 1));
         couch["last"] = shelf[cursor];
         if (confirmKey)
-            launch(shelf[cursor]);
+            playTitle(shelf[cursor]);
     }
     sound(k == Qt::Key_Escape ? "back" : confirmKey ? "accept" : "move");
     if (tv)
@@ -249,8 +249,9 @@ void enterTV() {
     for (auto &g : games)
         if (!boxes.value(g.box).trash)
             shelf << g.id;
+    shelf << sources.keys();
     std::sort(shelf.begin(), shelf.end(),
-              [&](Str a, Str b) { return games[a].name.localeAwareCompare(games[b].name) < 0; });
+              [&](Str a, Str b) { return sourceName(a).localeAwareCompare(sourceName(b)) < 0; });
     cursor = qMax(0, int(shelf.indexOf(couch["last"].toString())));
     tv = new Lounge(this);
     tv->setFocusPolicy(Qt::StrongFocus);

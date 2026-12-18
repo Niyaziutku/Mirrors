@@ -1,6 +1,7 @@
 # Mirrors
 
 ## main · Henüz yayımlanmadı / Unreleased
+- Steam, GOG ve Epic için salt okunur yerel keşif. Read-only Steam and Heroic discovery and client handoff.
 - Windows x64 için ayrı Qt/SDL önizlemesi. Native EXE and client launch preview with Windows CI and ZIP artifact.
 
 - Tam ekran, iki özgün tema, ses ve canlı önizleme. Fullscreen library, two themes, sound and live preview.
