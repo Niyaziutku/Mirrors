@@ -220,6 +220,8 @@ void context(Str b, Str id) {
                         [=, this] { reveal(QFileInfo(games.value(id).file).absolutePath()); });
             auto options = m.addAction(t("Başlatma seçenekleri", "Launch options"), [=, this] { launchEditor(id); });
             options->setEnabled(!jobs.contains(id));
+            auto translate=m.addAction(t("Diyalog ile çevir","Translate with Diyalog"),[this,id]{translateGame(id);});
+            translate->setEnabled(!busy(b));
             m.addAction(t("Düzenle ve kapak", "Edit and artwork"), [=, this] { editGame(id); });
             m.addAction(t("Başka prefixe taşı", "Move to prefix"), [=, this] { chooseBox(id); });
         }

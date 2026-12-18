@@ -1,6 +1,7 @@
 # Mirrors
 
 ## main · Henüz yayımlanmadı / Unreleased
+- Yerel Diyalog CLI v1 ile ayrı çevrilmiş kopya ve onaylı başlatma. Optional offline copy translation with launch confirmation.
 - Minecraft Java için süreli LAN daveti. Optional paired Minecraft Java LAN session.
 - Unicode arama ve kapak seçimi, açılır prefixler ve EXE önceliği. Unicode search, cover disambiguation, collapsible prefixes and EXE overrides.
 - Proton güncellemeleri ayrı kurulur. İndirme iptali ve oturumla sınırlı durdurma. Side-by-side runner updates, cancellation and scoped shutdown.

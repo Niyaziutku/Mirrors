@@ -401,6 +401,7 @@ class Hub : public QWidget {
 #include "profiles.inc"
 #include "engine.inc"
 #include "friend.inc"
+#include "translation.inc"
 #include "library.inc"
 #include "settings.inc"
 #include "filters.inc"

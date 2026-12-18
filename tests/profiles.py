@@ -52,6 +52,27 @@ print(json.dumps([sys.argv[1:], os.getcwd(), {k:os.getenv(k) for k in (
     run(exe)
     argv, cwd, data = results()
     assert argv == [str(exe)] and cwd == str(exe.parent) and not data['GAME_TEST']
+    launcher=tools/'Baslat.sh'
+    launcher.write_text("""#!/usr/bin/python3
+import json, shutil, sys
+from pathlib import Path
+args=sys.argv[1:]
+assert args[0]=='--cli-v1' and args[-1]=='--offline'
+opts=dict(zip(args[1:-1:2],args[2:-1:2]))
+assert opts['--source']=='en' and opts['--target']=='tr' and opts['--mode']=='fast'
+src=Path(opts['--input'])
+dest=Path(opts['--output'])
+dest.mkdir()
+shutil.copy2(src,dest/src.name)
+print(json.dumps(dict(version=1,event='done',report=dict(output=str(dest),source=str(src.parent),exe=src.name,pair='en_tr'))))
+""")
+    launcher.chmod(0o700)
+    run(MIRRORS_QA='1', MIRRORS_TRANSLATE='1')
+    translated=next(g for g in json.loads(library.read_text())['games'] if g['id']!='legacy')
+    test_args,_,test_env=json.loads((root/('logs/'+translated['id']+'.log')).read_text())
+    assert test_args==[translated['file']] and test_env['WINEPREFIX']!=str(root/'prefixes/old')
+    assert exe.read_bytes()==b'' and not any((root/'prefixes/old').iterdir())
+    print('PASS Diyalog v1 argv, launch consent, separate copy and prefix, changed EXE rejected')
     # Restore the pre-profile fixture for UI migration and save/apply checks.
     library.write_text(json.dumps(original))
     run(MIRRORS_QA='1')

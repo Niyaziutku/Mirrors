@@ -84,3 +84,11 @@ If a launch fails, check **Prefix settings**, EXE path, working directory, optio
 **Settings → Proton** refreshes the available GitHub builds, Steam copies and local pacman metadata. Updated packages with the same name get a separate revision. A missing build record is shown as unknown. Cancel the operation or close settings to abort. Select the previous runner to roll back. Local Valve detection compares version, manifest, launcher and wineserver. SteamCMD checks Experimental on demand. Metadata and network availability limit results.
 
 Search ignores case, punctuation and spacing. Manual cover lookup lets you disambiguate Steam IDs. Automatic lookup skips ambiguous results. Use PgUp/PgDn or controller shoulders for source filters. **Mods → Install and apply** updates both views. [Theme format](themes.md)
+
+## Translation
+
+On **main**, close the game and right-click its local EXE card. Choose **Translate with Diyalog** and select the trusted local Diyalog launch script `Baslat.sh`. Choose source and target languages and fast or quality mode. Prepare the required models in Diyalog first. Mirrors invokes CLI v1 offline with separate arguments. Models and caches remain in Diyalog.
+
+Use a dedicated game directory and allow space for a full copy. Support depends on Diyalog recognizing RPG Maker MV/MZ or Unity games with external localization. Output lives under `~/.Mirrors/games/translation-*`. Mirrors checks the completion report and compares the copied executable with the original. Confirm to launch the copy in a separate prefix. Declining leaves the copy on disk. Existing prefix components and saves are not cloned.
+
+[Play with a friend and network limits](friends.md)

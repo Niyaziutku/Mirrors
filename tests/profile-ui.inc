@@ -1,5 +1,39 @@
 // Run through the same modal widgets used by the context menu.
 if (qEnvironmentVariableIsSet("MIRRORS_FIXTURE")) {
+    if (qEnvironmentVariableIsSet("MIRRORS_TRANSLATE")) {
+        auto original=h.games.value("legacy");
+        h.translationTool=root+"/tools/Baslat.sh";
+        QTimer::singleShot(50,&h,[]{
+            auto d=QApplication::activeModalWidget();
+            d->findChild<QPushButton *>("primary")->click();
+        });
+        QTimer confirm;
+        QObject::connect(&confirm,&QTimer::timeout,&h,[&]{
+            auto prompt=qobject_cast<QMessageBox *>(QApplication::activeModalWidget());
+            if (!prompt) return;
+            for (auto btn:prompt->buttons()) if (prompt->buttonRole(btn)==QMessageBox::AcceptRole) {
+                btn->click();
+                return;
+            }
+        });
+        confirm.start(30);
+        h.translateGame("legacy");
+        confirm.stop();
+        if (h.jobs.size()!=1 || h.games.size()!=2 || h.games["legacy"].file!=original.file ||
+            h.games["legacy"].box!=original.box) qFatal("Translated launch");
+        auto copy=h.games.value(h.jobs.firstKey());
+        if (copy.box==original.box || !inside(copy.file,root+"/games")) qFatal("Translated prefix");
+        QFile modified(copy.file);
+        if (!modified.open(QIODevice::Append)) qFatal("Fixture");
+        modified.write("tampered");
+        modified.close();
+        auto dir=QFileInfo(copy.file).absolutePath();
+        J report{{"output",dir},{"source",QFileInfo(original.file).absolutePath()},
+                 {"pair","en_tr"},{"exe",QFileInfo(copy.file).fileName()}};
+        if (h.verifiedCopy(report,original.file,dir,"en_tr")) qFatal("Modified EXE");
+        QTimer::singleShot(600,&h,[&h]{if(!h.jobs.isEmpty()) qFatal("Translated worker"); h.close();});
+        return;
+    }
     if (qEnvironmentVariableIsSet("MIRRORS_HANG")) {
         Str other;
         for (auto g : h.games) if (g.file.endsWith("/Other.exe")) other=g.id;

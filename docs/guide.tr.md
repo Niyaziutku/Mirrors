@@ -85,3 +85,11 @@ Başlatma hatasında prefix ayarlarını, EXE yolunu, çalışma dizinini, seçi
 Proton yenilemesi GitHub, yerel Steam ve pacman verilerini kullanır. Aynı isimli yeni paket ayrı sürüm olarak saklanır. Eski derleme kaydı yoksa durum bilinmiyor olarak görünür. İşlemi iptal edebilir veya ayarları kapatabilirsin. Geri dönmek için eski sürümü seç. Yerel Valve karşılaştırması sürüm, manifest, başlatıcı ve wineserver dosyalarını kapsar. SteamCMD, Experimental sürümünü istek üzerine denetler. Ağ ve paket verilerinin güncelliği sonuçları etkiler.
 
 Arama harf büyüklüğü, noktalama ve boşluk farklarını yok sayar. Elle kapak ararken çakışan Steam kimliklerinden birini seç. Otomatik arama çakışmaları atlar. Kaynak filtrelerini PgUp/PgDn veya kumanda omuz tuşlarıyla değiştir. **Mods → Kur ve Uygula** iki görünümü de yeniler.
+
+## Çeviri
+
+**main** dalında oyunu kapat. Yerel EXE kartına sağ tıkla, **Diyalog ile çevir** seç. Güvendiğin yerel Diyalog kurulumunun `Baslat.sh` dosyasını seç. Kaynak ve hedef dili, ardından fast veya quality modunu seç. Gereken modelleri önceden Diyalog’da hazırla. Mirrors sadece CLI v1’i çevrimdışı modda, ayrı argümanlarla çağırır. Model ve önbellek Diyalog’da kalır.
+
+Oyun kendine ait bir klasörde olmalı. Klasörün kopyası için yeterli alan gerekir. Destek, Diyalog’un tanıdığı RPG Maker MV/MZ ve dış yerelleştirmeli Unity oyunlarıyla sınırlıdır. Çeviri `~/.Mirrors/games/translation-*` altına yazılır. Başarılı rapor ve aynı EXE içeriği doğrulanır. Onay verirsen kopya ayrı prefixte açılır. Onay vermezsen kopya diskte kalır. Asıl prefixin bileşenleri ve kayıtları klonlanmaz.
+
+[Arkadaşla Oyna ve ağ sınırları](friends.md)
