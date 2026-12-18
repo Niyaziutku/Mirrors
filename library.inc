@@ -289,6 +289,8 @@ void move(Str id, Str b) {
         text +=
             t("EXE yerinde kalacak. Bundan sonra hedef prefixin ayarlarını ve Proton sürümünü kullanacak.",
               "The EXE stays in place and will use the target prefix and Proton version.");
+    if (!g.launchOptions.isEmpty())
+        text += t("\nEXE’ye özel başlatma seçenekleri korunacak.", "\nEXE overrides will be preserved.");
     if (!confirm(t("Prefix değiştir", "Move to prefix"), text, t("Taşı", "Move")) || !moveGame(id, b))
         return;
     if (members(g.box).isEmpty() &&

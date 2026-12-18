@@ -145,16 +145,22 @@ void pollPad() {
         padClock.restart();
         return;
     }
-    if (pages->currentIndex()!=0 || shown.isEmpty()) return;
+    if (pages->currentIndex()!=0) return;
+    if (down(SDL_GAMEPAD_BUTTON_LEFT_SHOULDER) || down(SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER)) {
+        cycleFilter(down(SDL_GAMEPAD_BUTTON_LEFT_SHOULDER) ? -1 : 1);
+        padClock.restart();
+        return;
+    }
+    if (shown.isEmpty()) return;
     int x = SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_LEFTX),
         y = SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_LEFTY);
     int step = (down(SDL_GAMEPAD_BUTTON_DPAD_LEFT) || x < -18000)   ? -1
                : (down(SDL_GAMEPAD_BUTTON_DPAD_RIGHT) || x > 18000) ? 1
-               : (down(SDL_GAMEPAD_BUTTON_DPAD_UP) || y < -18000)   ? -cols
-               : (down(SDL_GAMEPAD_BUTTON_DPAD_DOWN) || y > 18000)  ? cols : 0;
+               : (down(SDL_GAMEPAD_BUTTON_DPAD_UP) || y < -18000)   ? (boxes.contains(selected) ? -1 : -cols)
+               : (down(SDL_GAMEPAD_BUTTON_DPAD_DOWN) || y > 18000)  ? (boxes.contains(selected) ? 1 : cols) : 0;
     if (step) {
         navigate(step);
-    } else if (down(SDL_GAMEPAD_BUTTON_SOUTH))
+    } else if (down(nintendoPad() ? SDL_GAMEPAD_BUTTON_EAST : SDL_GAMEPAD_BUTTON_SOUTH))
         activateSelected();
     else if (down(nintendoPad() ? SDL_GAMEPAD_BUTTON_SOUTH : SDL_GAMEPAD_BUTTON_EAST)) {
         selected.clear();

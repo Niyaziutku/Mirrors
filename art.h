@@ -144,6 +144,30 @@ class Poster : public QWidget {
     }
 };
 static const char *dragType = "application/x-mirrors-game";
+class PrefixHeader : public QPushButton {
+  public:
+    std::function<void(Str)> receive;
+    std::function<void(QStringList)> addFiles;
+    void dragEnterEvent(QDragEnterEvent *e) override {
+        if (e->mimeData()->hasFormat(dragType) || !filesOf(e->mimeData()).isEmpty()) {
+            e->acceptProposedAction();
+            setDown(true);
+        }
+    }
+    void dragLeaveEvent(QDragLeaveEvent *) override { setDown(false); }
+    void dropEvent(QDropEvent *e) override {
+        setDown(false);
+        auto id = Str::fromUtf8(e->mimeData()->data(dragType));
+        if (!id.isEmpty()) {
+            e->acceptProposedAction();
+            receive(id);
+        } else {
+            e->setDropAction(Qt::CopyAction);
+            e->accept();
+            addFiles(filesOf(e->mimeData()));
+        }
+    }
+};
 class Tile : public QWidget {
   public:
     Str b, id, title, subtitle, badge, origin;

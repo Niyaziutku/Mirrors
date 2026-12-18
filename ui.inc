@@ -1,3 +1,4 @@
+QMap<Str,QPointer<QWidget>> anchors;
 QStackedWidget *pages=nullptr;
 QPushButton *modsBtn=nullptr, *systemsBtn=nullptr;
 void applyStyle(){
@@ -13,6 +14,8 @@ void applyStyle(){
   #h2 {font-size:24px;font-weight:760}
   #h3 {font-size:16px;font-weight:700}
   #muted {color:#a4aeba;font-size:13px;}
+  #prefix {text-align:left; padding:11px 16px; font-size:14px; background:#1a2028;}
+  #prefix:checked,#prefix:pressed,#prefix:hover {color:%1; border-color:%1;}
   #count {color:#87929e;font-size:13px;}
   #note {background:#212c31;color:%1;padding:10px 22px;}
   #status {border-top:1px solid #2b3039;background:#171b21;color:#a4afbb;padding:9px 25px;font-size:12px;}
@@ -271,8 +274,8 @@ void navigate(int delta) {
     selected = shown[i];
     refresh();
     QTimer::singleShot(0, this, [this, i] {
-        if (tiles.value(i))
-            scroll->ensureWidgetVisible(tiles[i], 15, 90);
+        if (auto item = anchors.value(shown.value(i)))
+            scroll->ensureWidgetVisible(item, 15, 90);
     });
 }
 void keyPressEvent(QKeyEvent *e) override {
@@ -286,10 +289,10 @@ void keyPressEvent(QKeyEvent *e) override {
         navigate(1);
         break;
     case Qt::Key_Up:
-        navigate(-cols);
+        navigate(boxes.contains(selected) ? -1 : -cols);
         break;
     case Qt::Key_Down:
-        navigate(cols);
+        navigate(boxes.contains(selected) ? 1 : cols);
         break;
     case Qt::Key_Return:
     case Qt::Key_Enter:
@@ -363,19 +366,6 @@ QWidget *details(Str b) {
     }
     auto row = line();
     if (!id.isEmpty()) {
-        if (ids.size() > 1) {
-            auto list = new QComboBox;
-            for (auto k : ids)
-                list->addItem((jobs.contains(k) ? "●  " : "") + games[k].name + "  ·  " +
-                                  timeLabel(games[k].seconds),
-                              k);
-            list->setCurrentIndex(ids.indexOf(id));
-            connect(list, &QComboBox::currentIndexChanged, this, [=, this](int i) {
-                chosen[b] = ids.value(i);
-                refresh();
-            });
-            l->addWidget(list);
-        }
         auto start = button(
             jobs.contains(id) ? t("■  Durdur", "■  Stop") : t("▶  Oyna", "▶  Play"),
             [=, this] {
@@ -430,6 +420,7 @@ void refresh() {
     v->setSpacing(16);
     shown.clear();
     tiles.clear();
+    anchors.clear();
     cols = columns();
     QMap<Str, qint64> usage, recent;
     int bin = 0;
@@ -466,6 +457,7 @@ void refresh() {
         "       ·       " +
         (flag("pad", true) && pad ? padFamily(SDL_GetGamepadID(pad)) + t(" bağlı", " connected") : opt("hot", "Meta+Alt+M")));
     std::sort(shown.begin(), shown.end(), [&](auto a, auto b) {
+        if (sources.contains(a) != sources.contains(b)) return boxes.contains(a);
         if (sortBy == 0 && recent[a] != recent[b])
             return recent[a] > recent[b];
         if (sortBy == 2 && usage[a] != usage[b])
@@ -498,63 +490,91 @@ void refresh() {
                          0, Qt::AlignHCenter);
         v->addStretch();
     }
-    for (int start = 0; start < shown.size(); start += cols) {
-        auto row = line();
-        row->setSpacing(18);
-        bool expand = false;
-        for (int i = start; i < qMin(start + cols, int(shown.size())); ++i) {
-            Str b = shown[i];
-            if(sources.contains(b)){externalTile(row,b);continue;}
-            Str id = picked(b);
-            auto ids = members(b);
-            auto tile = new Tile;
-            tile->b = b;
-            tile->id = id;
-            tile->title = ids.size() == 1 ? games[id].name : boxes[b].name;
-            tile->origin=badgeText(b);
-            tile->setAccessibleName(tile->title+" · "+filterLabel("local"));
-            tile->active = jobs.contains(id);
-            tile->current = selected == b;
-            expand |= tile->current;
-            tile->subtitle = ids.isEmpty()
-                                 ? t("Boş prefix", "Empty prefix")
-                                 : timeLabel(usage[b]) + "   ·   " + boxes[b].runner.section('-', 0, 0);
-            tile->badge = busy(b)          ? t("●  Çalışıyor", "●  Running")
-                          : ids.size() > 1 ? Str::number(ids.size()) + " EXE"
-                          : ids.isEmpty()  ? t("BOŞ", "EMPTY")
-                                           : Str();
-            if (!id.isEmpty())
-                tile->art = scaledArt(coverFile(id), {400, 300});
-            tile->setToolTip(boxes[b].name + "   ·   " + boxes[b].runner +
-                             (ids.size() > 1 ? "\n" + games[id].name : ""));
-            tile->pick = [this, b] {
-                setFocus();
-                selected = selected == b ? Str() : b;
-                refresh();
-            };
-            tile->action = [=, this] {
-                if (jobs.contains(id))
-                    stop(b);
-                else
-                    launch(id);
-            };
-            tile->menu = [=, this] { context(b, id); };
-            tile->dropped = [this, b](Str id) {
-                QTimer::singleShot(0, this, [this, id, b] { move(id, b); });
-            };
-            tile->external = [this, b](auto paths) {
-                if (!trash)
-                    for (auto &f : paths)
-                        add(f, b, false);
-            };
-            row->addWidget(tile);
-            tiles << tile;
+    QHBoxLayout *row = nullptr;
+    int column = 0;
+    for (const auto &b : shown) {
+        if (sources.contains(b)) {
+            if (column++ % cols == 0) {
+                if (row) row->addStretch();
+                row = line();
+                row->setSpacing(18);
+                v->addLayout(row);
+            }
+            externalTile(row, b);
+            anchors[b] = tiles.last();
+            continue;
         }
-        row->addStretch();
-        v->addLayout(row);
-        if (expand)
-            v->addWidget(details(selected));
+        auto ids = members(b);
+        bool expanded = selected == b || (!needle.isEmpty() && !trash);
+        auto header = new PrefixHeader;
+        header->setObjectName("prefix");
+        header->setCheckable(true);
+        header->setChecked(expanded);
+        header->setCursor(Qt::PointingHandCursor);
+        header->setAcceptDrops(!trash);
+        auto title = boxes[b].name + "     ·     " + Str::number(ids.size()) + " EXE";
+        if (!boxes[b].runner.isEmpty()) title += "     ·     " + boxes[b].runner;
+        if (busy(b)) title += t("     ●  Çalışıyor", "     ●  Running");
+        header->setText((expanded ? Str("▾    ") : Str("▸    ")) + "PREFIX     /     " +
+                        header->fontMetrics().elidedText(title, Qt::ElideRight, width()-225).replace("&","&&"));
+        header->setAccessibleName("Prefix " + title);
+        header->setToolTip(title);
+        connect(header,&QPushButton::clicked,this,[this,b]{
+            selected = selected == b ? Str() : b;
+            setFocus();
+            refresh();
+        });
+        auto receive = [this,b](Str id) {
+            QTimer::singleShot(0, this, [this,id,b]{move(id,b);});
+        };
+        auto addFiles = [this,b](QStringList paths) {
+            for (auto &f : paths) add(f,b,false);
+        };
+        header->receive = receive;
+        header->addFiles = addFiles;
+        anchors[b] = header;
+        v->addWidget(header);
+        if (!expanded) continue;
+        if (!trash) {
+            QHBoxLayout *cards = nullptr;
+            int index = 0;
+            for (const auto &id : ids) {
+                if (index++ % cols == 0) {
+                    if (cards) cards->addStretch();
+                    cards = line();
+                    cards->setSpacing(18);
+                    v->addLayout(cards);
+                }
+                auto tile = new Tile;
+                tile->b = b;
+                tile->id = id;
+                tile->title = games[id].name;
+                tile->origin = badgeText(b);
+                tile->setAccessibleName(tile->title + " · " + filterLabel("local") + " · " + boxes[b].name);
+                tile->setToolTip(games[id].file);
+                tile->active = jobs.contains(id);
+                tile->current = selected == b && picked(b) == id;
+                tile->subtitle = timeLabel(games[id].seconds);
+                if (tile->active) tile->badge = t("●  Çalışıyor","●  Running");
+                tile->art = scaledArt(coverFile(id), {400,300});
+                tile->pick = [this,b,id]{ setFocus(); selected=b; chosen[b]=id; refresh(); };
+                tile->action = [this,b,id]{
+                    selected=b;
+                    chosen[b]=id;
+                    if (jobs.contains(id)) stop(b);
+                    else launch(id);
+                };
+                tile->menu = [this,b,id]{context(b,id);};
+                tile->dropped = receive;
+                tile->external = addFiles;
+                cards->addWidget(tile);
+                tiles << tile;
+            }
+            if (cards) cards->addStretch();
+        }
+        if (selected == b) v->addWidget(details(b));
     }
+    if (row) row->addStretch();
     if (!shown.isEmpty())
         v->addStretch();
     scroll->setWidget(page);

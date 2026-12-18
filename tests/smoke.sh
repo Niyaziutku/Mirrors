@@ -13,6 +13,8 @@ unset MIRRORS_CLIENT_TEST MIRRORS_FIXTURE MIRRORS_CATALOG MIRRORS_LIVE DBUS_SESS
 cmake -S . -B "$work/build" -G Ninja -DMIRRORS_TEST=ON -DCMAKE_BUILD_TYPE=Debug
 cmake --build "$work/build"
 cp "$work/build/mirrors" worker.py mirrors.svg "$work/app/bin/"
+mkdir -p "$work/app/runners/GE-Proton10-1"
+ln -s /usr/bin/true "$work/app/runners/GE-Proton10-1/proton"
 cp -R themes "$work/app/"
 cp -R themes/Drift "$work/app/themes/Bad"
 mv "$work/app/themes/Bad/back.wav" "$work/escape.wav"
@@ -23,7 +25,7 @@ test -s "$work/app/library.png"
 test -s "$work/app/settings.png"
 test -s "$work/app/rail.png"
 test -s "$work/app/grid.png"
-if [[ -n ${MIRRORS_SHOTS:-} ]]; then cp "$work/app/"{library,rail,grid}.png "$MIRRORS_SHOTS/"; fi
+if [[ -n ${MIRRORS_SHOTS:-} ]]; then cp "$work/app/"{library,library-en,rail,grid}.png "$MIRRORS_SHOTS/"; fi
 test -s "$work/app/library.json"
 echo "PASS library smoke"
 python3 -IB tests/worker.py

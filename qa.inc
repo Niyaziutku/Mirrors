@@ -82,8 +82,28 @@ QTimer::singleShot(380, &h, [&h] {
     mod.close();
     auto id = h.add(mod.fileName(), {}, false);
     auto src = h.games[id].box;
-    auto moved = h.moveGame(id, b);
-    if (!moved)
+    QMimeData dragged;
+    dragged.setData(dragType,id.toUtf8());
+    QDragEnterEvent enter(QPoint(4,4), Qt::MoveAction, &dragged, Qt::LeftButton, Qt::NoModifier);
+    QApplication::sendEvent(h.anchors[b], &enter);
+    QDropEvent drop(QPointF(4,4), Qt::MoveAction, &dragged, Qt::LeftButton, Qt::NoModifier);
+    QApplication::sendEvent(h.anchors[b], &drop);
+    if (!drop.isAccepted()) qFatal("Prefix drop");
+    QEventLoop loop;
+    QTimer timer;
+    QObject::connect(&timer, &QTimer::timeout, &loop, [&]{
+        if(auto box=qobject_cast<QMessageBox *>(QApplication::activeModalWidget())) {
+            for(auto btn:box->buttons()) if (box->buttonRole(btn)==QMessageBox::AcceptRole) {
+                btn->click();
+                return;
+            }
+        } else if(h.games[id].box==b) loop.quit();
+    });
+    timer.start(20);
+    QTimer::singleShot(2000,&loop,&QEventLoop::quit);
+    loop.exec();
+    timer.stop();
+    if (h.games[id].box!=b || !h.boxes[src].trash || h.games[id].file!=mod.fileName() || !mod.exists())
         qFatal("move failed");
     if (!h.purge(src))
         qFatal("purge failed");
@@ -94,7 +114,22 @@ QTimer::singleShot(380, &h, [&h] {
         qFatal("dedup failed");
     h.selected = b;
     h.refresh();
+    if (h.tiles.size()!=2 || h.anchors.size()!=5) qFatal("Prefix grouping");
+    auto header = static_cast<PrefixHeader *>(h.anchors[b].data());
+    header->click();
+    if (!h.tiles.isEmpty()) qFatal("Collapse prefix");
+    static_cast<PrefixHeader *>(h.anchors[b].data())->click();
+    if (h.tiles.size()!=2) qFatal("Expand prefix");
+    fprintf(stderr, "PASS collapsible prefixes with separate game cartridges\n");
+    h.games[id].name = "Mod Studio";
+    for (auto &g : h.games) if (g.box == b && g.id != id) h.chosen[b] = g.id;
+    h.refresh();
     shot("library");
+    english=true;
+    h.build();
+    shot("library-en");
+    english=false;
+    h.build();
     #include "tests/lounge.inc"
     QTimer::singleShot(180, &h, [&h] {
         auto d = h.findChild<QDialog *>();
