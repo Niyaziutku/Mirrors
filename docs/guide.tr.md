@@ -59,3 +59,5 @@ GBA için .gba, Switch için .xci ve .nsp uzantıları tanınır. Yalnızca tek 
 ## Gezinme tuşları (main)
 
 **Kaynaklar → Tuşlar** içinde klavyeyi, tüm kumandaları veya bağlı kumanda modelini seç. Tüm kartlara ya da seçili karta özgü yedi işlemi değiştirebilirsin. Klavyede değiştirici olmadan tek tuş gir. Kumandada listeden seç veya **Yakala** ile düğmeye bas. Sol/sağ çubuk ve %10–95 ölü bölge ayarlanabilir. Aynı eşleme iki işlemde kullanılamaz. **Varsayılanlar → Kaydet** seçili profili sıfırlar. F11 her zaman masaüstüne dönüş için ayrılmıştır. Model kimliği aynı olan kumandalar aynı profili paylaşır. Bu ayarlar yalnızca Mirrors tam ekran gezinmesini değiştirir. Oyun içi kontrolleri emülatörde ayarla.
+
+Windows x64 için çapraz derlenen EXE geçici Wine/Xvfb oturumunda açılış testini geçti. Gerçek Windows, MSVC ve ZIP doğrulaması bekliyor.

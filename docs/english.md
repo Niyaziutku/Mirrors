@@ -68,3 +68,5 @@ Use F11 or controller Back to enter. Move with arrows, D-pad or left stick. A / 
 ## Navigation bindings on main
 
 Open **Sources → Controls**. Select keyboard, all controllers, or the connected SDL controller model. Choose all titles or a single card. Record one unmodified key, pick a button or use Capture. Choose either analog stick or disable it and adjust deadzone from 10 to 95 percent. Duplicate bindings are rejected. Defaults then Save resets the profile. F11 stays reserved. Controllers with the same SDL GUID share settings. These bindings only affect Mirrors fullscreen navigation. For in-game bindings, open the emulator’s input settings.
+
+The Windows x64 cross-build passed its isolated Wine/Xvfb startup smoke test. Native Windows CI and ZIP verification are pending.

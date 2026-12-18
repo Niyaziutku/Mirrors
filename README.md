@@ -21,7 +21,7 @@ Dolphin’de bir `.exe` dosyasına çift tıkla. Mirrors ilk açılışta o dosy
 - **Kaynaklar** yerel Steam, Heroic GOG ve Epic oyunlarını listeler ve başlatmayı istemciye devreder. Hesap eşitlemesi yoktur.
 - **Kaynaklar → Emülatörler** yerel mGBA ve uyumlu Ryujinx sürümlerine oyun yolu iletir. Gerçek oyun doğrulaması henüz yok.
 - **Kaynaklar → Tuşlar** tam ekran için kart ve kumanda modeline göre tuş ataması, çubuk seçimi ve ölü bölge ayarı sunar.
-- [Windows x64 önizlemesi](docs/windows.md) ayrı bir hedefte yerel EXE ve istemci başlatmayı kapsar. Windows üzerinde doğrulama bekliyor.
+- [Windows x64 önizlemesi](docs/windows.md) ayrı bir hedefte yerel EXE ve istemci başlatmayı kapsar. Çapraz derlenen EXE izole Wine açılış testini geçti. Gerçek Windows doğrulaması bekliyor.
 
 Bu özellikler v1.0.0 paketinde yok. Geliştirme sürümü için aşağıdaki kaynak kurulumunda `--branch v1.0.0` yerine `--branch main` kullan. Mevcut kütüphaneyi eski sürümle açmadan önce yedekle. Eski sürüm yeni alanları kaydetmez.
 

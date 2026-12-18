@@ -1,5 +1,7 @@
 # Windows x64 · Experimental preview
 
+**Verification** · A Windows x86-64 PE built with Clang/MinGW, Qt 6.12.1 and SDL 3.4.22 passed `mirrors.exe --smoke` under isolated Wine/Xvfb. Native Windows, MSVC and CI artifact deployment remain unverified.
+
 [CI and portable ZIP](https://github.com/Niyaziutku/Mirrors/actions/workflows/windows.yml) · Use an artifact from a **successful** run. Extract the whole directory before opening mirrors.exe. The ZIP contains dynamic Qt and SDL libraries. The Microsoft Visual C++ 2015–2022 x64 runtime may be required. No registry or EXE association changes are made. Library data is saved under the Windows user’s local app data folder.
 
 Choose **+ EXE** for a trusted native Windows executable. Steam takes a numeric app ID and your steam.exe. GOG and Epic take a game ID and your installed Heroic.exe. Sign in through the client. Enter or A launches, F11 or Start toggles fullscreen. Remove entry only removes metadata. Windows does not yet have the Linux library importer, themes, emulator settings or launch profiles. This is a separate native UI, with no Proton, Wine, UMU, systemd or KDE dependency.
