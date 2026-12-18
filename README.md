@@ -13,6 +13,7 @@ Dolphin’de bir `.exe` dosyasına çift tıkla. Mirrors ilk açılışta o dosy
 *Örnek kütüphanede altı uygulama beş prefix kullanıyor. Outpost ve Mod aynı kartta.*
 
 ## main dalındaki yenilikler
+- [Windows x64 önizlemesi](docs/windows.md) ayrı bir hedefte derlenir. Yerel EXE ve istemci üzerinden oyun başlatmayı kapsar.
 
 - **F11** ile tam ekran kütüphaneye gir. F2 ile Drift ve Pop temalarını önizle, sesi ve açılış modunu ayarla. [Tema kılavuzu](docs/themes.md)
 

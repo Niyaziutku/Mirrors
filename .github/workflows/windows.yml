@@ -1,0 +1,48 @@
+name: Windows x64 preview
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Fetch Qt and SDL for MSVC
+        shell: pwsh
+        run: |
+          python -m pip install aqtinstall==3.2.1
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -m aqt install-qt windows desktop 6.8.3 win64_msvc2022 -O C:/Qt
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Invoke-WebRequest https://github.com/libsdl-org/SDL/releases/download/release-3.2.28/SDL3-devel-3.2.28-VC.zip -OutFile SDL.zip
+          if ((Get-FileHash SDL.zip -Algorithm SHA256).Hash -ne 'dc8328a923643a19a53e54ca418e8e2ac49f3cf6c95e90bbebf758cd3a00c2fb') { throw 'SDL checksum' }
+          Expand-Archive SDL.zip -DestinationPath C:/deps
+      - name: Compile
+        run: |
+          cmake -S . -B build -A x64 -DCMAKE_PREFIX_PATH=C:/Qt/6.8.3/msvc2022_64 -DSDL3_DIR=C:/deps/SDL3-3.2.28/cmake
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cmake --build build --config Release
+      - name: Deploy and smoke test
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory portable
+          Copy-Item C:/deps/SDL3-3.2.28/LICENSE.txt portable/SDL-LICENSE.txt
+          Invoke-WebRequest https://raw.githubusercontent.com/qt/qtbase/v6.8.3/LICENSES/LGPL-3.0-only.txt -OutFile portable/LGPL-3.0.txt
+          Invoke-WebRequest https://raw.githubusercontent.com/qt/qtbase/v6.8.3/LICENSES/GPL-3.0-only.txt -OutFile portable/GPL-3.0.txt
+          Copy-Item build/Release/mirrors.exe,LICENSE,docs/windows.md portable
+          Copy-Item C:/deps/SDL3-3.2.28/lib/x64/SDL3.dll portable
+          & C:/Qt/6.8.3/msvc2022_64/bin/windeployqt.exe --release --no-translations --compiler-runtime portable/mirrors.exe
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $p = Start-Process portable/mirrors.exe -ArgumentList '--smoke' -PassThru
+          if (!$p.WaitForExit(30000) -or $p.ExitCode -ne 0) { throw "Startup failed $($p.ExitCode)" }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Mirrors-Windows-x64-preview
+          path: portable/
+          if-no-files-found: error

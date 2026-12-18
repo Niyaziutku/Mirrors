@@ -54,3 +54,5 @@ Default clears extra options. Game requests a DXVK FPS counter, Legacy game uses
 ## Fullscreen on main
 
 Use F11 or controller Back to enter. Move with arrows, D-pad or left stick. A / Enter launches the selected EXE. B / Esc returns to desktop. Start / F2 opens a live display menu for the theme, sounds and startup mode. Choose Apply and return to save. [Create a theme](themes.md).
+
+[Experimental native Windows x64 UI and CI](windows.md)
