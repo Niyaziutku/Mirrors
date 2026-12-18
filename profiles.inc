@@ -34,11 +34,11 @@ Str makePlan(const J &options, LaunchPlan &plan) const {
     plan = {};
     auto args = options["args"].toString(), env = options["env"].toString();
     plan.cwd = options["cwd"].toString();
-    if (args.size() > 16384 || env.size() > 16384 || plan.cwd.size() > 4096 ||
-        args.contains(QChar::Null) || env.contains(QChar::Null) || plan.cwd.contains(QChar::Null))
+    if (args.size() > 16384 || env.size() > 16384 || plan.cwd.size() > 4096 || args.contains(QChar::Null) ||
+        env.contains(QChar::Null) || plan.cwd.contains(QChar::Null))
         return t("Başlatma verisi çok uzun veya geçersiz.", "Launch data is too long or invalid.");
-    if (!plan.cwd.isEmpty() && (!QDir::isAbsolutePath(plan.cwd) ||
-                                !QFileInfo(plan.cwd).isDir() || !QFileInfo(plan.cwd).isExecutable()))
+    if (!plan.cwd.isEmpty() && (!QDir::isAbsolutePath(plan.cwd) || !QFileInfo(plan.cwd).isDir() ||
+                                !QFileInfo(plan.cwd).isExecutable()))
         return t("Erişilebilir bir mutlak klasör yolu seç.", "Choose an accessible absolute directory.");
 
     // No shell parsing or quote removal. Each nonempty line becomes one argv element.
@@ -82,7 +82,8 @@ QComboBox *templates(bool current = false) {
         list->addItem(t("Mevcut ayarlar", "Current settings"));
     list->addItem(t("Varsayılan · Ek seçenek yok", "Default · No extra options"), J{});
     list->addItem(t("Oyun · DXVK FPS göstergesi", "Game · DXVK FPS counter"), J{{"env", "DXVK_HUD=fps"}});
-    list->addItem(t("Eski oyun · WineD3D / OpenGL", "Legacy game · WineD3D / OpenGL"), J{{"wined3d", true}});
+    list->addItem(t("Eski oyun · WineD3D / OpenGL", "Legacy game · WineD3D / OpenGL"),
+                  J{{"wined3d", true}});
     list->addItem(t("Uygulama · DXVK 30 FPS sınırı", "Application · DXVK 30 FPS cap"),
                   J{{"env", "DXVK_FRAME_RATE=30"}});
     for (auto it = profiles.constBegin(); it != profiles.constEnd(); ++it)
@@ -91,7 +92,8 @@ QComboBox *templates(bool current = false) {
 }
 QLabel *templateHint() {
     auto hint = label(t("Şablonlar yalnızca başlatma ayarlarını kopyalar. Bağımlılık kurmaz.",
-                        "Templates only copy launch settings. They install no dependencies."), "muted");
+                        "Templates only copy launch settings. They install no dependencies."),
+                      "muted");
     hint->setWordWrap(true);
     return hint;
 }
@@ -137,7 +139,8 @@ void launchEditor(Str id) {
     auto dir = line();
     auto cwd = new QLineEdit;
     cwd->setObjectName("cwd");
-    cwd->setPlaceholderText(t("Çalışma dizini · Varsayılan EXE klasörü", "Working directory · Defaults to EXE folder"));
+    cwd->setPlaceholderText(
+        t("Çalışma dizini · Varsayılan EXE klasörü", "Working directory · Defaults to EXE folder"));
     cwd->setClearButtonEnabled(true);
     dir->addWidget(cwd);
     dir->addWidget(button(t("Göz at", "Browse"), [&] {
@@ -150,7 +153,8 @@ void launchEditor(Str id) {
                               "Environment · One NAME=value per line. Do not enter secrets.")));
     layout->addWidget(env);
     auto names = label(t("GAME_*, APP_*, DXVK_HUD, DXVK_FRAME_RATE ve kılavuzdaki diğer izinli adlar.",
-                         "GAME_*, APP_*, DXVK_HUD, DXVK_FRAME_RATE and other names in the guide."), "muted");
+                         "GAME_*, APP_*, DXVK_HUD, DXVK_FRAME_RATE and other names in the guide."),
+                       "muted");
     names->setWordWrap(true);
     layout->addWidget(names);
     layout->addStretch();
@@ -168,11 +172,13 @@ void launchEditor(Str id) {
     switches->addWidget(label(t("İsteğe bağlı araçlar", "Optional tools"), "h3"));
     for (Str tool : {"gamescope", "gamemoderun", "mangohud"}) {
         auto title = tool == "gamescope" ? "Gamescope" : tool == "gamemoderun" ? "GameMode" : "MangoHud";
-        flagField(tool, Str(title) + "  ·  " + (available(tool) ? t("Bulundu", "Found") :
-                   t("Eksik · ", "Missing · ") + tool));
+        flagField(tool, Str(title) + "  ·  " +
+                            (available(tool) ? t("Bulundu", "Found") : t("Eksik · ", "Missing · ") + tool));
     }
-    auto toolHint = label(t("Eksik araç seçiliyse başlatma durur. Araçların çalışması ekran sürücüsüne ve oturuma bağlıdır.",
-                            "A missing selected tool blocks launch. Tools depend on graphics drivers and session support."), "muted");
+    auto toolHint = label(
+        t("Eksik araç seçiliyse başlatma durur. Araçların çalışması ekran sürücüsüne ve oturuma bağlıdır.",
+          "A missing selected tool blocks launch. Tools depend on graphics drivers and session support."),
+        "muted");
     toolHint->setWordWrap(true);
     switches->addWidget(toolHint);
     switches->addStretch();
@@ -196,35 +202,38 @@ void launchEditor(Str id) {
     auto actions = line();
     actions->addStretch();
     actions->addWidget(button(t("Vazgeç", "Cancel"), [&] { d.reject(); }));
-    actions->addWidget(button(t("Kaydet", "Save"), [&] {
-        J o{{"args", args->toPlainText()}, {"env", env->toPlainText()}, {"cwd", cwd->text()}};
-        for (auto it = fields.begin(); it != fields.end(); ++it)
-            if (it.value()->isChecked())
-                o[it.key()] = true;
-        LaunchPlan plan;
-        auto problem = makePlan(o, plan);
-        if (!problem.isEmpty()) {
-            error(problem);
-            return;
-        }
-        auto key = name->text().simplified();
-        if (!key.isEmpty() && profiles.contains(key) &&
-            !confirm(t("Şablonu değiştir", "Replace template"), key, t("Değiştir", "Replace")))
-            return;
-        if (!games.contains(id) || jobs.contains(id))
-            return;
-        auto previous = profiles;
-        if (!key.isEmpty())
-            profiles[key] = o;
-        games[id].launchOptions = o;
-        if (!save()) {
-            profiles = previous;
-            games[id].launchOptions = original;
-            return;
-        }
-        d.accept();
-        refresh();
-    }, "primary"));
+    actions->addWidget(button(
+        t("Kaydet", "Save"),
+        [&] {
+            J o{{"args", args->toPlainText()}, {"env", env->toPlainText()}, {"cwd", cwd->text()}};
+            for (auto it = fields.begin(); it != fields.end(); ++it)
+                if (it.value()->isChecked())
+                    o[it.key()] = true;
+            LaunchPlan plan;
+            auto problem = makePlan(o, plan);
+            if (!problem.isEmpty()) {
+                error(problem);
+                return;
+            }
+            auto key = name->text().simplified();
+            if (!key.isEmpty() && profiles.contains(key) &&
+                !confirm(t("Şablonu değiştir", "Replace template"), key, t("Değiştir", "Replace")))
+                return;
+            if (!games.contains(id) || jobs.contains(id))
+                return;
+            auto previous = profiles;
+            if (!key.isEmpty())
+                profiles[key] = o;
+            games[id].launchOptions = o;
+            if (!save()) {
+                profiles = previous;
+                games[id].launchOptions = original;
+                return;
+            }
+            d.accept();
+            refresh();
+        },
+        "primary"));
     l->addLayout(actions);
     d.exec();
 }

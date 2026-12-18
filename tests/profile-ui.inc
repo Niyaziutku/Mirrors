@@ -10,20 +10,26 @@ if (qEnvironmentVariableIsSet("MIRRORS_FIXTURE")) {
             auto d = qobject_cast<QDialog *>(QApplication::activeModalWidget());
             auto menu = d->findChild<QComboBox *>("templates");
             if (create) {
-                if (menu->count() != 5) qFatal("Built-ins");
+                if (menu->count() != 5)
+                    qFatal("Built-ins");
                 menu->setCurrentIndex(3);
             } else {
-                if (menu->count() != 6) qFatal("Missing saved profile");
+                if (menu->count() != 6)
+                    qFatal("Missing saved profile");
                 menu->setCurrentIndex(5);
             }
             for (auto btn : d->findChildren<QPushButton *>())
-                if (btn->text() == "Apply") btn->click();
-            if (!d->findChild<QCheckBox *>("wined3d")->isChecked()) qFatal("Apply");
+                if (btn->text() == "Apply")
+                    btn->click();
+            if (!d->findChild<QCheckBox *>("wined3d")->isChecked())
+                qFatal("Apply");
             if (create) {
                 d->findChild<QLineEdit *>("profileName")->setText("My profile");
                 d->findChild<QLineEdit *>("cwd")->setText(root + "/test dir");
-                d->findChild<QPlainTextEdit *>("args")->setPlainText("-a\nPlayer One\n$HOME\n$(touch BAD)\n; touch BAD\n%command%");
-                d->findChild<QPlainTextEdit *>("env")->setPlainText("GAME_TEST=one=two three\nDXVK_HUD=fps");
+                d->findChild<QPlainTextEdit *>("args")->setPlainText(
+                    "-a\nPlayer One\n$HOME\n$(touch BAD)\n; touch BAD\n%command%");
+                d->findChild<QPlainTextEdit *>("env")->setPlainText(
+                    "GAME_TEST=one=two three\nDXVK_HUD=fps");
                 d->findChild<QCheckBox *>("noFsync")->setChecked(true);
             }
             d->findChild<QPushButton *>("primary")->click();
@@ -34,7 +40,8 @@ if (qEnvironmentVariableIsSet("MIRRORS_FIXTURE")) {
     form(false);
     auto opts = h.games["legacy"].launchOptions;
     if (opts.isEmpty() || opts != h.games[other].launchOptions ||
-        opts != h.profiles["My profile"].toObject()) qFatal("Snapshots");
+        opts != h.profiles["My profile"].toObject())
+        qFatal("Snapshots");
     QTimer::singleShot(30, &h, [&] {
         auto d = QApplication::activeModalWidget();
         d->findChild<QLineEdit *>()->setText("New prefix");
@@ -43,22 +50,28 @@ if (qEnvironmentVariableIsSet("MIRRORS_FIXTURE")) {
     });
     h.newBox();
     auto third = h.add(root + "/samples/Third.exe", h.selected, false);
-    if (h.games[third].launchOptions != opts) qFatal("Prefix seed");
-    if (!h.moveGame(third, legacy.box) || h.games[third].launchOptions != opts) qFatal("Move");
+    if (h.games[third].launchOptions != opts)
+        qFatal("Prefix seed");
+    if (!h.moveGame(third, legacy.box) || h.games[third].launchOptions != opts)
+        qFatal("Move");
     Hub::LaunchPlan plan;
     for (auto bad : {"WINEPREFIX=/bad", "PROTONPATH=/bad", "LD_PRELOAD=/bad", "GAME_X",
                      "GAME_X=1\nGAME_X=2", "BASH_ENV=file", "PATH=/bad", "HOME=/bad"})
-        if (h.makePlan(J{{"env", bad}}, plan).isEmpty()) qFatal("Reserved environment");
+        if (h.makePlan(J{{"env", bad}}, plan).isEmpty())
+            qFatal("Reserved environment");
     for (auto dir : {"relative", "/no/such/mirrors-test-directory"})
-        if (h.makePlan(J{{"cwd", dir}}, plan).isEmpty()) qFatal("Bad cwd");
-    if (h.makePlan(J{{"gamemoderun", true}}, plan).isEmpty()) qFatal("Missing wrapper");
+        if (h.makePlan(J{{"cwd", dir}}, plan).isEmpty())
+            qFatal("Bad cwd");
+    if (h.makePlan(J{{"gamemoderun", true}}, plan).isEmpty())
+        qFatal("Missing wrapper");
     if (!h.makePlan(J{{"gamescope", true}, {"mangohud", true}}, plan).isEmpty() ||
         plan.wrappers != QStringList{h.toolPath("gamescope"), "--", h.toolPath("mangohud")})
         qFatal("Wrapper order");
     try {
         Hub::readOptions(J{{"args", 123}});
         qFatal("Malformed settings");
-    } catch (const std::runtime_error &) {}
+    } catch (const std::runtime_error &) {
+    }
     h.close();
     return;
 }
