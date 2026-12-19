@@ -130,6 +130,10 @@ QTimer::singleShot(380, &h, [&h] {
     auto profiles=h.friendWindow->findChild<QComboBox *>("gameProfile");
     if (!profiles || profiles->count()!=3 || !profiles->currentData().toString().isEmpty())
         qFatal("Missing explicit game picker");
+    auto method=h.friendWindow->findChild<QComboBox *>("inviteMode");
+    if (!method || method->currentData()!="single" || method->count()!=2 ||
+        h.friendWindow->findChild<QPushButton *>("approveGuest")->isVisible())
+        qFatal("Invite method and confirmation gate");
     profiles->setCurrentIndex(2);
     if (profiles->currentData()!="luanti") qFatal("Luanti selection");
     h.friendWindow->close();

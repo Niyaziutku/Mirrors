@@ -15,8 +15,13 @@ void playTogether() {
     game->addItem("Minecraft Java   ·   TCP","java");
     game->addItem(t("Luanti   ·   UDP   ·   Deneysel","Luanti   ·   UDP   ·   Experimental"),"luanti");
     l->addWidget(game);
-    auto info=label(t("Yalnızca güvendiğin arkadaşınla özel kanaldan paylaş. Katılan kişi önce eşleşme kodunu gönderir. Ev sahibi kendi LAN adresini ve oyunda gösterilen portu girer. Davet 10 dakika, tek bağlantı en fazla 2 saat geçerlidir. Bu pencereyi kapatmak oturumu bitirir.",
-                      "Use a trusted private channel. The guest sends a pairing code first. The host enters their LAN address and the port shown by the game. Invite expires in 10 minutes. One connection, up to 2 hours. Close this window to end the session."),"muted");
+    auto method=new QComboBox;
+    method->setObjectName("inviteMode");
+    method->addItem(t("Tek davet · Ev sahibi onaylar","Single invite · Host approval"),"single");
+    method->addItem(t("İki kod · Önceden eşleştir","Two codes · Pair first"),"paired");
+    l->addWidget(method);
+    auto info=label(t("Yalnız güvendiğin kişiyle özel kanaldan paylaş. Aynı profil ve doğrudan erişim gerekir. Davet 10 dakika, oyun en fazla 2 saat geçerlidir. Pencereyi kapatınca bağlantı kesilir.",
+                      "Share privately with a trusted friend. Both need the same profile and direct reachability. Pair within 10 minutes and play up to 2 hours. Close this window to disconnect."),"muted");
     info->setWordWrap(true);
     l->addWidget(info);
     auto role=new QComboBox;
@@ -45,24 +50,53 @@ void playTogether() {
     l->addWidget(output);
     auto copy=button(t("Kodu kopyala","Copy code"),[output]{ output->selectAll(); output->copy(); });
     auto start=button(t("Oturumu başlat","Start session"),[]{},"primary");
-    start->setEnabled(false);
-    connect(game,&QComboBox::currentIndexChanged,start,[start](int i){start->setEnabled(i>0);});
+    auto configure=[=]{
+        bool single=method->currentIndex()==0;
+        bool host=role->currentIndex()==1;
+        start->setEnabled(game->currentIndex()>0);
+        input->setVisible(!(single && host));
+        input->setEnabled(host || single);
+        input->clear();
+        start->setText(host ? t("Davet oluştur","Create invite")
+                            : single ? t("Katılma isteği gönder","Request to join") : t("Kod oluştur","Generate code"));
+        if (single)
+            status->setText(host ? t("Kendi LAN adresini ve yalnızca oyun portunu gir.","Enter your LAN address and only the game port.")
+                                 : t("Ev sahibinden gelen daveti yapıştır.","Paste the invitation from the host."));
+        else
+            status->setText(host ? t("Katılımcının eşleşme kodunu gir.","Enter the guest pairing code.")
+                                 : t("Önce kodunu ev sahibine gönder.","Send your code to the host first."));
+    };
+    for(auto field:{role,method,game})
+        connect(field,&QComboBox::currentIndexChanged,d,configure);
+    configure();
+    auto approve=button(t("Sayılar aynı · İzin ver","Numbers match · Allow"),[]{});
+    approve->setObjectName("approveGuest");
+    approve->setAutoDefault(false);
+    approve->hide();
     auto join=button(t("Daveti kabul et","Accept invitation"),[]{});
     join->hide();
     auto row=line();
     row->addWidget(copy);
     row->addWidget(start);
     row->addWidget(join);
+    row->addWidget(approve);
     row->addWidget(button(t("Kapat","Close"),[d]{d->close();}));
     l->addLayout(row);
     connect(start,&QPushButton::clicked,d,[=,this]{
         bool host=role->currentIndex()==1;
-        if (host && (!port->hasAcceptableInput() || ip->text().isEmpty() || input->text().isEmpty())) {
-            status->setText(t("Adres, oyun portu ve eşleşme kodu gerekli.","Enter address, game port and pairing code."));
+        bool single=method->currentIndex()==0;
+        if (host && (!port->hasAcceptableInput() || ip->text().isEmpty())) {
+            status->setText(t("LAN adresini ve oyun portunu kontrol et.","Check your LAN address and game port."));
             return;
         }
+        if ((single!=host) && !input->text().trimmed().startsWith("mirrors1.")) {
+            status->setText(t("Geçerli bir kod gir.","Enter a valid code."));
+            return;
+        }
+        method->setEnabled(false);
+        status->setText(t("Bağlantı hazırlanıyor…","Preparing session…"));
         auto proc=worker(7900000);
-        auto config=J{{"profile",game->currentData().toString()},{"role",host?"host":"guest"},{"ip",ip->text().trimmed()},
+        auto config=J{{"mode",method->currentData().toString()},{"profile",game->currentData().toString()},{"role",host?"host":"guest"},{"ip",ip->text().trimmed()},
                       {"game",port->text().toInt()},{"peer",input->text().trimmed()}};
         game->setEnabled(false);
         role->setEnabled(false);
@@ -70,7 +104,13 @@ void playTogether() {
         ip->setEnabled(false);
         port->setEnabled(false);
         input->clear();
-        input->setEnabled(!host);
+        input->setEnabled(!host && !single);
+        connect(approve,&QPushButton::clicked,proc,[=]{
+            if (!host || !single || !approve->isVisible()) return;
+            proc->write(QJsonDocument(J{{"approve",approve->property("digits").toString()}})
+                        .toJson(QJsonDocument::Compact)+"\n");
+            approve->hide();
+        });
         connect(d,&QDialog::finished,proc,[this,proc]{cancelWorker(proc);});
         connect(proc,&QProcess::started,d,[proc,config]{
             proc->write(QJsonDocument(config).toJson(QJsonDocument::Compact)+"\n");
@@ -91,7 +131,21 @@ void playTogether() {
                     join->setVisible(!host);
                     status->setText(host ? t("Daveti arkadaşına gönder.","Send this invitation to your friend.")
                                          : t("Kodu gönder. Gelen daveti üst alana yapıştır.","Share your code. Paste the invitation above."));
+                } else if(msg.contains("check")) {
+                    auto digits=msg["check"].toString();
+                    output->clear();
+                    copy->hide();
+                    approve->setProperty("digits",digits);
+                    approve->setVisible(host);
+                    status->setText((host
+                        ? t("Arkadaşınla %1 sayısını karşılaştır. Yalnız eşleşirse izin ver.",
+                            "Compare %1 with your friend. Allow only if it matches.")
+                        : t("Ev sahibiyle %1 sayısını karşılaştır. Eşleşmiyorsa kapat.",
+                            "Compare %1 with the host. Close if different.")).arg(digits));
+                } else if(msg.contains("approved")) {
+                    status->setText(t("Onaylandı. Oyuncu bekleniyor…","Approved. Waiting for player…"));
                 } else if(msg.contains("connect")) {
+                    copy->show();
                     output->setText(msg["connect"].toString());
                     status->setText(game->currentData()=="luanti"
                         ? t("Luanti’de adres ve portu ayrı gir. LAN keşfi yok.","Enter address and port separately in Luanti. No LAN discovery.")
@@ -104,6 +158,7 @@ void playTogether() {
         });
         connect(proc,&QProcess::finished,d,[=](int rc){
             join->hide();
+            approve->hide();
             output->clear();
             status->setText(rc || proc->property("failed").toBool()
                 ? t("Bağlanamadı. Kodu, süreyi, LAN erişimini ve python-cryptography paketini kontrol et.",

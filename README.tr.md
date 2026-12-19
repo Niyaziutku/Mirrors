@@ -36,7 +36,7 @@ Komut yerelde derler, önceki bin dizinini ve kütüphaneyi `~/.Mirrors/backup-*
 
 Yerel EXE kartına sağ tıkla. **Ayarlar → Çeviri → Oyunu çevir** ile [Diyalog çevirisini](docs/guide.tr.md#çeviri) başlat ve izle.
 
-**Arkadaşla Oyna** ile erişilebilir özel ağda Minecraft Java veya deneysel Luanti profilini seç. [Oyun desteği ve kurulum](docs/friends.md#türkçe)
+**Arkadaşla Oyna** ile aynı özel ağda Minecraft Java veya deneysel Luanti profilini seç. Tek davet gönder ve sayıları karşılaştırarak katılımı onayla. [Oyun desteği ve kurulum](docs/friends.md#türkçe)
 
 Başlatma sorunları için [kılavuza bak](docs/guide.tr.md#kurtarma). Prefix güvenlik yalıtımı sağlamaz. Donanım, oyun ve hile koruması uyumluluğu değişir. PS4 deneyseldir. PS5 desteği ve yerel Windows sürümü yoktur.
 

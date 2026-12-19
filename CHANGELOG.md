@@ -1,6 +1,7 @@
 # Mirrors
 
 ## main · Henüz yayımlanmadı / Unreleased
+- Tek davet, iki ekranda sayı karşılaştırması ve ev sahibi onayı. Single-use invitation with number comparison and host approval. Two-code pairing remains available.
 - Oyun profili seçimi, Minecraft Java ve deneysel Luanti UDP bağlantısı. Explicit profile selection, Minecraft Java and experimental framed Luanti UDP over TLS.
 - Kart ayarlarında çeviri ilerlemesi ve isteğe bağlı başlatma. Live translation progress and opt-in launch in card settings.
 - Yerel Diyalog CLI v1 ile ayrı çevrilmiş kopya ve onaylı başlatma. Optional offline copy translation with launch confirmation.

@@ -36,7 +36,7 @@ This builds locally, backs up the old bin directory and library under `~/.Mirror
 
 Right-click a local EXE card and choose **Settings → Translation → Translate game** to track an [offline Diyalog copy](docs/english.md#translation).
 
-**Play with a friend** supports direct addressing for Minecraft Java and an experimental Luanti profile on reachable private networks. See the [support matrix and setup](docs/friends.md).
+**Play with a friend** uses one private invitation and host approval. It supports direct addressing for Minecraft Java and an experimental Luanti profile on reachable private networks. See the [support matrix and setup](docs/friends.md).
 
 Use the [troubleshooting guide](docs/english.md#recovery) for launch failures. A prefix provides no security sandbox. Hardware, games and anti-cheat compatibility vary. PS4 is experimental. PS5 and native Windows releases are unavailable.
 

@@ -7,6 +7,7 @@ import ipaddress
 import json
 import os
 import select
+import secrets
 import socket
 import ssl
 import sys
@@ -222,6 +223,106 @@ async def join_luanti(remote, ctx, pin, end):
             writer.close()
 
 
+async def approval(digits):
+    loop = asyncio.get_running_loop()
+    result = loop.create_future()
+
+    def ready():
+        loop.remove_reader(sys.stdin)
+        if not result.done():
+            result.set_result(True)
+
+    loop.add_reader(sys.stdin, ready)
+    try:
+        await result
+        require(read() == {"approve": digits})
+    finally:
+        loop.remove_reader(sys.stdin)
+
+
+async def host_invite(bind, profile, end):
+    # This first TLS connection exchanges public certificates only. It never
+    # connects to a game. The existing game handshake still requires mutual TLS.
+    ctx, cert = identity(True)
+    ctx.verify_mode = ssl.CERT_NONE  # guest has no pre-shared certificate yet
+    protocol = PROFILES[profile] + "-invite"
+    ctx.set_alpn_protocols([protocol])
+    ticket = secrets.token_bytes(32)
+    pending = asyncio.get_running_loop().create_future()
+
+    async def accept(reader, writer):
+        try:
+            async with asyncio.timeout(6):
+                require(writer.get_extra_info("ssl_object").selected_alpn_protocol() == protocol)
+                require(secrets.compare_digest(await reader.readexactly(32), ticket))
+                size = int.from_bytes(await reader.readexactly(2), "big")
+                require(0 < size <= 1024)
+                guest = await reader.readexactly(size)
+                x509.load_der_x509_certificate(guest)
+                require(not pending.done() and time.time() < end)
+                pending.set_result((writer, guest))
+                return
+        except (ValueError, OSError, asyncio.IncompleteReadError):
+            writer.close()
+
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as listener:
+        listener.bind((bind, 0))
+        listener.setblocking(False)
+        listener.listen(4)
+        number = listener.getsockname()[1]
+        server = await asyncio.start_server(accept, sock=listener.dup(), ssl=ctx, ssl_handshake_timeout=5)
+        emit(invite=encode(dict(kind="single", profile=profile, ip=bind, port=number, end=end,
+                                cert=base64.b64encode(cert).decode(), ticket=ticket.hex())))
+        try:
+            writer, guest = await asyncio.wait_for(pending, max(0,end-time.time()))
+        finally:
+            server.close()
+        try:
+            digits = f"{secrets.randbelow(1000000):06d}"
+            writer.write(digits.encode("ascii"))
+            await writer.drain()
+            emit(check=digits)
+            await asyncio.wait_for(approval(digits), max(0,end-time.time()))
+            require(time.time() < end and not writer.is_closing())
+            peer = dict(profile=profile, end=end, cert=base64.b64encode(guest).decode())
+            return peer, writer, listener.dup()
+        except BaseException:
+            writer.close()
+            raise
+
+
+async def guest_invite(code, profile, own):
+    info = decode(code, "single")
+    require(info['profile'] == profile)
+    remote = address(info['ip']), port(info['port'])
+    ticket = bytes.fromhex(info["ticket"])
+    require(len(ticket)==32)
+    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    ctx.check_hostname = False
+    pin = trust(ctx, info)
+    ctx.minimum_version = ssl.TLSVersion.TLSv1_3
+    protocol = PROFILES[profile] + "-invite"
+    ctx.set_alpn_protocols([protocol])
+    async with asyncio.timeout(8):
+        reader, writer = await asyncio.open_connection(*remote, ssl=ctx, server_hostname='mirrors')
+    try:
+        tls = writer.get_extra_info('ssl_object')
+        require(tls.selected_alpn_protocol()==protocol and fingerprint(tls.getpeercert(True))==pin)
+        require(time.time() < info["end"])
+        writer.write(ticket + len(own).to_bytes(2, 'big') + own)
+        await writer.drain()
+        async with asyncio.timeout(max(0,info["end"]-time.time())):
+            digits = (await reader.readexactly(6)).decode('ascii')
+            require(digits.isdigit())
+            emit(check=digits)
+            raw = await reader.readline()
+            peer = decode(raw.decode('ascii').strip(), "host")
+            require((peer['ip'],peer['port']) == remote and peer["end"] <= info["end"])
+            return peer
+    finally:
+        writer.close()
+
+
 async def run(config):
     host = config['role']=='host'
     require(host or config['role']=='guest')
@@ -231,14 +332,23 @@ async def run(config):
     ctx.set_alpn_protocols([PROFILES[profile]])
     own64 = base64.b64encode(own).decode()
     end = int(time.time())+PAIR_SECONDS
+    mode = config.get("mode", "paired")
+    require(mode in ("single", "paired"))
+    channel = listener = None
     if host:
-        peer = decode(config['peer'],'guest')
         bind = address(config['ip'])
         game = port(config['game'])
+        if mode == "single":
+            peer, channel, listener = await host_invite(bind, profile, end)
+        else:
+            peer = decode(config['peer'],'guest')
     else:
-        emit(pair=encode(dict(kind='guest',profile=profile,cert=own64,end=end)))
-        require(select.select([sys.stdin],[],[],PAIR_SECONDS)[0])
-        peer = decode(read(),'host')
+        if mode == "single":
+            peer = await guest_invite(config['peer'], profile, own)
+        else:
+            emit(pair=encode(dict(kind='guest',profile=profile,cert=own64,end=end)))
+            require(select.select([sys.stdin],[],[],PAIR_SECONDS)[0])
+            peer = decode(read(),'host')
         require(peer['recipient']==fingerprint(own))
         bind = '127.0.0.1'
         remote = address(peer['ip']),port(peer['port'])
@@ -289,12 +399,20 @@ async def run(config):
                 done.set()
 
     opts = dict(ssl=ctx,ssl_handshake_timeout=5) if host else {}
-    server = await asyncio.start_server(accept,bind,0,backlog=4,start_serving=False,**opts)
+    endpoint = dict(sock=listener) if listener else dict(host=bind,port=0)
+    server = await asyncio.start_server(accept,backlog=4,start_serving=False,**endpoint,**opts)
     async with server:
         await server.start_serving()
         local = server.sockets[0].getsockname()[1]
         if host:
-            emit(invite=encode(dict(kind='host',profile=profile,ip=bind,port=local,cert=own64,recipient=pin,end=end)))
+            invite = encode(dict(kind='host',profile=profile,ip=bind,port=local,cert=own64,recipient=pin,end=end))
+            if channel:
+                channel.write(invite.encode('ascii')+b'\n')
+                await channel.drain()
+                channel.close()
+                emit(approved=True)
+            else:
+                emit(invite=invite)
         else:
             emit(connect='127.0.0.1:'+str(local))
         await asyncio.wait_for(started.wait(),max(0,end-time.time()))
