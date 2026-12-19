@@ -76,7 +76,16 @@ int main(int argc, char **argv) {
             wait->start(50);
         }
 #endif
-        return app.exec();
+        int rc=app.exec();
+        if (h.restartAfterInstall) {
+            srv.close();
+            lock.unlock();
+            if (!QProcess::startDetached(app.applicationFilePath(),QStringList{})) {
+                QMessageBox::warning(nullptr,"Mirrors",t("Kuruldu. Mirrors’ı yeniden aç.","Installed. Reopen Mirrors."));
+                return 1;
+            }
+        }
+        return rc;
     } catch (const std::exception &e) {
 #ifdef MIRRORS_TEST
         if (qEnvironmentVariableIsSet("MIRRORS_FIXTURE"))

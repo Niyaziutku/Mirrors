@@ -42,7 +42,7 @@ CachyOS ve KDE Plasma 6 için bağımsız Proton kütüphanesi. C++20, Qt 6, KDE
 
 Çalışma alanı ~/.Mirrors içindedir. bin uygulamayı, runners bağımsız Proton kopyalarını, data/umu çalışma ortamını, prefixes oyun ortamlarını, logs her uygulamanın son günlüğünü, art kapakları ve library.json kütüphane kayıtlarını tutar. KDE menü girdisi, dosya ilişkilendirmesi ve global kısayollar masaüstünün standart konumlarındadır. Pacman üzerinden CachyOS paket bilgisi okunur. Sistem paketleri değiştirilmez. Oyun exe dosyaları ve çalışma dizinleri uygulamaların normal dosya erişimine açıktır. Ayrı prefix bir güvenlik sınırı sağlamaz.
 
-## Başlatma seçenekleri (main)
+## Başlatma seçenekleri
 
 **Sağ tık → Başlatma seçenekleri** veya **Düzenle → Başlatma seçenekleri** seç. Ortak prefixte önce istediğin EXE’yi seç. **Uygula** formu doldurur, **Kaydet** seçili EXE’yi günceller. İsteğe bağlı ad alanını doldurursan aynı ayarları başka kartlarda seçebilirsin. Aynı adlı şablonun üstüne yazmak onay ister. Daha önce uygulanan kopyalar değişmez.
 
@@ -52,23 +52,23 @@ CachyOS ve KDE Plasma 6 için bağımsız Proton kütüphanesi. C++20, Qt 6, KDE
 - Ortamda her satıra tek bir `AD=değer` yaz. İzinli adlar `GAME_*`, `APP_*` (büyük harf, rakam ve alt çizgi), `DXVK_HUD`, `DXVK_FRAME_RATE`, `DXVK_LOG_LEVEL`, `DXVK_STATE_CACHE`, `VKD3D_DEBUG`, `WINEDEBUG`, `SDL_AUDIODRIVER`, `SDL_VIDEODRIVER`, `LANG`, `LC_ALL`, `TZ`, `MESA_VK_WSI_PRESENT_MODE` ve `vblank_mode`. Örneğin `DXVK_HUD=fps`. Değerler library.json içinde düz metindir. Parola veya anahtar girme.
 - **Proton ve araçlar** WineD3D, FSync kapatma ve Proton günlüğü seçeneklerini sunar. Destek Proton sürümüne bağlıdır. Gamescope, GameMode ve MangoHud sırasıyla `/usr/bin/gamescope --`, `/usr/bin/gamemoderun` ve `/usr/bin/mangohud` ile UMU’yu sarar. Eksik seçili araç veya geçersiz dizin başlatmayı durdurur. Araç algılama yalnızca çalıştırılabilir dosyayı doğrular. Steam ayarları değişmez.
 
-## Tam ekran (main)
+## Tam ekran
 
 **F11** veya üstteki tam ekran simgesiyle aç. Kumandada Back ile gir. D-pad veya sol çubuk ile gez. A / Enter oyunu açar. B / Esc masaüstüne döner. Start / F2 ile görünüm menüsüne gir, yukarı ve aşağıyla satır değiştir, sağ ve solla önizle. Ses düzeyini, sessiz modu ve açılış tercihini ayarla. **Uygula ve dön** kaydeder. [Tema hazırlama](themes.md)
 
 [Windows x64 önizlemesinin kapsamı ve kullanımı](windows.md)
 
-## Mağazalar (main)
+## Mağazalar
 
 **Kaynaklar → Yerel oyunları yenile** ile Steam’in yerel kurulu oyun manifestlerini ve Heroic’in GOG ve Epic kurulum listelerini tara. Kaynak listesi ve tam ekran kütüphane bu kayıtları kullanır. Çevrimiçi hesap eşitlemesi yoktur. Her yenileme görünür istemci kayıtlarını yeniler. Bağlı olmayan diskleri tekrar bağlayıp listeyi yenile. Başlatma Steam veya Heroic’e devredilir. Giriş gerekiyorsa ilgili istemciyi aç. Yerel ve Flatpak standart konumları desteklenir. Bulunan runner klasörleri adaydır. Oyun başına etkin sürüm doğrulanamadığında bilinmiyor olarak gösterilir. Bu kayıtlar için prefix yönetimi ve durdurma istemciye aittir.
 
-## Emülatörler (main)
+## Emülatörler
 
 **Emülatörler → Ekle** altında GBA için mGBA, Switch için uyumlu bir Ryujinx seç. Yalnızca güvendiğin, yerel ve çalıştırılabilir dosyayı kullan. Oyun klasörünü seçip **Tara ve kaydet** düğmesine bas. Her platformun son seçilen klasörünün üst düzeyi taranır. Sembolik bağlantılar, alt klasörler ve arşivler atlanır. Listeyi yenilemek için tekrar tara. Oyunları Kaynaklar veya tam ekrandan aç.
 
 GBA için .gba, Switch için .xci ve .nsp uzantıları tanınır. Yalnızca tek oyun yolunu argüman olarak kabul eden sürümler hedeflenir. Gerçek oyun uyumluluğu doğrulanmadı. Keys ve firmware alanları isteğe bağlı yerel dosya varlığı kontrolüdür. İçerik okunmaz. Bu yollar Mirrors’a kaydedilmez, emülatöre iletilmez ve kurulum yapılmaz. Kurulumu ve oyun içi tuş eşlemelerini emülatörün kendi arayüzünden doğrula.
 
-## Gezinme tuşları (main)
+## Gezinme tuşları
 
 **Kaynaklar → Tuşlar** içinde klavyeyi, tüm kumandaları veya bağlı kumanda modelini seç. Tüm kartlara ya da seçili karta özgü yedi işlemi değiştirebilirsin. Klavyede değiştirici olmadan tek tuş gir. Kumandada listeden seç veya **Yakala** ile düğmeye bas. Sol/sağ çubuk ve %10–95 ölü bölge ayarlanabilir. Aynı eşleme iki işlemde kullanılamaz. **Varsayılanlar → Kaydet** seçili profili sıfırlar. F11 her zaman masaüstüne dönüş için ayrılmıştır. Model kimliği aynı olan kumandalar aynı profili paylaşır. Bu ayarlar yalnızca Mirrors tam ekran gezinmesini değiştirir. Oyun içi kontrolleri emülatörde ayarla.
 
@@ -78,7 +78,7 @@ Windows x64 için çapraz derlenen EXE geçici Wine/Xvfb oturumunda açılış t
 
 ## Kurtarma
 
-[v1.0.0](https://github.com/Niyaziutku/Mirrors/releases/tag/v1.0.0) için hazır CachyOS arşivini SHA256SUMS ile doğrula. Açılan klasörde ilk kurulum için `bash install.sh --no-default ./bin/mirrors` çalıştır. Mevcut kurulumda [update.py](../README.tr.md#kurulum) bin dizinini yeniler ve eksik hazır temaları ekler. Eski src kopyası korunur. Yeni derlemeler için Git dizinini kullan. Kilit varsa Mirrors’ı kapat. Geri dönüşte Mirrors kapalıyken güncel kütüphaneyi ayrıca yedekle, bin dizinini kenara al, aynı yedekten bin ve library.json dosyalarını geri kopyala. Yedekten sonraki değişiklikleri elle kontrol et.
+[v1.1.0](https://github.com/Niyaziutku/Mirrors/releases/tag/v1.1.0) için hazır CachyOS arşivini SHA256SUMS ile doğrula. Açılan klasörde ilk kurulum için `bash install.sh --no-default ./bin/mirrors` çalıştır. Mevcut kurulumda [update.py](../README.tr.md#kurulum) bin dizinini yeniler ve eksik hazır temaları ekler. Eski src kopyası korunur. Yeni derlemeler için Git dizinini kullan. Kilit varsa Mirrors’ı kapat. Geri dönüşte Mirrors kapalıyken güncel kütüphaneyi ayrıca yedekle, bin dizinini kenara al, aynı yedekten bin ve library.json dosyalarını geri kopyala. Yedekten sonraki değişiklikleri elle kontrol et.
 
 Başlatma hatasında prefix ayarlarını, EXE yolunu, çalışma dizinini, seçili araçları ve `~/.Mirrors/logs` altındaki son günlüğü kontrol et. EXE ilişkisi yoksa Dolphin’de **Birlikte Aç** kullan. Durdur yalnız o prefixteki Mirrors oturumlarını hedefler. Çıkmadan önce oyunu kaydet. İstemci oyunlarını Steam veya Heroic’ten durdur.
 
@@ -88,8 +88,16 @@ Arama harf büyüklüğü, noktalama ve boşluk farklarını yok sayar. Elle kap
 
 ## Çeviri
 
-**main** dalında oyunu kapat. Yerel EXE kartına sağ tıkla, **Ayarlar → Çeviri → Oyunu çevir** yolunu izle. Güvendiğin yerel Diyalog kurulumunun `Baslat.sh` dosyasını seç. Kaynak ve hedef dili, ardından fast veya quality modunu seç. Gereken modelleri önceden Diyalog’da hazırla. Mirrors sadece CLI v1’i çevrimdışı modda, ayrı argümanlarla çağırır. Model ve önbellek Diyalog’da kalır.
+1. Etkin oyunları ve indirmeleri bitir. **Eklentiler → Diyalog → İndir** ile GitHub’dan yaklaşık 903 MB indir. 2,5 GB boş alan ayır. Mirrors boyut ve SHA-256 denetimini yapar, geçici dizinde kurulum testi çalıştırır ve başarıdan sonra yeniden açılır. **Arkadaşla Oyna** eklentiden bağımsızdır.
+2. Kapalı bir yerel EXE kartına sağ tıkla. **Ayarlar → Çeviri → Oyunu çevir** üzerinden kaynak ve hedef dili seç. **Hızlı** ve **Kalite** aynı yerel CPU modellerini kullanır. Kalite daha fazla çeviri adayını değerlendirir. Türkçe, İngilizce, Japonca ve Rusça desteklenir. İngilizce dışındaki iki dil arasında İngilizce ara dil olur.
+3. **Çevrimdışı çevir** ile işlemi izle. Ayrı oyun klasörü ve tam kopya için boş alan gerekir. Sonuç ve EXE içeriği doğrulanır. Çıktı `~/.Mirrors/games/translation-*` altında kalır. Yalnızca **Çevrilmiş kopyayı yeni prefixte aç** seçilirse başlatılır. Eski kayıtlar ve prefix bileşenleri klonlanmaz.
 
-Oyun kendine ait bir klasörde olmalı. Klasörün kopyası için yeterli alan gerekir. Destek, Diyalog’un tanıdığı RPG Maker MV/MZ ve dış yerelleştirmeli Unity oyunlarıyla sınırlıdır. Çeviri `~/.Mirrors/games/translation-*` altına yazılır. Başarılı rapor ve aynı EXE içeriği doğrulanır. Mirrors işlem sırasında Diyalog’un son durum mesajını, bittiğinde değişen ve atlanan satır sayılarını gösterir. Yalnız **Çevrilmiş kopyayı yeni prefixte aç** seçilirse oyun başlar. Kapatırsan kopya diskte kalır. Asıl prefixin bileşenleri ve kayıtları klonlanmaz.
+| Motor | Açık biçimler ve sınırlar |
+|---|---|
+| RPG Maker MV/MZ | Tam oyun klasöründe açık JSON olayları, seçenekler ve terimler |
+| Unity | Yerelleştirme klasöründeki dil JSON tabloları, düz kaynak dil dosyaları (ör. English.json), Key/Id ve iki dil sütunlu CSV. Düz dosyada kopyanın kaynak dilini seç. .assets ve .bundle açılmaz. |
+| Ren’Py görsel romanları | game altındaki açık .rpy dosyalarında basit diyaloglar ve menü seçenekleri. Ekranlar, Python, tl ve yalnız .rpa/.rpyc içeren paketler kapsam dışı. |
+
+Motorun tanınması bütün metinlerin çevrilebildiği anlamına gelmez. Çeviri kalitesi ve yazı tipi desteği değişebilir. Bağlantılı dosya içeren klasörler reddedilir. İndirme başarısızsa bağlantıyı ve boş alanı kontrol edip tekrar dene. Eklenti `~/.Mirrors/plugins/diyalog-1.0` içinde kendi çalışma ortamı ve [Argos modelleri](https://github.com/argosopentech/argos-translate/issues/533) ile gelir. Ayrı Diyalog kurulumu, model indirme veya betik seçme gerekmez. Çeviri sırasında oyun metni ağ üzerinden gönderilmez.
 
 [Arkadaşla Oyna ve ağ sınırları](friends.md)

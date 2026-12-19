@@ -52,7 +52,11 @@ print(json.dumps([sys.argv[1:], os.getcwd(), {k:os.getenv(k) for k in (
     run(exe)
     argv, cwd, data = results()
     assert argv == [str(exe)] and cwd == str(exe.parent) and not data['GAME_TEST']
-    launcher=tools/'Baslat.sh'
+    plugin=root/'plugins/diyalog-1.0'
+    (plugin/'runtime/bin').mkdir(parents=True)
+    (plugin/'installed').touch()
+    copy2(sys.executable, plugin/'runtime/bin/python3.13')
+    launcher=plugin/'main.py'
     launcher.write_text("""#!/usr/bin/python3
 import json, shutil, sys, time
 from pathlib import Path
@@ -68,7 +72,8 @@ dest.mkdir()
 shutil.copy2(src,dest/src.name)
 print(json.dumps(dict(version=1,event='done',report=dict(output=str(dest),source=str(src.parent),exe=src.name,pair='ja_tr',changed=2,skipped=1))))
 """)
-    launcher.chmod(0o700)
+    import py_compile
+    py_compile.compile(str(launcher),str(plugin/'main.pyc'),doraise=True)
     run(MIRRORS_QA='1', MIRRORS_TRANSLATE='1', MIRRORS_DECLINE='1')
     assert len(json.loads(library.read_text())['games'])==1
     print('PASS card settings, language selection, live progress, no launch on dismiss')

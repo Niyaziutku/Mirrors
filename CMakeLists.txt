@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(Mirrors VERSION 1.0.0 LANGUAGES CXX)
+project(Mirrors VERSION 1.1.0 LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 20)
 option(MIRRORS_NATIVE_PREVIEW "Compile the native Windows UI on another host for smoke testing" OFF)
 if(WIN32 OR MIRRORS_NATIVE_PREVIEW)

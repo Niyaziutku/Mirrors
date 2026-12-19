@@ -2,7 +2,7 @@
 if (qEnvironmentVariableIsSet("MIRRORS_FIXTURE")) {
     if (qEnvironmentVariableIsSet("MIRRORS_TRANSLATE")) {
         auto original=h.games.value("legacy");
-        h.translationTool=root+"/tools/Baslat.sh";
+        if (!h.translationReady()) qFatal("Missing embedded plugin");
         bool decline=qEnvironmentVariableIsSet("MIRRORS_DECLINE");
         bool entered=false, sawProgress=false, finished=false;
         QTimer monitor;

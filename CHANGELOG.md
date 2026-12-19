@@ -1,10 +1,12 @@
 # Mirrors
 
-## main · Henüz yayımlanmadı / Unreleased
+## v1.1.0 · Linux
+- Eklentiler’den tek tıkla Diyalog kurulumu, paket doğrulaması ve yeniden başlatma. Optional one-click Diyalog download with digest verification, staged installation and restart.
+- Dahili dil modelleri, Unity açık JSON/CSV ve Ren’Py açık diyalog desteği. Bundled offline models, loose Unity JSON/CSV and Ren’Py dialogue support. P2P works without Diyalog.
 - Tek davet, iki ekranda sayı karşılaştırması ve ev sahibi onayı. Single-use invitation with number comparison and host approval. Two-code pairing remains available.
 - Oyun profili seçimi, Minecraft Java ve deneysel Luanti UDP bağlantısı. Explicit profile selection, Minecraft Java and experimental framed Luanti UDP over TLS.
 - Kart ayarlarında çeviri ilerlemesi ve isteğe bağlı başlatma. Live translation progress and opt-in launch in card settings.
-- Yerel Diyalog CLI v1 ile ayrı çevrilmiş kopya ve onaylı başlatma. Optional offline copy translation with launch confirmation.
+- Diyalog eklentisiyle ayrı çevrilmiş kopya ve onaylı başlatma. Optional offline copy translation with launch confirmation.
 - Minecraft Java için süreli LAN daveti. Optional paired Minecraft Java LAN session.
 - Unicode arama ve kapak seçimi, açılır prefixler ve EXE önceliği. Unicode search, cover disambiguation, collapsible prefixes and EXE overrides.
 - Proton güncellemeleri ayrı kurulur. İndirme iptali ve oturumla sınırlı durdurma. Side-by-side runner updates, cancellation and scoped shutdown.

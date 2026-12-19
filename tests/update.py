@@ -19,7 +19,10 @@ with TemporaryDirectory() as td:
     else:raise AssertionError("Running installation replaced")
     assert lock.exists()
     lock.unlink()
+    (root/"plugins").mkdir()
+    (root/"plugins/test").write_bytes(b"existing")
     backup=deploy(root,exe)
+    assert (root/"plugins/test").read_bytes()==b"existing" and (root/"bin/plugin.py").is_file()
     assert (backup/"bin/mirrors").read_bytes()==b"original"
     assert (root/"bin/mirrors").read_bytes()==b"new" and (root/"bin/worker.py").is_file()
     assert (backup/"library.json").read_bytes()==(root/"library.json").read_bytes()==b"library"

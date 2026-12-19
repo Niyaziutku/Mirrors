@@ -105,6 +105,7 @@ void build() {
     auto addBtn = button(t("＋  Ekle", "＋  Add"), [this] { chooseFile(); }, "primary");
     h->addWidget(button(t("Arkadaşla Oyna","Play with a friend"),[this]{playTogether();}));
     h->addWidget(button(t("Kaynaklar","Sources"), [this] { sourcePanel(); }));
+    h->addWidget(button(t("Eklentiler","Plugins"),[this]{pluginsPanel();}));
     h->addWidget(addBtn);
     auto fullscreen = button("⛶", [this] { enterTV(); });
     fullscreen->setToolTip(t("Tam ekran · F11", "Fullscreen · F11"));
@@ -220,10 +221,12 @@ void context(Str b, Str id) {
                         [=, this] { reveal(QFileInfo(games.value(id).file).absolutePath()); });
             auto options = m.addAction(t("Başlatma seçenekleri", "Launch options"), [=, this] { launchEditor(id); });
             options->setEnabled(!jobs.contains(id));
-            auto prefs=m.addMenu(t("Ayarlar","Settings"));
-            auto language=prefs->addMenu(t("Çeviri","Translation"));
-            auto translate=language->addAction(t("Oyunu çevir","Translate game"),[this,id]{translateGame(id);});
-            translate->setEnabled(!busy(b));
+            if (translationReady()) {
+                auto prefs=m.addMenu(t("Ayarlar","Settings"));
+                auto language=prefs->addMenu(t("Çeviri","Translation"));
+                auto translate=language->addAction(t("Oyunu çevir","Translate game"),[this,id]{translateGame(id);});
+                translate->setEnabled(!busy(b));
+            }
             m.addAction(t("Düzenle ve kapak", "Edit and artwork"), [=, this] { editGame(id); });
             m.addAction(t("Başka prefixe taşı", "Move to prefix"), [=, this] { chooseBox(id); });
         }

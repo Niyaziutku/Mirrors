@@ -1,5 +1,3 @@
-// The user explicitly chooses a trusted Diyalog CLI v1 launcher. Keep it in memory only.
-Str translationTool;
 static bool verifiedCopy(const J &report,Str source,Str dest,Str pair) {
     auto name=QFileInfo(source).fileName();
     auto target=dest+"/"+name;
@@ -29,23 +27,12 @@ void translateGame(Str id) {
     d.setMinimumWidth(520);
     d.setWindowTitle(t("Diyalog ile çevir","Translate with Diyalog"));
     auto l=vbox(&d);
-    auto noteText=label(t("Yalnızca güvendiğin Diyalog başlatıcısını seç. Oyunun klasörü çevrimdışı olarak ayrı bir dizine kopyalanır. Yeterli boş alan ve yerel dil modeli gerekir.",
-                       "Select a trusted Diyalog launcher. Translation creates a separate offline copy of the game folder. Check free space and local models."),"muted");
+    auto noteText=label(t("Diyalog · Çeviri ayrı bir oyun kopyasına uygulanır. Asıl dosyalar korunur.",
+                          "Diyalog · Translation creates a separate game copy and preserves the originals."),"muted");
     noteText->setTextFormat(Qt::PlainText);
     noteText->setObjectName("translationStatus");
     noteText->setWordWrap(true);
     l->addWidget(noteText);
-    auto tool=new QLineEdit(translationTool);
-    tool->setReadOnly(true);
-    auto row=line();
-    row->addWidget(tool,1);
-    auto choose=button(t("Diyalog seç","Select Diyalog"),[&]{
-        auto file=QFileDialog::getOpenFileName(&d,"Diyalog CLI v1",{},"Diyalog (Baslat.sh)");
-        if (QFileInfo(file).fileName()=="Baslat.sh" && QFileInfo(file).isExecutable() && canonical(file)==file)
-            tool->setText(file);
-    });
-    row->addWidget(choose);
-    l->addLayout(row);
     auto from=new QComboBox;
     auto to=new QComboBox;
     from->setObjectName("sourceLanguage");
@@ -58,7 +45,9 @@ void translateGame(Str id) {
     }
     to->setCurrentIndex(1);
     auto mode=new QComboBox;
-    mode->addItems({"fast","quality"});
+    mode->addItem(t("Hızlı","Fast"),"fast");
+    mode->addItem(t("Kalite","Quality"),"quality");
+    mode->setAccessibleName(t("Çeviri kalitesi","Translation quality"));
     auto lang=line();
     lang->addWidget(label(t("Kaynak","From")));
     lang->addWidget(from);
@@ -89,16 +78,13 @@ void translateGame(Str id) {
     l->addWidget(close);
     connect(play,&QPushButton::clicked,&d,[&]{if (!result.isEmpty()) d.accept();});
     connect(start,&QPushButton::clicked,&d,[&]{
-        if (tool->text().isEmpty() || !QFileInfo(tool->text()).isExecutable() ||
-            canonical(tool->text())!=tool->text() || from->currentData().toString()==to->currentData().toString() ||
+        if (!translationReady() || from->currentData().toString()==to->currentData().toString() ||
             !games.contains(id) || busy(games[id].box) || games[id].file!=source || QFileInfo::exists(dest)) {
-            noteText->setText(t("Başlatıcıyı, oyunu ve dil çiftini kontrol et.","Check launcher, game and languages."));
+            noteText->setText(t("Eklentiyi, oyunu ve dil çiftini kontrol et.","Check plugin, game and languages."));
             return;
         }
-        translationTool=tool->text();
         auto pair=from->currentData().toString()+"_"+to->currentData().toString();
         start->hide();
-        choose->setEnabled(false);
         progress->show();
         close->setText(t("İptal et","Cancel"));
         for(auto box:{from,to,mode}) box->setEnabled(false);
@@ -110,6 +96,7 @@ void translateGame(Str id) {
                 auto msg=QJsonDocument::fromJson(proc->readLine()).object();
                 if (msg["version"]!=1 || msg["event"]=="error" || proc->property("report").isValid()) {
                     proc->setProperty("failed",true);
+                    if (msg["event"]=="error") proc->setProperty("reason",msg["message"].toString().simplified().left(320));
                 } else if (msg["event"]=="progress") {
                     auto text=msg["message"].toString().simplified().left(280);
                     if (!text.isEmpty()) noteText->setText(text);
@@ -132,7 +119,8 @@ void translateGame(Str id) {
             close->setText(t("Kapat","Close"));
             if (rc || proc->property("failed").toBool() || status!=QProcess::NormalExit || proc->property("cancelled").toBool() ||
                 !verifiedCopy(proc->property("report").toJsonObject(),source,dest,pair)) {
-                noteText->setText(t("Kopya doğrulanamadı. Oyun desteğini ve Diyalog modellerini kontrol et.",
+                auto reason=proc->property("reason").toString();
+                noteText->setText(!reason.isEmpty()?reason:t("Kopya doğrulanamadı. Oyun desteğini ve Diyalog modellerini kontrol et.",
                                     "Copy verification failed. Check game support and Diyalog models."));
                 return;
             }
@@ -146,8 +134,9 @@ void translateGame(Str id) {
             play->show();
             close->setFocus();
         });
-        proc->start(translationTool,{"--cli-v1","--input",source,"--source",from->currentData().toString(),
-                    "--target",to->currentData().toString(),"--mode",mode->currentText(),"--output",dest,"--offline"});
+        proc->setWorkingDirectory(diyalogDir());
+        proc->start(diyalogDir()+"/runtime/bin/python3.13",{"-IBS",diyalogDir()+"/main.pyc","--cli-v1","--input",source,"--source",from->currentData().toString(),
+                    "--target",to->currentData().toString(),"--mode",mode->currentData().toString(),"--output",dest,"--offline"});
     });
     if (d.exec()!=QDialog::Accepted || closing || !games.contains(id)) return;
     auto path=dest+"/"+QFileInfo(source).fileName();

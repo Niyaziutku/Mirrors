@@ -1,12 +1,12 @@
 # Mirrors
 
-**[Türkçe](README.tr.md)** · [Linux release v1.0.0](https://github.com/Niyaziutku/Mirrors/releases/tag/v1.0.0) · [Install or update](#quick-start) · [Guide](docs/english.md) · [Changes](CHANGELOG.md)
+**[Türkçe](README.tr.md)** · [Linux release v1.1.0](https://github.com/Niyaziutku/Mirrors/releases/tag/v1.1.0) · [Install or update](#quick-start) · [Guide](docs/english.md) · [Changes](CHANGELOG.md)
 
 Run trusted Windows games on **CachyOS x86-64 and KDE Plasma 6** with Proton. Open an EXE to give it a private Windows environment, or share one with a mod manager. Steam is optional for local EXEs.
 
 ![Mirrors on Linux with a game and mod manager under the expanded Outpost prefix](docs/library-en.png)
 
-*The screenshot shows main with sample games. The v1.0.0 download predates the grouped library, launch profiles, fullscreen, client imports and emulators.*
+**v1.1.0** · [Download the Linux build](https://github.com/Niyaziutku/Mirrors/releases/download/v1.1.0/Mirrors-1.1.0-CachyOS-x86_64.tar.gz). Install the [dependencies](docs/english.md#install-from-source), verify and extract the archive. For a fresh installation run `bash install.sh --no-default ./bin/mirrors` in the extracted folder.
 
 ## Quick start
 
@@ -34,7 +34,7 @@ This builds locally, backs up the old bin directory and library under `~/.Mirror
 2. Choose **Prefix settings → Launch options**. An EXE override takes priority. Use **Settings → Proton** for runner downloads. Stop closes Mirrors sessions in the selected prefix.
 3. Press **F11** for fullscreen. Use **Mods** for themes, **Sources** for Steam, GOG and Epic, and **Emulators** for [local games](docs/linux-systems.md).
 
-Right-click a local EXE card and choose **Settings → Translation → Translate game** to track an [offline Diyalog copy](docs/english.md#translation).
+**Plugins → Diyalog → Download** adds offline translation. When Mirrors restarts, right-click a local EXE card and choose **Settings → Translation → Translate game**. Select languages and quality. [Supported games and limits](docs/english.md#translation)
 
 **Play with a friend** uses one private invitation and host approval. It supports direct addressing for Minecraft Java and an experimental Luanti profile on reachable private networks. See the [support matrix and setup](docs/friends.md).
 

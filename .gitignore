@@ -15,3 +15,7 @@ __pycache__/
 *.user
 
 /emulators/
+
+# Private development sources and installed add-ons
+/diyalog/
+/plugins/
