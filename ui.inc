@@ -69,7 +69,7 @@ void switchPage(int idx) {
 QPushButton *libraryBtn = nullptr, *trashBtn = nullptr;
 QLabel *footer = nullptr, *count = nullptr;
 void build() {
-    english = settings.value("lang").toInt() == 1;
+    uiLanguage = resolveLanguage(settings.value("lang").toInt(-1));
     if (couch.contains("theme") && !themeSelect(couch.value("theme").toString())) themeSelect({});
     applyStyle();
     while (auto x = base->takeAt(0)) {
@@ -484,18 +484,11 @@ void refresh() {
                            "h2"),
                      0, Qt::AlignHCenter);
         if (!trash && query.isEmpty()) {
-            v->addWidget(
-                label(t("Bir EXE sürükle veya dosyayı Mirrors ile aç. Her oyun kendi prefixinde çalışır.",
-                        "Drop an EXE or open it with Mirrors. Each game gets its own prefix."),
-                      "muted"),
-                0, Qt::AlignHCenter);
+
             v->addWidget(button(
                              t("＋  EXE seç", "＋  Choose EXE"), [this] { chooseFile(); }, "primary"),
                          0, Qt::AlignHCenter);
-        } else if (trash)
-            v->addWidget(label(t("Boşa çıkan prefixler burada saklanır.", "Unused prefixes are kept here."),
-                               "muted"),
-                         0, Qt::AlignHCenter);
+        }
         v->addStretch();
     }
     QHBoxLayout *row = nullptr;

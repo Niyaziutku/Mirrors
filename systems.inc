@@ -75,10 +75,7 @@ void romOptions(Str id) {
             else field("port","GameCube 1",{{t("Boş","None"),0},{t("Standart","Standard"),6}});
         }
     } else if(type=="NDS" && help.contains("--fullscreen")) field("fullscreen",t("Ekran","Display"),{{t("Tam ekran","Fullscreen"),true}});
-    auto note=label(t("Yalnızca doğrulanan başlatma seçenekleri gösterilir. Diğer ayarlar için emülatörü aç.",
-                      "Only confirmed launch options are shown. Open the emulator for other settings."),"muted");
-    note->setWordWrap(true);
-    l->addWidget(note);
+
     l->addWidget(button(t("Emülatörün ayarlarını aç","Open emulator for settings"),[=,this]{
         if(!emulatorBinary(type,program)||!runEmulator(program,{})) error(t("Emülatör yok.","Missing emulator."));
     }));

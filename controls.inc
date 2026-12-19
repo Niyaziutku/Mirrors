@@ -177,13 +177,7 @@ void controlPanel(QWidget *parent) {
     top->addWidget(device, 1);
     top->addWidget(game, 1);
     layout->addLayout(top);
-    auto hint = label(
-        t("Yalnızca Mirrors tam ekranı. Tek tuş kullan. F11 masaüstüne döner. Profili değiştirmeden önce "
-          "kaydet.",
-          "Mirrors fullscreen only. Use one key. F11 returns to desktop. Save before switching profiles."),
-        "muted");
-    hint->setWordWrap(true);
-    layout->addWidget(hint);
+
     auto form = new QFormLayout;
     layout->addLayout(form);
     QStringList labels{t("Sol", "Left"),    t("Sağ", "Right"), t("Yukarı", "Up"),      t("Aşağı", "Down"),

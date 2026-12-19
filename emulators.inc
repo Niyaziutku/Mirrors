@@ -13,9 +13,7 @@ void emulatorPanel(QWidget *parent,Str initial={}) {
     auto l = vbox(&d);
     auto selector = new QComboBox;
     selector->setObjectName("system");
-    l->addWidget(label(t("Önce sistemi seç. ISO ve CHD gibi biçimlerde seçimin belirleyicidir.",
-                         "Choose the system first. Your choice determines how ISO and CHD files launch."),
-                       "muted"));
+
     l->addWidget(selector);
     auto formPages = new QStackedWidget;
     l->addWidget(formPages);
@@ -68,13 +66,7 @@ void emulatorPanel(QWidget *parent,Str initial={}) {
                                         coreFile(a),
                                     "muted"));
         if (type == "Switch") {
-            auto hint = label(t("Yerel dosyalar isteğe bağlıdır. Yalnızca yol kontrol edilir. Kurulum "
-                                "durumu emülatörde doğrulanır.",
-                                "Optional local paths. Only file presence is checked. Verify installation "
-                                "in the emulator."),
-                              "muted");
-            hint->setWordWrap(true);
-            layout->addWidget(hint);
+
             for (Str what : {"Keys", "Firmware"}) {
                 auto res = line();
                 auto path = new QLineEdit;
@@ -94,13 +86,7 @@ void emulatorPanel(QWidget *parent,Str initial={}) {
                 layout->addLayout(res);
             }
         }
-        auto hint = label(t("Oyun içi tuş atamalarını emülatörün giriş ayarlarında yap. Ek seçenekler "
-                            "emülatör sürümüne bağlıdır.",
-                            "Configure in-game controls in the emulator’s input settings. Options depend on "
-                            "the emulator version."),
-                          "muted");
-        hint->setWordWrap(true);
-        layout->addWidget(hint);
+
         layout->addStretch();
         layout->addWidget(button(t("Ayarlar için emülatörü aç", "Open emulator for settings"), [=, this] {
             if (!emulatorBinary(type, program->text()) || !runEmulator(program->text(), {}))

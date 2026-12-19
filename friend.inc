@@ -20,10 +20,7 @@ void playTogether() {
     method->addItem(t("Tek davet · Ev sahibi onaylar","Single invite · Host approval"),"single");
     method->addItem(t("İki kod · Önceden eşleştir","Two codes · Pair first"),"paired");
     l->addWidget(method);
-    auto info=label(t("Yalnız güvendiğin kişiyle özel kanaldan paylaş. Aynı profil ve doğrudan erişim gerekir. Davet 10 dakika, oyun en fazla 2 saat geçerlidir. Pencereyi kapatınca bağlantı kesilir.",
-                      "Share privately with a trusted friend. Both need the same profile and direct reachability. Pair within 10 minutes and play up to 2 hours. Close this window to disconnect."),"muted");
-    info->setWordWrap(true);
-    l->addWidget(info);
+    l->addWidget(label(t("Daveti gizli tut · 10 dk","Keep invite private · 10 min"),"muted"));
     auto role=new QComboBox;
     role->addItems({t("Katıl","Join"),t("Dünyamı paylaş","Host my world")});
     l->addWidget(role);

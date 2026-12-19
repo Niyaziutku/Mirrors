@@ -18,7 +18,7 @@ def exercise(folder, path):
             p.parent.mkdir(parents=True, exist_ok=True)
             p.write_text(text)
         output = path / (kind+'-out')
-        proc = subprocess.run([folder/'runtime/bin/python3.13', '-IBS', folder/'main.pyc',
+        proc = subprocess.run([folder/'runtime/bin/python3.13', '-IBS', folder.parent/'diyalog-1.1/main.pyc',
                                '--cli-v1', '--input', exe, '--source','en','--target','tr',
                                '--mode',mode,'--output',output,'--offline'],
                               capture_output=True, text=True, timeout=120)
@@ -52,4 +52,5 @@ if __name__ == '__main__':
         root = Path(temp)
         plugin = runpy.run_path('plugin.py')
         plugin['install'](root, Path(sys.argv[1]).open('rb'))
+        plugin['install'](root, Path(sys.argv[2]).open('rb'), formats=True)
         exercise(root/'plugins'/('diyalog-'+plugin["VERSION"]), root)

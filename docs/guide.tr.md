@@ -78,7 +78,7 @@ Windows x64 için çapraz derlenen EXE geçici Wine/Xvfb oturumunda açılış t
 
 ## Kurtarma
 
-[v1.1.0](https://github.com/Niyaziutku/Mirrors/releases/tag/v1.1.0) için hazır CachyOS arşivini SHA256SUMS ile doğrula. Açılan klasörde ilk kurulum için `bash install.sh --no-default ./bin/mirrors` çalıştır. Mevcut kurulumda [update.py](../README.tr.md#kurulum) bin dizinini yeniler ve eksik hazır temaları ekler. Eski src kopyası korunur. Yeni derlemeler için Git dizinini kullan. Kilit varsa Mirrors’ı kapat. Geri dönüşte Mirrors kapalıyken güncel kütüphaneyi ayrıca yedekle, bin dizinini kenara al, aynı yedekten bin ve library.json dosyalarını geri kopyala. Yedekten sonraki değişiklikleri elle kontrol et.
+[v1.2.0](https://github.com/Niyaziutku/Mirrors/releases/tag/v1.2.0) için hazır CachyOS arşivini SHA256SUMS ile doğrula. Açılan klasörde ilk kurulum için `bash install.sh --no-default ./bin/mirrors` çalıştır. Mevcut kurulumda [update.py](../README.tr.md#kurulum) bin dizinini yeniler ve eksik hazır temaları ekler. Eski src kopyası korunur. Yeni derlemeler için Git dizinini kullan. Kilit varsa Mirrors’ı kapat. Geri dönüşte Mirrors kapalıyken güncel kütüphaneyi ayrıca yedekle, bin dizinini kenara al, aynı yedekten bin ve library.json dosyalarını geri kopyala. Yedekten sonraki değişiklikleri elle kontrol et.
 
 Başlatma hatasında prefix ayarlarını, EXE yolunu, çalışma dizinini, seçili araçları ve `~/.Mirrors/logs` altındaki son günlüğü kontrol et. EXE ilişkisi yoksa Dolphin’de **Birlikte Aç** kullan. Durdur yalnız o prefixteki Mirrors oturumlarını hedefler. Çıkmadan önce oyunu kaydet. İstemci oyunlarını Steam veya Heroic’ten durdur.
 
@@ -88,16 +88,18 @@ Arama harf büyüklüğü, noktalama ve boşluk farklarını yok sayar. Elle kap
 
 ## Çeviri
 
-1. Etkin oyunları ve indirmeleri bitir. **Eklentiler → Diyalog → İndir** ile GitHub’dan yaklaşık 903 MB indir. 2,5 GB boş alan ayır. Mirrors boyut ve SHA-256 denetimini yapar, geçici dizinde kurulum testi çalıştırır ve başarıdan sonra yeniden açılır. **Arkadaşla Oyna** eklentiden bağımsızdır.
-2. Kapalı bir yerel EXE kartına sağ tıkla. **Ayarlar → Çeviri → Oyunu çevir** üzerinden kaynak ve hedef dili seç. **Hızlı** ve **Kalite** aynı yerel CPU modellerini kullanır. Kalite daha fazla çeviri adayını değerlendirir. Türkçe, İngilizce, Japonca ve Rusça desteklenir. İngilizce dışındaki iki dil arasında İngilizce ara dil olur.
-3. **Çevrimdışı çevir** ile işlemi izle. Ayrı oyun klasörü ve tam kopya için boş alan gerekir. Sonuç ve EXE içeriği doğrulanır. Çıktı `~/.Mirrors/games/translation-*` altında kalır. Yalnızca **Çevrilmiş kopyayı yeni prefixte aç** seçilirse başlatılır. Eski kayıtlar ve prefix bileşenleri klonlanmaz.
+1. Oyunları kapat. **Eklentiler → Diyalog → İndir** ile ilk kurulum yaklaşık 932 MB indirir. 2,5 GB boş alan ayır. Diyalog 1.0 kuruluysa **İndir / güncelle** yalnızca yaklaşık 30 MB ekler. Mirrors dosya boyutunu ve SHA-256 değerini doğrular, çalışma ortamını sınar ve yeniden açılır. Ağ hatasında indirmeyi tekrarla. Arkadaşla Oyna bağımsızdır.
+2. Yerel EXE kartına sağ tıkla → **Ayarlar → Çeviri → Oyunu çevir**. Kaynak, hedef ve kaliteyi seç. Türkçe, İngilizce, Japonca ve Rusça desteklenir. İngilizce dışındaki iki dil için İngilizce ara dildir. Kalite modu aynı CPU modelleriyle daha fazla aday değerlendirir.
+3. **Kopyayı çevir** ile işlemi başlat. Ayrı bir oyun klasörü ve tam kopya için yeterli yer gerekir. Uzun oyunlar saatler sürebilir. İptal geçici alanı temizler. Başarılı çıktı `~/.Mirrors/games/translation-*` altında saklanır. **Kopyayı oyna** yeni bir kart ve prefix oluşturur. Eski prefix ve kayıtlar klonlanmaz.
 
-| Motor | Açık biçimler ve sınırlar |
+| Motor | Desteklenen biçimler |
 |---|---|
-| RPG Maker MV/MZ | Tam oyun klasöründe açık JSON olayları, seçenekler ve terimler |
-| Unity | Yerelleştirme klasöründeki dil JSON tabloları, düz kaynak dil dosyaları (ör. English.json), Key/Id ve iki dil sütunlu CSV. Düz dosyada kopyanın kaynak dilini seç. .assets ve .bundle açılmaz. |
-| Ren’Py görsel romanları | game altındaki açık .rpy dosyalarında basit diyaloglar ve menü seçenekleri. Ekranlar, Python, tl ve yalnız .rpa/.rpyc içeren paketler kapsam dışı. |
+| Unity | Açık dil JSON dosyaları ve Key/Id ile iki dil sütunlu CSV. Standart Mono ve IL2CPP oyunlarında tanınan diyalog ve UI alanları. .assets, level ve .bundle dosyalarında okunabilir şema ve desteklenen nesne gerekir. Dosya başına üst sınır 512 MiB. |
+| Ren’Py | Basit .rpy diyalogları ve seçenekler. .rpyc ve standart .rpa içinde okunabilen RPC2 konuşmaları ve basit menüler için kopyaya yerel metin filtresi eklenir. 8.3.7 ile sınandı. Özel betikler ve ekranlar kapsam dışı. |
+| RPG Maker MV/MZ | Açık data JSON veya ZIP biçimli package.nw içindeki terimler, seçenekler ve olay metinleri. EXE içine gömülü paketler desteklenmez. |
 
-Motorun tanınması bütün metinlerin çevrilebildiği anlamına gelmez. Çeviri kalitesi ve yazı tipi desteği değişebilir. Bağlantılı dosya içeren klasörler reddedilir. İndirme başarısızsa bağlantıyı ve boş alanı kontrol edip tekrar dene. Eklenti `~/.Mirrors/plugins/diyalog-1.0` içinde kendi çalışma ortamı ve [Argos modelleri](https://github.com/argosopentech/argos-translate/issues/533) ile gelir. Ayrı Diyalog kurulumu, model indirme veya betik seçme gerekmez. Çeviri sırasında oyun metni ağ üzerinden gönderilmez.
+Sadece güvendiğin oyunları kullan. Şifreli içerik açılmaz. Bağlantılı dosya içeren klasörler reddedilir. Motorun algılanması tüm metinlerin çevrileceğini garanti etmez. Yazı tipi, çeviri kalitesi ve oyun içi görünüm oyuna göre değişir. P2P ve çeviri ayrı çalışır. Metinler bu bilgisayarda işlenir.
+
+`~/.Mirrors/plugins/diyalog-1.0` çalışma ortamını ve [Argos modellerini](https://github.com/argosopentech/argos-translate/issues/533), `diyalog-1.1` ise yeni biçimleri içerir. İkisini de sakla. Unity desteği [UnityPy](https://github.com/K0lb3/UnityPy) ve [TypeTreeGeneratorAPI](https://pypi.org/project/TypeTreeGeneratorAPI/0.0.10/) kullanır. Ren’Py filtresi [motorun diyalog işlevine](https://www.renpy.org/doc/html/config.html#var-config.say_menu_text_filters) bağlıdır.
 
 [Arkadaşla Oyna ve ağ sınırları](friends.md)

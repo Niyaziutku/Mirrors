@@ -10,7 +10,7 @@ Mirrors is a standalone Proton launcher for CachyOS x86-64 and KDE Plasma 6. Ope
 
 ## Install from source
 
-The example installs **v1.1.0**. For current features see [main installation and update](../README.md#quick-start).
+The example installs **v1.2.0**. For current features see [main installation and update](../README.md#quick-start).
 
 Use a Plasma 6 session with systemd user services, the CachyOS and multilib repositories, and Vulkan drivers for your GPU including 32-bit support where needed. The first command also updates your system. Review the package transaction before accepting it.
 
@@ -18,7 +18,7 @@ Use a Plasma 6 session with systemd user services, the CachyOS and multilib repo
 sudo pacman -Syu --needed base-devel git cmake ninja qt6-base qt6-svg qt6-wayland \
   kglobalaccel kglobalacceld kservice sdl3 python umu-launcher proton-cachyos-slr \
   libarchive rsync desktop-file-utils xdg-utils xorg-xwayland bubblewrap lib32-gcc-libs
-git clone --depth 1 --branch v1.1.0 https://github.com/Niyaziutku/Mirrors.git
+git clone --depth 1 --branch v1.2.0 https://github.com/Niyaziutku/Mirrors.git
 cd Mirrors
 bash install.sh --no-default
 ~/.Mirrors/bin/mirrors
@@ -77,7 +77,7 @@ The Windows x64 cross-build passed its isolated Wine/Xvfb startup smoke test. Na
 
 ## Recovery
 
-For v1.1.0 use the [release](https://github.com/Niyaziutku/Mirrors/releases/tag/v1.1.0), verify the downloaded archive against SHA256SUMS and install in a new location as described above. For an existing installation use [update.py](../README.md#quick-start). It updates bin and adds missing bundled themes. Continue building from your Git checkout. The original src snapshot stays unchanged. A lock means Mirrors must be closed. For rollback, close Mirrors, save a copy of the current library, move bin aside and copy bin and library.json from the same backup. Changes since the backup need to be reconciled manually.
+For v1.2.0 use the [release](https://github.com/Niyaziutku/Mirrors/releases/tag/v1.2.0), verify the downloaded archive against SHA256SUMS and install in a new location as described above. For an existing installation use [update.py](../README.md#quick-start). It updates bin and adds missing bundled themes. Continue building from your Git checkout. The original src snapshot stays unchanged. A lock means Mirrors must be closed. For rollback, close Mirrors, save a copy of the current library, move bin aside and copy bin and library.json from the same backup. Changes since the backup need to be reconciled manually.
 
 If a launch fails, check **Prefix settings**, EXE path, working directory, optional wrappers and the latest log under `~/.Mirrors/logs`. Use **Open With** in Dolphin if the association is missing. **Stop** targets Mirrors sessions in that prefix. Save progress before quitting. Control delegated titles in Steam or Heroic.
 
@@ -87,16 +87,18 @@ Search ignores case, punctuation and spacing. Manual cover lookup lets you disam
 
 ## Translation
 
-1. Finish any games and downloads. **Plugins → Diyalog → Download** fetches about 903 MB from GitHub. Allow 2.5 GB free. Mirrors checks the size and SHA-256, tests a staged installation and restarts on success. **Play with a friend** works independently.
-2. Right-click a stopped local EXE card. Choose **Settings → Translation → Translate game**, then select the source and target languages. **Fast** and **Quality** use the same local CPU models. Quality considers more candidate translations. English, Turkish, Japanese and Russian are included. Pairs without English translate via English.
-3. Select **Translate offline** to follow progress. Use a dedicated game folder and allow space for a full copy. Mirrors checks the report and EXE contents. The copy stays under `~/.Mirrors/games/translation-*`. Only **Launch translated copy in a new prefix** starts it. Existing saves and prefix components are not cloned.
+1. Stop games. **Plugins → Diyalog → Download** fetches about 932 MB on first install. Allow 2.5 GB free. With Diyalog 1.0 already installed, **Get / update** adds about 30 MB. Mirrors verifies sizes and SHA-256, tests the staged runtime and restarts. Retry if the connection fails. Play with a friend works independently.
+2. Right-click a local EXE → **Settings → Translation → Translate game**. Choose languages and quality. English, Turkish, Japanese and Russian are included. Pairs without English use English as an intermediate language. Quality considers more candidates with the same local CPU models.
+3. **Translate copy** needs a dedicated game directory and space for a complete copy. Large games may take hours. Cancelling cleans up staging. A finished copy stays under `~/.Mirrors/games/translation-*`. **Play copy** creates a separate card and prefix. Existing prefixes and saves are not cloned.
 
-| Engine | Loose text support and limits |
+| Engine | Supported formats |
 |---|---|
-| RPG Maker MV/MZ | Open JSON events, choices and terms in a complete game folder |
-| Unity | Language tables in localization JSON, flat source language files such as English.json, CSV with Key/Id and both language columns. For a flat file select the source language in the copy. No .assets or .bundle unpacking. |
-| Ren’Py visual novels | Simple dialogue and menu choices in loose .rpy scripts under game. Screens, Python blocks, tl and .rpa/.rpyc-only games are excluded. |
+| Unity | Loose language JSON and CSV with Key/Id and both language columns. Recognized dialogue and UI fields in standard Mono and IL2CPP games. .assets, level and .bundle containers require readable type information and supported objects. Limit 512 MiB per file. |
+| Ren’Py | Simple .rpy dialogue and choices. For readable RPC2 dialogue and simple menus inside .rpyc or standard .rpa files, the copy gets a local text filter. Tested with 8.3.7. Custom scripts and screens are excluded. |
+| RPG Maker MV/MZ | Terms, choices and event text in loose data JSON or ZIP-format package.nw. Packages embedded in executable files are unsupported. |
 
-Detection does not guarantee editable text. Translation and font coverage vary. Folders containing symlinks are rejected. If installation fails, check free space and connectivity before retrying. The add-on includes its own runtime and [Argos models](https://github.com/argosopentech/argos-translate/issues/533) under `~/.Mirrors/plugins/diyalog-1.0`. No separate Diyalog installation, model downloads or launcher selection are needed. Translation sends no game text over the network.
+Use trusted games only. Encrypted content is excluded. Folders with symlinks are rejected. Detection does not guarantee complete translation. Font coverage, translation quality and in-game rendering vary. Translation runs locally and independently of P2P.
+
+Keep both plugin folders. `~/.Mirrors/plugins/diyalog-1.0` provides the runtime and [Argos models](https://github.com/argosopentech/argos-translate/issues/533), while `diyalog-1.1` adds format support. Unity support uses [UnityPy](https://github.com/K0lb3/UnityPy) and [TypeTreeGeneratorAPI](https://pypi.org/project/TypeTreeGeneratorAPI/0.0.10/). The Ren’Py overlay uses the [engine dialogue filter](https://www.renpy.org/doc/html/config.html#var-config.say_menu_text_filters).
 
 [Play with a friend and network limits](friends.md)

@@ -25,13 +25,15 @@ test -s "$work/app/library.png"
 test -s "$work/app/settings.png"
 test -s "$work/app/rail.png"
 test -s "$work/app/grid.png"
-if [[ -n ${MIRRORS_SHOTS:-} ]]; then cp "$work/app/"{library,library-en,rail,grid}.png "$MIRRORS_SHOTS/"; fi
+if [[ -n ${MIRRORS_SHOTS:-} ]]; then cp "$work/app/"{library,library-en,library-ru,library-ja,rail,grid}.png "$MIRRORS_SHOTS/"; fi
 test -s "$work/app/library.json"
 echo "PASS library smoke"
 python3 -IB tests/worker.py
 python3 -IB tests/update.py
 python3 -IB tests/plugin.py | tail -n 1
 python3 -IB tests/game_text.py
+python3 -IB tests/packs.py
+python3 -IB tests/languages.py
 if python3 -I -c 'import cryptography' 2>/dev/null; then
     python3 -IB tests/friend.py
 else

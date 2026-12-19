@@ -27,8 +27,7 @@ void translateGame(Str id) {
     d.setMinimumWidth(520);
     d.setWindowTitle(t("Diyalog ile çevir","Translate with Diyalog"));
     auto l=vbox(&d);
-    auto noteText=label(t("Diyalog · Çeviri ayrı bir oyun kopyasına uygulanır. Asıl dosyalar korunur.",
-                          "Diyalog · Translation creates a separate game copy and preserves the originals."),"muted");
+    auto noteText=label(QFileInfo(source).completeBaseName(),"muted");
     noteText->setTextFormat(Qt::PlainText);
     noteText->setObjectName("translationStatus");
     noteText->setWordWrap(true);
@@ -43,7 +42,7 @@ void translateGame(Str id) {
         box->addItem("Русский","ru");
         box->addItem("日本語","ja");
     }
-    to->setCurrentIndex(1);
+    to->setCurrentIndex(uiLanguage==2 ? 3 : uiLanguage==3 ? 2 : 1);
     auto mode=new QComboBox;
     mode->addItem(t("Hızlı","Fast"),"fast");
     mode->addItem(t("Kalite","Quality"),"quality");
@@ -57,19 +56,15 @@ void translateGame(Str id) {
     l->addLayout(lang);
     J result;
     auto dest=base+"/translation-"+uid();
-    auto location=label(QFileInfo(source).absolutePath()+"\n→ "+dest,"muted");
-    location->setTextFormat(Qt::PlainText);
-    location->setTextInteractionFlags(Qt::TextSelectableByMouse);
-    location->setWordWrap(true);
-    l->addWidget(location);
-    auto start=button(t("Çevrimdışı çevir","Translate offline"),[]{},"primary");
+
+    auto start=button(t("Kopyayı çevir","Translate copy"),[]{},"primary");
     auto progress=new QProgressBar;
     progress->setObjectName("translationProgress");
     progress->setRange(0,0);
     progress->hide();
     l->addWidget(progress);
     l->addWidget(start);
-    auto play=button(t("Çevrilmiş kopyayı yeni prefixte aç","Launch translated copy in a new prefix"),[] {});
+    auto play=button(t("Kopyayı oyna","Play copy"),[] {});
     play->setObjectName("launchCopy");
     play->setAutoDefault(false);
     play->hide();
@@ -89,7 +84,19 @@ void translateGame(Str id) {
         close->setText(t("İptal et","Cancel"));
         for(auto box:{from,to,mode}) box->setEnabled(false);
         noteText->setText(t("Kopya çevriliyor…","Translating a copy…"));
-        auto proc=worker(7200000);
+        auto stage=QSharedPointer<QTemporaryDir>::create(base+"/.work-XXXXXX");
+        if (!stage->isValid()) {
+            progress->hide();
+            noteText->setText(t("Yetersiz disk alanı.","Insufficient disk space."));
+            close->setText(t("Kapat","Close"));
+            return;
+        }
+        auto proc=worker(86400000);
+        // Keep staging alive through cancellation and clean only this job's private directory.
+        connect(proc,&QObject::destroyed,this,[stage]{});
+        auto processEnv=QProcessEnvironment::systemEnvironment();
+        processEnv.insert("MIRRORS_STAGE",stage->path());
+        proc->setProcessEnvironment(processEnv);
         proc->setStandardErrorFile(QProcess::nullDevice());
         auto read=[proc,noteText]{
             while(proc->canReadLine()) {
@@ -120,13 +127,13 @@ void translateGame(Str id) {
             if (rc || proc->property("failed").toBool() || status!=QProcess::NormalExit || proc->property("cancelled").toBool() ||
                 !verifiedCopy(proc->property("report").toJsonObject(),source,dest,pair)) {
                 auto reason=proc->property("reason").toString();
-                noteText->setText(!reason.isEmpty()?reason:t("Kopya doğrulanamadı. Oyun desteğini ve Diyalog modellerini kontrol et.",
-                                    "Copy verification failed. Check game support and Diyalog models."));
+                if (reason.contains("No editable"))
+                    reason=reason.section(" • ",0,0)+" · "+t("Çevrilebilir metin bulunamadı.","No editable text found.");
+                noteText->setText(!reason.isEmpty()?reason:t("Kopya doğrulanamadı.","Copy verification failed."));
                 return;
             }
             result=proc->property("report").toJsonObject();
-            noteText->setText(t("Kopya hazır. Değişen satır sayısı %1. Atlanan satır sayısı %2.",
-                                "Copy ready. Changed lines %1. Skipped lines %2.")
+            noteText->setText(t("%1 değişti · %2 atlandı", "%1 changed · %2 skipped")
                               .arg(result["changed"].toInt()).arg(result["skipped"].toInt()));
             progress->setRange(0,100);
             progress->setValue(100);
@@ -134,8 +141,9 @@ void translateGame(Str id) {
             play->show();
             close->setFocus();
         });
+        auto entry = formatsReady()?root+"/plugins/diyalog-1.1/main.pyc":diyalogDir()+"/main.pyc";
         proc->setWorkingDirectory(diyalogDir());
-        proc->start(diyalogDir()+"/runtime/bin/python3.13",{"-IBS",diyalogDir()+"/main.pyc","--cli-v1","--input",source,"--source",from->currentData().toString(),
+        proc->start(diyalogDir()+"/runtime/bin/python3.13",{"-IBS",entry,"--cli-v1","--input",source,"--source",from->currentData().toString(),
                     "--target",to->currentData().toString(),"--mode",mode->currentData().toString(),"--output",dest,"--offline"});
     });
     if (d.exec()!=QDialog::Accepted || closing || !games.contains(id)) return;

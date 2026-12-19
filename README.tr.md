@@ -1,12 +1,12 @@
 # Mirrors
 
-**[English](README.md)** · [Linux sürümü v1.1.0](https://github.com/Niyaziutku/Mirrors/releases/tag/v1.1.0) · [Kurulum ve güncelleme](#kurulum) · [Kılavuz](docs/guide.tr.md) · [Değişiklikler](CHANGELOG.md)
+**[English](README.md)** · [Linux sürümü v1.2.0](https://github.com/Niyaziutku/Mirrors/releases/tag/v1.2.0) · [Kurulum ve güncelleme](#kurulum) · [Kılavuz](docs/guide.tr.md) · [Değişiklikler](CHANGELOG.md)
 
 **CachyOS x86-64 ve KDE Plasma 6** üzerinde güvendiğin Windows oyunlarını Proton ile çalıştır. Her EXE için ayrı bir Windows ortamı açabilir veya oyunu ve mod yöneticisini aynı ortamda çalıştırabilirsin. Yerel EXE için Steam gerekmez.
 
 ![Linux üzerinde Outpost prefixini paylaşan oyun ve mod yöneticisi](docs/library.png)
 
-**v1.1.0** · [Hazır Linux paketini indir](https://github.com/Niyaziutku/Mirrors/releases/download/v1.1.0/Mirrors-1.1.0-CachyOS-x86_64.tar.gz). [Gereksinimleri](docs/guide.tr.md#gereksinimler) kur, arşivi doğrula ve aç. İlk kurulum için açılan klasörde `bash install.sh --no-default ./bin/mirrors` çalıştır.
+**v1.2.0** · [Hazır Linux paketini indir](https://github.com/Niyaziutku/Mirrors/releases/download/v1.2.0/Mirrors-1.2.0-CachyOS-x86_64.tar.gz). [Gereksinimleri](docs/guide.tr.md#gereksinimler) kur, arşivi doğrula ve aç. İlk kurulum için açılan klasörde `bash install.sh --no-default ./bin/mirrors` çalıştır.
 
 ## Kurulum
 
@@ -34,7 +34,9 @@ Komut yerelde derler, önceki bin dizinini ve kütüphaneyi `~/.Mirrors/backup-*
 2. **Prefix ayarları → Başlatma seçenekleri** altında varsayılanları belirle. EXE’ye özel ayarlar önceliklidir. **Ayarlar → Proton** ile sürüm indir. Durdur, seçili prefixteki Mirrors oturumlarını kapatır.
 3. **F11** ile tam ekrana geç. **Mods** ile tema seç. **Kaynaklar** Steam, GOG ve Epic’e, **Emülatörler** ise [yerel oyunlara](docs/linux-systems.md) erişir.
 
-**Eklentiler → Diyalog → İndir** ile çevrimdışı çeviriyi ekle. Mirrors yeniden açılınca yerel EXE kartına sağ tıkla. **Ayarlar → Çeviri → Oyunu çevir** yolundan dil ve kaliteyi seç. [Desteklenen oyunlar ve sınırlar](docs/guide.tr.md#çeviri)
+Mirrors sistem dilini izler. **Ayarlar → Genel → Dil** bölümünden Türkçe, İngilizce, Japonca veya Rusça seçebilirsin.
+
+**Eklentiler → Diyalog → İndir** ile çevrimdışı oyun çevirisini ekle. Kuruluysa **İndir / güncelle** ile yeni biçimleri al. Yerel EXE kartına sağ tıkla → **Ayarlar → Çeviri → Oyunu çevir**. [Unity, Ren’Py ve RPG Maker desteği](docs/guide.tr.md#çeviri)
 
 **Arkadaşla Oyna** ile aynı özel ağda Minecraft Java veya deneysel Luanti profilini seç. Tek davet gönder ve sayıları karşılaştırarak katılımı onayla. [Oyun desteği ve kurulum](docs/friends.md#türkçe)
 

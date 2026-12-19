@@ -116,7 +116,7 @@ void editBox(Str b) {
     custom->setObjectName("prefixLaunch");
     custom->setEnabled(!busy(b));
     l->addWidget(custom);
-    l->addWidget(templateHint());
+
     auto loc = label(pref(b), "muted");
     loc->setWordWrap(true);
     loc->setTextInteractionFlags(Qt::TextSelectableByMouse);
@@ -176,7 +176,7 @@ void newBox() {
     layout->addWidget(name);
     auto seed = templates();
     layout->addWidget(seed);
-    layout->addWidget(templateHint());
+
     layout->addWidget(button(t("Oluştur", "Create"), [&] {
         if (name->text().simplified().isEmpty())
             return;

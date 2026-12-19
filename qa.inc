@@ -124,6 +124,12 @@ QTimer::singleShot(380, &h, [&h] {
     h.games[id].name = "Mod Studio";
     for (auto &g : h.games) if (g.box == b && g.id != id) h.chosen[b] = g.id;
     h.refresh();
+    if(resolveLanguage(-1,QLocale("ja_JP"))!=2 || resolveLanguage(-1,QLocale("ru_RU"))!=3 ||
+       resolveLanguage(-1,QLocale("tr_TR"))!=0 || resolveLanguage(-1,QLocale("en_GB"))!=1 ||
+       resolveLanguage(-1,QLocale("fr_FR"))!=1 || resolveLanguage(0,QLocale("ja_JP"))!=0)
+        qFatal("System locale or user override");
+    h.settings["lang"]=0;
+    h.build();
     shot("library");
     h.playTogether();
     if (!h.friendWindow || !h.friendWindow->isVisible()) qFatal("Friend dialog");
@@ -140,6 +146,13 @@ QTimer::singleShot(380, &h, [&h] {
     h.settings["lang"]=1;
     h.build();
     shot("library-en");
+    for(auto code:{2,3}) {
+        h.settings["lang"]=code;
+        h.build();
+        if (h.libraryBtn->text()!=(code==2?"ライブラリ":"Библиотека")) qFatal("Localized library");
+        shot(code==2?"library-ja":"library-ru");
+    }
+    fprintf(stderr,"PASS system language, overrides, Japanese and Russian UI\n");
     h.settings["lang"]=0;
     h.build();
     #include "tests/lounge.inc"

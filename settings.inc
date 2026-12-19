@@ -188,8 +188,12 @@ void settingsPanel() {
     form->setVerticalSpacing(13);
     gl->addLayout(form);
     auto lang = new QComboBox;
-    lang->addItems({"Türkçe", "English"});
-    lang->setCurrentIndex(english ? 1 : 0);
+    lang->addItem(t("Sistem dili", "System language"), -1);
+    lang->addItem("Türkçe", 0);
+    lang->addItem("English", 1);
+    lang->addItem("日本語", 2);
+    lang->addItem("Русский", 3);
+    lang->setCurrentIndex(qMax(0,lang->findData(settings.value("lang").toInt(-1))));
     form->addRow(t("Dil", "Language"), lang);
     auto hue = new QComboBox;
     hue->addItems({t("Nane", "Mint"), t("Lavanta", "Lavender"), t("Kehribar", "Amber"),
@@ -205,18 +209,12 @@ void settingsPanel() {
     auto wii=check(t("Wii HIDAPI · Yeniden başlatınca etkinleşir, DolphinBar ile kullanma",
                      "Wii HIDAPI · Restart required, avoid with DolphinBar"),flag("wiiHid"));
     gl->addWidget(wii);
-    gl->addWidget(label(t("Yön tuşları / sol çubuk · A oyna · X EXE değiştir · B geri",
-                          "D-pad / left stick · A play · X cycle EXEs · B back"),
-                        "muted"));
+
     auto covers =
         check(t("Yeni oyunların kapaklarını otomatik bul", "Automatically find covers for new games"),
               flag("covers"));
     gl->addWidget(covers);
-    auto desc = label(t("Yalnızca oyun adı Steam mağazasına gönderilir. Tam eşleşme aranır.",
-                        "Sends only the title to the Steam store for an exact match."),
-                      "muted");
-    desc->setWordWrap(true);
-    gl->addWidget(desc);
+    covers->setToolTip(t("Oyun adı Steam’e gönderilir.", "Sends the title to Steam."));
     gl->addStretch();
     auto proton = new QWidget;
     auto pl = vbox(proton, 16);
@@ -226,13 +224,7 @@ void settingsPanel() {
     def->setCurrentText(standard());
     pl->addWidget(label(t("Yeni prefixler için varsayılan", "Default for new prefixes")));
     pl->addWidget(def);
-    auto info = label(t("Stable genel kullanım, Experimental yeni düzeltmeler, Hotfix belirli oyunlar "
-                        "içindir. UMU-Proton 9.0 ayrı bir topluluk derlemesidir.",
-                        "Stable is for general use, Experimental for new fixes and Hotfix for specific "
-                        "games. UMU-Proton 9.0 is a separate community build."),
-                      "muted");
-    info->setWordWrap(true);
-    pl->addWidget(info);
+
     auto filter = new QComboBox;
     filter->addItems({t("Tümü", "All"), "Valve", "UMU", "GE", "CachyOS"});
     auto sync = button(t("Listeyi yenile", "Refresh"), [] {});
@@ -312,7 +304,7 @@ void settingsPanel() {
         [&] {
             if (!acceptKey(key->keySequence(), opt("hot", "Meta+Alt+M")))
                 return;
-            settings = J{{"lang", lang->currentIndex()},           {"color", hue->currentIndex()},
+            settings = J{{"lang", lang->currentData().toInt()},           {"color", hue->currentIndex()},
                          {"covers", covers->isChecked()},          {"pad", padOpt->isChecked()}, {"wiiHid", wii->isChecked()},
                          {"runtimeUpdates", updates->isChecked()}, {"default", def->currentText()},
                          {"hot", key->keySequence().toString()},   {"deleteGame", delGame->isChecked()},

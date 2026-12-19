@@ -1,5 +1,10 @@
 # Mirrors
 
+## v1.2.0 · Linux
+- Sadeleştirilmiş arayüz ve sistem dili seçimi. Shorter UI copy and automatic language selection for Turkish, English, Japanese and Russian.
+- Diyalog 1.1 ile Unity, Ren’Py RPC2 ve RPG Maker NW.js paketli metin desteği. Optional format update for recognized Unity dialogue fields, Ren’Py RPC2 scripts and RPG Maker NW.js packages.
+- Mevcut modeller yeniden kullanılır. Reuses installed models and cleans up temporary staging on cancellation.
+
 ## v1.1.0 · Linux
 - Eklentiler’den tek tıkla Diyalog kurulumu, paket doğrulaması ve yeniden başlatma. Optional one-click Diyalog download with digest verification, staged installation and restart.
 - Dahili dil modelleri, Unity açık JSON/CSV ve Ren’Py açık diyalog desteği. Bundled offline models, loose Unity JSON/CSV and Ren’Py dialogue support. P2P works without Diyalog.

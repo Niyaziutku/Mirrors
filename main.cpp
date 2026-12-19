@@ -13,9 +13,9 @@ using Str = QString;
 using J = QJsonObject;
 using Fn = std::function<void()>;
 static Str root;
-static bool english = false;
+#include <array>
+#include "languages.inc"
 static QColor accent("#65e2c0");
-static Str t(const char *tr, const char *en) { return QString::fromUtf8(english ? en : tr); }
 static Str uid() { return QUuid::createUuid().toString(QUuid::Id128).left(14); }
 static Str pref(Str id) { return root + "/prefixes/" + id; }
 static Str coverFile(Str id) { return root + "/art/" + id + ".jpg"; }

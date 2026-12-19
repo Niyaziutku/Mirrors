@@ -93,13 +93,7 @@ QComboBox *templates(bool current = false) {
         list->addItem("★ " + it.key(), it.value().toObject());
     return list;
 }
-QLabel *templateHint() {
-    auto hint = label(t("Şablonlar yalnızca başlatma ayarlarını kopyalar. Bağımlılık kurmaz.",
-                        "Templates only copy launch settings. They install no dependencies."),
-                      "muted");
-    hint->setWordWrap(true);
-    return hint;
-}
+
 
 void launchEditor(Str id, J *draft = nullptr) {
     if (draft ? (!boxes.contains(id) || busy(id)) : (!games.contains(id) || jobs.contains(id)))
@@ -112,16 +106,14 @@ void launchEditor(Str id, J *draft = nullptr) {
     auto presets = templates(true);
     auto original = draft ? *draft : games[id].launchOptions;
     presets->setItemData(0, draft ? original : effectiveOptions(games[id]));
-    auto scope = label(draft ? t("Prefix varsayılanı · EXE ayarları önceliklidir.", "Prefix default · EXE settings take priority.")
-                             : original.isEmpty() ? t("Prefix kullanılıyor. Kaydet bu EXE’ye özel ayar oluşturur.", "Inheriting prefix. Save creates an EXE override.")
-                                                  : t("Bu EXE kendi ayarlarını kullanıyor.", "This EXE uses its own options."), "muted");
-    l->addWidget(scope);
+    l->addWidget(label(draft ? t("Prefix varsayılanı","Prefix default")
+        : original.isEmpty() ? t("Prefix ayarları","Prefix settings") : t("EXE ayarları","EXE settings"),"muted"));
     auto top = line();
     top->addWidget(presets, 1);
     auto apply = button(t("Uygula", "Apply"), [] {});
     top->addWidget(apply);
     l->addLayout(top);
-    l->addWidget(templateHint());
+
     auto tabs = new QTabWidget;
     auto basic = new QWidget;
     auto flags = new QWidget;
@@ -159,11 +151,7 @@ void launchEditor(Str id, J *draft = nullptr) {
     layout->addWidget(label(t("Ortam · Satır başına AD=değer. Gizli bilgi yazma.",
                               "Environment · One NAME=value per line. Do not enter secrets.")));
     layout->addWidget(env);
-    auto names = label(t("GAME_*, APP_*, DXVK_HUD, DXVK_FRAME_RATE ve kılavuzdaki diğer izinli adlar.",
-                         "GAME_*, APP_*, DXVK_HUD, DXVK_FRAME_RATE and other names in the guide."),
-                       "muted");
-    names->setWordWrap(true);
-    layout->addWidget(names);
+
     layout->addStretch();
 
     QMap<Str, QCheckBox *> fields;
@@ -182,12 +170,7 @@ void launchEditor(Str id, J *draft = nullptr) {
         flagField(tool, Str(title) + "  ·  " +
                             (available(tool) ? t("Bulundu", "Found") : t("Eksik · ", "Missing · ") + tool));
     }
-    auto toolHint = label(
-        t("Eksik araç seçiliyse başlatma durur. Araçların çalışması ekran sürücüsüne ve oturuma bağlıdır.",
-          "A missing selected tool blocks launch. Tools depend on graphics drivers and session support."),
-        "muted");
-    toolHint->setWordWrap(true);
-    switches->addWidget(toolHint);
+
     switches->addStretch();
 
     auto populate = [&] {

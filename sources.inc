@@ -159,11 +159,7 @@ void sourcePanel() {
     layout->addWidget(summary);
     auto list = new QListWidget;
     layout->addWidget(list);
-    auto info = label(t("Oyun başına runner bilinmiyor. Oturumu, prefixi ve sürümü istemci yönetir.",
-                        "Per-game runner unknown. The client manages login, prefix and runner."),
-                      "muted");
-    info->setWordWrap(true);
-    layout->addWidget(info);
+
     auto populate = [&] {
         QStringList counts;
         list->clear();
