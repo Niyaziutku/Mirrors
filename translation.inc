@@ -1,3 +1,57 @@
+Str translationJob(Str source) const {
+    return root+"/state/diyalog/pending/"+Str::fromLatin1(
+        QCryptographicHash::hash(source.toUtf8(),QCryptographicHash::Sha256).toHex());
+}
+Str undoKey(Str file) const {
+    auto folder=QFileInfo(file).absolutePath();
+    auto key=QFileInfo(folder).fileName();
+    static const QRegularExpression valid("^translation-[a-f0-9]{14}$");
+    auto manifest=root+"/state/diyalog/undo/"+key+"/manifest.json";
+    return valid.match(key).hasMatch() && folder==root+"/games/"+key &&
+        canonical(folder)==folder && canonical(manifest)==manifest && !patchVersion().isEmpty()?key:Str();
+}
+void undoTranslation(Str id) {
+    auto game=games.value(id);
+    auto key=undoKey(game.file);
+    if (key.isEmpty() || busy(game.box) || closing || !workers.isEmpty()) return;
+    auto action=t("Çeviriyi geri al","Undo translation");
+    if (!confirm(action,t("Yalnızca çevrilen kopyanın dosyaları geri yüklenecek.",
+                          "Restore the translated copy’s original files?"),action)) return;
+    if (busy(game.box) || undoKey(games.value(id).file)!=key) return;
+    auto proc=worker(900000);
+    QProgressDialog dialog(action,{},0,0,this);
+    dialog.setCancelButton(nullptr);
+    dialog.setWindowModality(Qt::ApplicationModal);
+    dialog.setWindowFlag(Qt::WindowCloseButtonHint,false);
+    dialog.setMinimumDuration(0);
+    QEventLoop loop;
+    bool restored=false;
+    connect(proc,&QProcess::finished,&loop,[&](int code,QProcess::ExitStatus status) {
+        restored=!code && status==QProcess::NormalExit;
+        loop.quit();
+    });
+    connect(proc,&QProcess::errorOccurred,&loop,[&](auto error){
+        if(error==QProcess::FailedToStart) loop.quit();
+    });
+    proc->start(diyalogDir()+"/runtime/bin/python3.13",{"-IBS",translationEntry(),"--undo",key});
+    dialog.show();
+    loop.exec();
+    dialog.hide();
+    if (closing) return;
+    if (!restored) {
+        error(t("Geri alınamadı. Değiştirilmiş dosyaları ve yedeği kontrol et.",
+                "Could not restore. Check modified files and the backup."));
+        return;
+    }
+    if (games.contains(id) && games[id].file==game.file) {
+        auto title=game.name;
+        title.remove(QRegularExpression(" · (TR|EN|JA|RU)$"));
+        games[id].name=title+t(" · Kopya"," · Copy");
+        if (boxes[game.box].name==game.name) boxes[game.box].name=games[id].name;
+        commit();
+    }
+    note(t("Çeviri geri alındı.","Translation undone."));
+}
 static bool verifiedCopy(const J &report,Str source,Str dest,Str pair) {
     auto name=QFileInfo(source).fileName();
     auto target=dest+"/"+name;
@@ -17,6 +71,10 @@ static bool verifiedCopy(const J &report,Str source,Str dest,Str pair) {
 void translateGame(Str id) {
     if (!games.contains(id) || busy(games[id].box)) return;
     auto source=games[id].file;
+    for(auto proc:workers)
+        if (proc->property("translating").toString()==source) return;
+    auto job=translationJob(source);
+    bool enhanced=!patchVersion().isEmpty() && formatsReady();
     auto base=root+"/games";
     if (canonical(base)!=base || canonical(source)!=source || !QFileInfo(source).isFile() ||
         inside(base,QFileInfo(source).absolutePath()) || QFileInfo(source).absolutePath()==base) {
@@ -58,12 +116,41 @@ void translateGame(Str id) {
     auto dest=base+"/translation-"+uid();
 
     auto start=button(t("Kopyayı çevir","Translate copy"),[]{},"primary");
+    auto discard=button(t("İlerlemeyi sil","Discard progress"),[]{},"danger");
+    discard->setObjectName("discardProgress");
+    QFile saved(job+"/job.json");
+    bool resume=enhanced && canonical(job)==job && canonical(saved.fileName())==saved.fileName()
+        && saved.open(QIODevice::ReadOnly);
+    if (resume) {
+        auto data=QJsonDocument::fromJson(saved.read(512)).object();
+        auto pair=data["pair"].toString().split('_');
+        from->setCurrentIndex(from->findData(pair.value(0)));
+        to->setCurrentIndex(to->findData(pair.value(1)));
+        mode->setCurrentIndex(mode->findData(data["mode"].toString()));
+        for(auto box:{from,to,mode}) box->setEnabled(false);
+        start->setText(t("Devam et","Resume"));
+        saved.close();
+    }
+    discard->setVisible(resume);
+    connect(discard,&QPushButton::clicked,&d,[&]{
+        if(!confirm(discard->text(),t("Kaydedilen çeviri ilerlemesi silinsin mi?",
+                    "Discard saved translation progress?"),discard->text())) return;
+        if(canonical(job)!=job || !QDir(job).removeRecursively()) {
+            error(t("İlerleme silinemedi.","Could not discard progress."));
+            return;
+        }
+        discard->hide();
+        start->setText(t("Kopyayı çevir","Translate copy"));
+        for(auto box:{from,to,mode}) box->setEnabled(true);
+        from->setCurrentIndex(0);to->setCurrentIndex(1);mode->setCurrentIndex(0);
+    });
     auto progress=new QProgressBar;
     progress->setObjectName("translationProgress");
     progress->setRange(0,0);
     progress->hide();
     l->addWidget(progress);
     l->addWidget(start);
+    l->addWidget(discard);
     auto play=button(t("Kopyayı oyna","Play copy"),[] {});
     play->setObjectName("launchCopy");
     play->setAutoDefault(false);
@@ -80,8 +167,9 @@ void translateGame(Str id) {
         }
         auto pair=from->currentData().toString()+"_"+to->currentData().toString();
         start->hide();
+        discard->hide();
         progress->show();
-        close->setText(t("İptal et","Cancel"));
+        close->setText(enhanced?t("Duraklat ve kapat","Pause and close"):t("İptal et","Cancel"));
         for(auto box:{from,to,mode}) box->setEnabled(false);
         noteText->setText(t("Kopya çevriliyor…","Translating a copy…"));
         auto stage=QSharedPointer<QTemporaryDir>::create(base+"/.work-XXXXXX");
@@ -92,6 +180,7 @@ void translateGame(Str id) {
             return;
         }
         auto proc=worker(86400000);
+        proc->setProperty("translating",source);
         // Keep staging alive through cancellation and clean only this job's private directory.
         connect(proc,&QObject::destroyed,this,[stage]{});
         auto processEnv=QProcessEnvironment::systemEnvironment();
@@ -141,12 +230,13 @@ void translateGame(Str id) {
             play->show();
             close->setFocus();
         });
-        auto entry = formatsReady()?root+"/plugins/diyalog-1.1/main.pyc":diyalogDir()+"/main.pyc";
+        auto entry=translationEntry();
         proc->setWorkingDirectory(diyalogDir());
         proc->start(diyalogDir()+"/runtime/bin/python3.13",{"-IBS",entry,"--cli-v1","--input",source,"--source",from->currentData().toString(),
                     "--target",to->currentData().toString(),"--mode",mode->currentData().toString(),"--output",dest,"--offline"});
     });
-    if (d.exec()!=QDialog::Accepted || closing || !games.contains(id)) return;
+    bool playNow=d.exec()==QDialog::Accepted;
+    if (closing || !games.contains(id) || result.isEmpty() || (!playNow && !enhanced)) return;
     auto path=dest+"/"+QFileInfo(source).fileName();
     if (!verifiedCopy(result,source,dest,from->currentData().toString()+"_"+to->currentData().toString())) return;
     auto copy=add(path,{},false);
@@ -154,6 +244,6 @@ void translateGame(Str id) {
         games[copy].name=games.value(id).name+" · "+to->currentData().toString().toUpper();
         boxes[games[copy].box].name=games[copy].name;
         commit();
-        launch(copy);
+        if (playNow) launch(copy);
     }
 }

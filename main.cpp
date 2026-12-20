@@ -109,6 +109,24 @@ static QIcon ico(Str name) {
     } else if (name == "search") {
         p.drawEllipse(QPointF(10, 10), 6.7, 6.7);
         p.drawLine(15, 15, 21, 21);
+    } else if (name == "gamepad") {
+        p.drawRoundedRect(QRect(2,6,20,13),5,5);
+        p.drawLine(5,12,11,12); p.drawLine(8,9,8,15);
+        p.drawPoint(15,14); p.drawPoint(18,11);
+    } else if (name == "people") {
+        p.drawEllipse(QPointF(9,8),3.5,3.5);
+        p.drawArc(QRectF(2,14,14,12),0,180*16);
+        p.drawArc(QRectF(12,5,7,7),-80*16,160*16);
+        p.drawArc(QRectF(12,14,10,12),0,80*16);
+    } else if (name == "layers") {
+        p.drawPolygon(QPolygon({{2,8},{12,3},{22,8},{12,13}}));
+        for(int y:{12,16}) { p.drawLine(2,y,12,y+5);p.drawLine(12,y+5,22,y); }
+    } else if (name == "plugin") {
+        p.drawLine(8,3,8,9);p.drawLine(16,3,16,9);
+        p.drawRoundedRect(QRectF(5,9,14,9),3,3);p.drawLine(12,18,12,22);
+    } else if (name == "sources") {
+        p.drawRoundedRect(QRectF(3,4,18,7),2,2);p.drawRoundedRect(QRectF(3,14,18,7),2,2);
+        p.drawPoint(7,7);p.drawPoint(7,17);
     } else if (name == "view-grid") {
         for (auto x : {3, 14})
             for (auto y : {3, 14})

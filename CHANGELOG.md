@@ -1,5 +1,11 @@
 # Mirrors
 
+## v1.3.0 · Linux
+- Sol menü ve bağımsız Diyalog güncellemeleri. Sidebar navigation and optional plugin updates that reuse the installed runtime.
+- Diyalog 1.2.0 kısa yanıtlarda bağlamı kullanır. Short replies use local dialogue context and normalize common stretched words.
+- Duraklat, devam et, ilerlemeyi sil ve yeni kopyalarda çeviriyi geri al. Resume saved blocks after a restart, discard pending jobs or undo a new translation.
+- Godot açık metinleri ve uyumlu bağımsız PCK paketleri. Selected Godot text resources in loose files and standalone Godot 4 packs.
+
 ## v1.2.0 · Linux
 - Sadeleştirilmiş arayüz ve sistem dili seçimi. Shorter UI copy and automatic language selection for Turkish, English, Japanese and Russian.
 - Diyalog 1.1 ile Unity, Ren’Py RPC2 ve RPG Maker NW.js paketli metin desteği. Optional format update for recognized Unity dialogue fields, Ren’Py RPC2 scripts and RPG Maker NW.js packages.

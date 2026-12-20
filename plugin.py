@@ -1,5 +1,7 @@
 """Install the pinned, optional Diyalog runtime in the Mirrors user directory."""
 import hashlib
+import json
+import re
 import os
 from pathlib import Path, PurePosixPath
 import platform
@@ -110,15 +112,131 @@ def install(root, source=None, *, formats=False, notify=progress):
         notify(100)
 
 
+# API 1 uses the immutable 1.0 interpreter/models and the 1.1 format dependencies.
+# Only stable release assets in this repository may supply patch code.
+REPO = 'Niyaziutku/Mirrors'
+MINIMUM = ('1.2.0', 'v1.3.0', 41666, 'f11d74b27be9633e202ee5663ff38ec73682d0c7850f2dae6f943bfdd0acc78b')
+VERSION_RE = r'[1-9][0-9]{0,3}\.(?:0|[1-9][0-9]{0,3})\.(?:0|[1-9][0-9]{0,3})'
+
+
+def number(version):
+    if not re.fullmatch(VERSION_RE,version):
+        raise ValueError('invalid version')
+    return tuple(map(int,version.split('.')))
+
+
+def patch_url(version, tag):
+    number(version)
+    if not re.fullmatch(r'(?:diyalog-)?v'+VERSION_RE,tag):
+        raise ValueError('invalid release tag')
+    return f'https://github.com/{REPO}/releases/download/{tag}/Diyalog-{version}-api1-linux-x86_64.zip'
+
+
+def select_patch(releases):
+    best=MINIMUM
+    for release in releases:
+        tag=release.get('tag_name','')
+        if release.get('draft') or release.get('prerelease') or not re.fullmatch(r'(?:diyalog-)?v'+VERSION_RE,tag):
+            continue
+        for asset in release.get('assets',[]):
+            match=re.fullmatch(r'Diyalog-('+VERSION_RE+r')-api1-linux-x86_64\.zip',asset.get('name',''))
+            if not match or number(match[1])<=number(best[0]):
+                continue
+            url=patch_url(match[1],tag)
+            digest=asset.get('digest') or ''
+            size=asset.get('size')
+            if (asset.get('state')=='uploaded' and asset.get('browser_download_url')==url and
+                    type(size) is int and 0<size<=8*1024**2 and re.fullmatch('sha256:[a-f0-9]{64}',digest)):
+                best=match[1],tag,size,digest[7:]
+    return best
+
+
+def latest():
+    url=f'https://api.github.com/repos/{REPO}/releases?per_page=30'
+    with urllib.request.build_opener(ReleaseRedirect()).open(url,timeout=10) as response:
+        data=response.read(2*1024**2+1)
+        if len(data)>2*1024**2:
+            raise ValueError('release index too large')
+        return select_patch(json.loads(data))
+
+
+def current(folder):
+    pointer=folder/'diyalog-current'
+    if pointer.is_symlink():
+        raise ValueError('unsafe pointer')
+    if not pointer.exists():
+        return '1.1.0'
+    version=pointer.read_text().strip()
+    number(version)
+    return version
+
+
+def install_patch(root, package, source=None, notify=progress):
+    version,tag,size,sha=package
+    url=patch_url(version,tag)
+    folder=root/'plugins'
+    if folder.resolve()!=folder or number(version)<=number(current(folder)):
+        raise ValueError('invalid upgrade')
+    for v,h in [('1.0',SHA256),('1.1',FORMATS_SHA256)]:
+        marker=folder/('diyalog-'+v)/'installed'
+        if marker.resolve()!=marker or marker.read_text()!=h:
+            raise ValueError('missing prerequisite')
+    exe=folder/'diyalog-1.0'/PYTHON
+    if exe.resolve()!=exe:
+        raise ValueError('invalid runtime')
+    target=folder/('diyalog-'+version)
+    if target.is_symlink() or target.exists():
+        raise FileExistsError('patch already present')
+    with tempfile.TemporaryDirectory(dir=folder,prefix='.patch-') as temp:
+        tmp=Path(temp)
+        if source is None:
+            source=urllib.request.build_opener(ReleaseRedirect()).open(url,timeout=30)
+        with source:
+            data=source.read(size+1)
+        if not 0<size<=8*1024**2 or len(data)!=size or hashlib.sha256(data).hexdigest()!=sha:
+            raise ValueError('invalid patch')
+        notify(88)
+        archive=tmp/'update.zip'
+        archive.write_bytes(data)
+        stage=tmp/'stage'
+        with zipfile.ZipFile(archive) as z:
+            if not all(re.fullmatch('[a-z][a-z_0-9]{0,47}[.]pyc',n) for n in z.namelist()):
+                raise ValueError('unexpected patch file')
+        unpack(archive,stage,True)
+        subprocess.run([exe,'-IBS',stage/'main.pyc','--check'],check=True,cwd=stage,
+                       timeout=60,stdout=subprocess.DEVNULL)
+        (stage/'installed').write_text(sha)
+        pointer=tmp/'current'
+        pointer.write_text(version)
+        stage.rename(target)
+        try:
+            os.replace(pointer,folder/'diyalog-current')
+        except BaseException:
+            target.rename(stage)
+            raise
+        notify(100)
+
+
 if __name__ == '__main__':
     os.umask(0o077)
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(130))
     try:
         root = Path(__file__).resolve().parents[1]
-        fresh = not (root/'plugins'/('diyalog-'+VERSION)).exists()
-        if fresh:
-            install(root, notify=lambda v: progress(v * 85 // 100))
-        install(root, formats=True, notify=lambda v: progress(85 + v * 15 // 100) if fresh else progress(v))
+        if sys.argv[1:]==['--check-update']:
+            print(latest()[0])
+        elif len(sys.argv)==1:
+            fresh=not (root/'plugins'/('diyalog-'+VERSION)).exists()
+            if fresh:
+                install(root,notify=lambda n:progress(n*70//100))
+            if not (root/'plugins/diyalog-1.1').exists():
+                install(root,formats=True,notify=lambda n:progress((70+n*14//100) if fresh else n*84//100))
+            try:
+                package=latest()
+            except (OSError,ValueError):
+                package=MINIMUM
+            install_patch(root,package)
+        else:
+            raise ValueError('invalid arguments')
     except Exception as exc:
-        print(type(exc).__name__, file=sys.stderr)
+        print(type(exc).__name__,file=sys.stderr)
         sys.exit(1)

@@ -33,6 +33,7 @@ python3 -IB tests/update.py
 python3 -IB tests/plugin.py | tail -n 1
 python3 -IB tests/game_text.py
 python3 -IB tests/packs.py
+python3 -IB tests/patches.py
 python3 -IB tests/languages.py
 if python3 -I -c 'import cryptography' 2>/dev/null; then
     python3 -IB tests/friend.py

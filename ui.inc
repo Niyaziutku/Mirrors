@@ -9,6 +9,10 @@ void applyStyle(){
     auto sheet=Str::fromUtf8(R"CSS(
   QWidget {color:#f1f3f7;font-family:"Noto Sans";font-size:14px;}
   #hub,QDialog,QMessageBox,QMenu,QInputDialog {background:#111419;}
+  #sidebar {background:#181c22;border-right:1px solid #2b3039;}
+  #sidebar QPushButton#tab {text-align:left;padding:9px 10px;font-size:13px;border-radius:7px;}
+  #sidebar QPushButton#tab:checked {background:#263337;color:%1;}
+  #sidebar QPushButton#tab:focus {border:1px solid %1;}
   #header {background:#181c22;border-bottom:1px solid #2b3039}
   #brand {font-size:25px;font-weight:850;letter-spacing:-1px}
   #h2 {font-size:24px;font-weight:760}
@@ -79,16 +83,34 @@ void build() {
         }
         delete x;
     }
+    auto shell=new QWidget;
+    auto split=line();
+    split->setSpacing(0);
+    shell->setLayout(split);
+    base->addWidget(shell,1);
+    auto side=new QWidget;
+    side->setObjectName("sidebar");
+    side->setMinimumWidth(184);
+    auto rail=vbox(side,12);
+    rail->setSpacing(5);
+    split->addWidget(side);
+    auto logo=line();
+    logo->setContentsMargins(6,6,0,20);
+    auto icon=label("");
+    icon->setPixmap(windowIcon().pixmap(33,33));
+    logo->addWidget(icon);
+    logo->addWidget(label("Mirrors","brand"));
+    logo->addStretch();
+    rail->addLayout(logo);
+    auto content=new QVBoxLayout;
+    content->setContentsMargins(0,0,0,0);
+    content->setSpacing(0);
+    split->addLayout(content,1);
     auto head = new QWidget;
     head->setObjectName("header");
     auto h = line();
     head->setLayout(h);
-    h->setContentsMargins(24, 16, 24, 16);
-    auto icon = label("");
-    icon->setPixmap(windowIcon().pixmap(39, 39));
-    h->addWidget(icon);
-    h->addWidget(label("Mirrors", "brand"));
-    h->addStretch();
+    h->setContentsMargins(20, 14, 20, 14);
     search = new QLineEdit;
     search->setMinimumWidth(185);
     search->setMaximumWidth(340);
@@ -103,21 +125,11 @@ void build() {
     h->addWidget(search, 1);
     h->addStretch();
     auto addBtn = button(t("＋  Ekle", "＋  Add"), [this] { chooseFile(); }, "primary");
-    h->addWidget(button(t("Arkadaşla Oyna","Play with a friend"),[this]{playTogether();}));
-    h->addWidget(button(t("Kaynaklar","Sources"), [this] { sourcePanel(); }));
-    h->addWidget(button(t("Eklentiler","Plugins"),[this]{pluginsPanel();}));
     h->addWidget(addBtn);
     auto fullscreen = button("⛶", [this] { enterTV(); });
     fullscreen->setToolTip(t("Tam ekran · F11", "Fullscreen · F11"));
     h->addWidget(fullscreen);
-    auto gear = button("", [this] { settingsPanel(); });
-    gear->setAccessibleName(t("Ayarlar", "Settings"));
-    gear->setIcon(ico("settings-configure"));
-    gear->setIconSize({20, 20});
-    gear->setFixedSize(40, 40);
-    gear->setToolTip(t("Ayarlar", "Settings"));
-    h->addWidget(gear);
-    base->addWidget(head);
+    content->addWidget(head);
     auto nav = new QWidget;
     auto n = line();
     nav->setLayout(n);
@@ -142,15 +154,26 @@ void build() {
             refresh();
         },
         "tab");
-    libraryBtn->setCheckable(true);
-    trashBtn->setCheckable(true);
-    libraryBtn->setIcon(ico("view-grid"));
-    trashBtn->setIcon(ico("user-trash"));
-    n->addWidget(libraryBtn);
-    n->addWidget(trashBtn);
+    auto item=[&](QPushButton *btn,Str glyph,bool tab=false){
+        btn->setIcon(ico(glyph));
+        btn->setIconSize({19,19});
+        btn->setCheckable(tab);
+        btn->setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Fixed);
+        rail->addWidget(btn);
+    };
+    item(libraryBtn,"view-grid",true);
     systemsBtn=button(t("Emülatörler","Emulators"),[this]{switchPage(2); populateSystems();},"tab");
     modsBtn=button("Mods",[this]{switchPage(1); populateMods();},"tab");
-    for(auto tab:{systemsBtn,modsBtn}) { tab->setCheckable(true); n->addWidget(tab); }
+    item(systemsBtn,"gamepad",true);
+    item(modsBtn,"layers",true);
+    item(button(t("Arkadaşla Oyna","Play with a friend"),[this]{playTogether();},"tab"),"people");
+    item(button(t("Kaynaklar","Sources"),[this]{sourcePanel();},"tab"),"sources");
+    item(button(t("Eklentiler","Plugins"),[this]{pluginsPanel();},"tab"),"plugin");
+    rail->addStretch();
+    item(trashBtn,"user-trash",true);
+    auto gear=button(t("Ayarlar","Settings"),[this]{settingsPanel();},"tab");
+    gear->setAccessibleName(t("Ayarlar","Settings"));
+    item(gear,"settings-configure");
     n->setSpacing(3);
     n->setContentsMargins(15,10,15,10);
     filterBox=new QComboBox;
@@ -173,11 +196,11 @@ void build() {
     });
     n->addWidget(order);
     order->setMaximumWidth(126);
-    base->addWidget(nav);
+    content->addWidget(nav);
     message = label("", "note");
     message->setWordWrap(true);
     message->hide();
-    base->addWidget(message);
+    content->addWidget(message);
     scroll = new QScrollArea;
     scroll->setWidgetResizable(true);
     scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
@@ -185,9 +208,9 @@ void build() {
     pages->addWidget(scroll);
     pages->addWidget(modsPage());
     pages->addWidget(systemsPage());
-    base->addWidget(pages,1);
+    content->addWidget(pages,1);
     footer = label("", "status");
-    base->addWidget(footer);
+    content->addWidget(footer);
     if (tray) {
         auto old = tray->contextMenu();
         auto menu = new QMenu(this);
@@ -224,7 +247,14 @@ void context(Str b, Str id) {
             if (translationReady()) {
                 auto prefs=m.addMenu(t("Ayarlar","Settings"));
                 auto language=prefs->addMenu(t("Çeviri","Translation"));
-                auto translate=language->addAction(t("Oyunu çevir","Translate game"),[this,id]{translateGame(id);});
+                auto file=games[id].file;
+                auto undo=!undoKey(file).isEmpty();
+                auto title=undo?t("Çeviriyi geri al","Undo translation"):
+                    QFileInfo::exists(translationJob(file)+"/job.json")?t("Devam et","Resume"):
+                    t("Oyunu çevir","Translate game");
+                auto translate=language->addAction(title,[this,id,undo]{
+                    if(undo) undoTranslation(id); else translateGame(id);
+                });
                 translate->setEnabled(!busy(b));
             }
             m.addAction(t("Düzenle ve kapak", "Edit and artwork"), [=, this] { editGame(id); });
@@ -344,7 +374,7 @@ void dropEvent(QDropEvent *e) override {
     for (auto &f : paths)
         add(f, {}, false);
 }
-int columns() const { return qMax(1, (width() - 46) / 250); }
+int columns() const { return qMax(1, (width() - 240) / 250); }
 void resizeEvent(QResizeEvent *) override {
     if (tv) tv->setGeometry(rect());
     if (scroll && columns() != cols)
@@ -360,6 +390,11 @@ QWidget *details(Str b) {
     auto head = line();
     head->addWidget(label(boxes[b].name, "h3"));
     head->addStretch();
+    if (!trash && !undoKey(g.file).isEmpty()){
+        auto undo=button(t("Çeviriyi geri al","Undo translation"),[this,id]{undoTranslation(id);},"bare");
+        undo->setEnabled(!busy(b));
+        head->addWidget(undo);
+    }
     head->addWidget(label(boxes[b].runner, "muted"));
     l->addLayout(head);
     if (trash) {
