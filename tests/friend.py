@@ -40,7 +40,10 @@ with ExitStack() as stack:
     game.listen(1)
     game.settimeout(4)
     port=game.getsockname()[1]
-    guest=start('guest')
+    for bad in (0, -1, 121, True, '15'):
+        peer=start('guest',minutes=bad)
+        assert receive(peer)=={'error':True} and peer.wait(3)==1
+    guest=start('guest',minutes=15)
     pair=receive(guest)['pair']
     for bad in ('invalid',encode(details(pair)|dict(end=int(time.time())-1))):
         host=start('host',ip='127.0.0.1',game=port,peer=bad)

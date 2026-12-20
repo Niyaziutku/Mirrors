@@ -45,7 +45,7 @@ void pluginsPanel() {
     layout->addWidget(title);
     auto status=label(ready?t("Kurulu","Installed"):t("2,5 GB boş alan · Yeniden başlatılır","2.5 GB free · Restarts after install"));
     if (!ready && translationReady())
-        status->setText(t("Yeni sürüm · ","New version · ") + Str("1.2.0+ · ") +
+        status->setText(t("Yeni sürüm · ","New version · ") + Str("1.3.0+ · ") +
                         (formatsReady()?t("Modeller korunur","Reuses installed models"):t("30 MB · Yeniden başlatılır","30 MB · Restarts after install")));
     status->setObjectName("pluginStatus");
     status->setWordWrap(true);

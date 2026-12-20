@@ -140,6 +140,10 @@ QTimer::singleShot(380, &h, [&h] {
     if (!method || method->currentData()!="single" || method->count()!=2 ||
         h.friendWindow->findChild<QPushButton *>("approveGuest")->isVisible())
         qFatal("Invite method and confirmation gate");
+    auto duration=h.friendWindow->findChild<QComboBox *>("playMinutes");
+    auto lan=h.friendWindow->findChild<QComboBox *>("lanInterface");
+    if (!duration || duration->currentData()!=120 || duration->count()!=4 || !lan || lan->findData("127.0.0.1")<1)
+        qFatal("Session limit or address selector");
     profiles->setCurrentIndex(2);
     if (profiles->currentData()!="luanti") qFatal("Luanti selection");
     h.friendWindow->close();

@@ -13,6 +13,21 @@ static int resolveLanguage(int saved, const QLocale &locale=QLocale::system()) {
 static Str t(const char *tr, const char *en) {
     if (uiLanguage < 2) return Str::fromUtf8(uiLanguage ? en : tr);
     static const QHash<QByteArray, std::array<const char *,2>> labels = {
+        {"Session limit · %1 min", {"セッション上限 · %1 分","Лимит сеанса · %1 мин"}},
+        {"Local test", {"ローカルテスト","Локальная проверка"}},
+        {"Local limit", {"ローカル上限","Местный лимит"}},
+        {"Pairing", {"ペアリング","Сопряжение"}},
+        {"Diyalog · Offline", {"Diyalog · オフライン","Diyalog · Офлайн"}},
+        {"API key · Never saved", {"API キー · 保存されません","Ключ API · Не сохраняется"}},
+        {"Character limit per run", {"実行ごとの文字数制限","Лимит символов за запуск"}},
+        {"Send text to the selected service. Charges may apply.", {"選択したサービスに送信します。料金がかかる場合があります。","Отправить текст выбранной службе. Возможна плата."}},
+        {"Setup and access", {"セットアップとアクセス","Настройка и доступ"}},
+        {"Crow Translate is not installed.", {"Crow Translate がありません。","Crow Translate не установлен."}},
+        {"Check provider, access and consent.", {"サービス、アクセス権と同意を確認してください。","Проверьте службу, доступ и согласие."}},
+        {"Character limit reached. Use Resume to continue.", {"文字数の上限です。再開してください。","Лимит символов достигнут. Нажмите «Продолжить»."}},
+        {"Check API key and quota.", {"API キーと割り当てを確認してください。","Проверьте ключ API и квоту."}},
+        {"Check Crow and Mozhi settings.", {"Crow と Mozhi の設定を確認してください。","Проверьте настройки Crow и Mozhi."}},
+        {"Translation stopped. Check the service and game files.", {"翻訳が停止しました。サービスとゲームファイルを確認してください。","Перевод остановлен. Проверьте службу и файлы игры."}},
         {"Pause and close", {"一時停止して閉じる","Приостановить и закрыть"}},
         {"Could not discard progress.", {"進捗を削除できません。","Не удалось удалить прогресс."}},
         {"Discard saved translation progress?", {"翻訳の進捗を削除しますか？","Удалить сохранённый прогресс перевода?"}},

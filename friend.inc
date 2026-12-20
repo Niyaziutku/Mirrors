@@ -24,12 +24,31 @@ void playTogether() {
     auto role=new QComboBox;
     role->addItems({t("Katıl","Join"),t("Dünyamı paylaş","Host my world")});
     l->addWidget(role);
-    auto ip=new QLineEdit;
-    ip->setPlaceholderText(t("Kendi LAN IPv4 adresin","Your LAN IPv4 address"));
+    auto duration=new QComboBox;
+    duration->setObjectName("playMinutes");
+    for(int minutes:{15,30,60,120})
+        duration->addItem(t("Oturum sınırı · %1 dk","Session limit · %1 min").arg(minutes),minutes);
+    duration->setCurrentIndex(3);
+    l->addWidget(duration);
+    auto ip=new QComboBox;
+    ip->setObjectName("lanInterface");
+    ip->addItem(t("Kendi LAN IPv4 adresin","Your LAN IPv4 address"),"");
+    for(const auto &iface:QNetworkInterface::allInterfaces()) {
+        if(!iface.flags().testFlag(QNetworkInterface::IsUp) || iface.flags().testFlag(QNetworkInterface::IsLoopBack)) continue;
+        for(const auto &entry:iface.addressEntries()) {
+            auto a=entry.ip();
+            if(a.protocol()==QAbstractSocket::IPv4Protocol &&
+               (a.isInSubnet(QHostAddress("10.0.0.0"),8) || a.isInSubnet(QHostAddress("172.16.0.0"),12) ||
+                a.isInSubnet(QHostAddress("192.168.0.0"),16)))
+                ip->addItem(iface.humanReadableName()+" · "+a.toString(),a.toString());
+        }
+    }
+    if(ip->count()==2) ip->setCurrentIndex(1);
+    ip->addItem("127.0.0.1 · "+t("Yerel test","Local test"),"127.0.0.1");
     auto port=new QLineEdit;
     port->setPlaceholderText(t("Seçilen oyunun yerel portu","Selected game’s local port"));
     port->setValidator(new QIntValidator(1024,65535,port));
-    for (auto f:{ip,port}) {
+    for (QWidget *f:QList<QWidget*>{ip,port}) {
         l->addWidget(f);
         f->hide();
         connect(role,&QComboBox::currentIndexChanged,f,[f](int i){f->setVisible(i==1);});
@@ -42,10 +61,16 @@ void playTogether() {
 
     status->setWordWrap(true);
     l->addWidget(status);
+    auto clock=label("","muted");
+    auto timer=new QTimer(d);
+    timer->setInterval(1000);
+    l->addWidget(clock);
     auto output=new QLineEdit;
     output->setReadOnly(true);
     l->addWidget(output);
     auto copy=button(t("Kodu kopyala","Copy code"),[output]{ output->selectAll(); output->copy(); });
+    copy->setEnabled(false);
+    connect(output,&QLineEdit::textChanged,copy,[=](const Str &text){copy->setEnabled(!text.isEmpty());});
     auto start=button(t("Oturumu başlat","Start session"),[]{},"primary");
     auto configure=[=]{
         bool single=method->currentIndex()==0;
@@ -79,10 +104,15 @@ void playTogether() {
     row->addWidget(approve);
     row->addWidget(button(t("Kapat","Close"),[d]{d->close();}));
     l->addLayout(row);
+    connect(timer,&QTimer::timeout,d,[=]{
+        auto left=qMax<qint64>(0,clock->property("end").toLongLong()-QDateTime::currentSecsSinceEpoch());
+        clock->setText((clock->property("playing").toBool()?t("Yerel sınır","Local limit"):t("Eşleşme","Pairing"))
+                +"  ·  "+QTime(0,0).addSecs(int(left)).toString("hh:mm:ss"));
+    });
     connect(start,&QPushButton::clicked,d,[=,this]{
         bool host=role->currentIndex()==1;
         bool single=method->currentIndex()==0;
-        if (host && (!port->hasAcceptableInput() || ip->text().isEmpty())) {
+        if (host && (!port->hasAcceptableInput() || ip->currentData().toString().isEmpty())) {
             status->setText(t("LAN adresini ve oyun portunu kontrol et.","Check your LAN address and game port."));
             return;
         }
@@ -91,9 +121,15 @@ void playTogether() {
             return;
         }
         method->setEnabled(false);
+        duration->setEnabled(false);
+        copy->show();
+        auto deadline=QDateTime::currentSecsSinceEpoch()+600;
+        clock->setProperty("end",deadline);
+        clock->setProperty("playing",false);
+        timer->start();
         status->setText(t("Bağlantı hazırlanıyor…","Preparing session…"));
         auto proc=worker(7900000);
-        auto config=J{{"mode",method->currentData().toString()},{"profile",game->currentData().toString()},{"role",host?"host":"guest"},{"ip",ip->text().trimmed()},
+        auto config=J{{"mode",method->currentData().toString()},{"profile",game->currentData().toString()},{"role",host?"host":"guest"},{"ip",ip->currentData().toString()},{"minutes",duration->currentData().toInt()},
                       {"game",port->text().toInt()},{"peer",input->text().trimmed()}};
         game->setEnabled(false);
         role->setEnabled(false);
@@ -148,12 +184,21 @@ void playTogether() {
                         ? t("Luanti’de adres ve portu ayrı gir. LAN keşfi yok.","Enter address and port separately in Luanti. No LAN discovery.")
                         : t("Oyunda Doğrudan Bağlan alanına bu adresi gir.","Enter this address in Direct Connection."));
                 } else if(msg.contains("active")) {
+                    clock->setProperty("end",QDateTime::currentSecsSinceEpoch()+duration->currentData().toInt()*60);
+                    clock->setProperty("playing",true);
                     status->setText(t("Oyun bağlantısı etkin.","Game session active."));
                     output->clear();
                 } else if (msg.contains("error")) proc->setProperty("failed",true);
             }
         });
         connect(proc,&QProcess::finished,d,[=](int rc){
+            timer->stop();
+            clock->clear();
+            for(auto field:{role,game,method,duration,ip}) field->setEnabled(true);
+            port->setEnabled(true);
+            start->show();
+            configure();
+            copy->show();
             join->hide();
             approve->hide();
             output->clear();

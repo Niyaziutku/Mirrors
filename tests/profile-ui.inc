@@ -57,7 +57,7 @@ if (qEnvironmentVariableIsSet("MIRRORS_FIXTURE")) {
         if (h.jobs.size()!=1 || h.games.size()!=2 || h.games["legacy"].file!=original.file ||
             h.games["legacy"].box!=original.box) qFatal("Translated launch");
         auto copy=h.games.value(h.jobs.firstKey());
-        if (copy.box==original.box || !inside(copy.file,root+"/games")) qFatal("Translated prefix");
+        if (h.boxes.size()!=1 || copy.box!=original.box || h.boxes[original.box].name!="Old" || !inside(copy.file,root+"/games")) qFatal("Translated prefix");
         QFile modified(copy.file);
         if (!modified.open(QIODevice::Append)) qFatal("Fixture");
         modified.write("tampered");

@@ -1,12 +1,12 @@
 # Mirrors
 
-**[English](README.md)** · [Linux sürümü v1.3.0](https://github.com/Niyaziutku/Mirrors/releases/tag/v1.3.0) · [Kurulum ve güncelleme](#kurulum) · [Kılavuz](docs/guide.tr.md) · [Değişiklikler](CHANGELOG.md)
+**[English](README.md)** · [Linux sürümü v1.4.0](https://github.com/Niyaziutku/Mirrors/releases/tag/v1.4.0) · [Kurulum ve güncelleme](#kurulum) · [Kılavuz](docs/guide.tr.md) · [Değişiklikler](CHANGELOG.md)
 
 **CachyOS x86-64 ve KDE Plasma 6** üzerinde güvendiğin Windows oyunlarını Proton ile çalıştır. Her EXE için ayrı bir Windows ortamı açabilir veya oyunu ve mod yöneticisini aynı ortamda çalıştırabilirsin. Yerel EXE için Steam gerekmez.
 
 ![Linux üzerinde Outpost prefixini paylaşan oyun ve mod yöneticisi](docs/library.png)
 
-**v1.3.0** · [Hazır Linux paketini indir](https://github.com/Niyaziutku/Mirrors/releases/download/v1.3.0/Mirrors-1.3.0-CachyOS-x86_64.tar.gz). [Gereksinimleri](docs/guide.tr.md#gereksinimler) kur, arşivi doğrula ve aç. İlk kurulum için açılan klasörde `bash install.sh --no-default ./bin/mirrors` çalıştır.
+**v1.4.0** · [Hazır Linux paketini indir](https://github.com/Niyaziutku/Mirrors/releases/download/v1.4.0/Mirrors-1.4.0-CachyOS-x86_64.tar.gz). [Gereksinimleri](docs/guide.tr.md#gereksinimler) kur, arşivi doğrula ve aç. İlk kurulum için açılan klasörde `bash install.sh --no-default ./bin/mirrors` çalıştır.
 
 ## Kurulum
 
@@ -36,7 +36,7 @@ Komut yerelde derler, önceki bin dizinini ve kütüphaneyi `~/.Mirrors/backup-*
 
 Mirrors sistem dilini izler. **Ayarlar → Genel → Dil** bölümünden Türkçe, İngilizce, Japonca veya Rusça seçebilirsin.
 
-Sol menüden **Eklentiler → Diyalog → İndir** ile çevrimdışı çeviriyi ekle. Kuruluysa **Güncelle** mevcut modelleri kullanır. Yerel EXE kartına sağ tıkla → **Ayarlar → Çeviri → Oyunu çevir**. [Duraklatma, geri alma ve Godot, Unity, Ren’Py, RPG Maker desteği](docs/guide.tr.md#çeviri)
+**Eklentiler → Diyalog → İndir / Güncelle** ile Diyalog 1.3'ü al. Yerel EXE kartına sağ tıkla → **Ayarlar → Çeviri → Oyunu çevir**. Çevrimdışı çalış veya onay vererek Google Cloud Translation, DeepL ya da Crow kullan. Çevrilen kopya aynı prefixte ayrı kart olur. [Sağlayıcılar, kayıtlar, geri alma ve oyun motorları](docs/guide.tr.md#çeviri)
 
 **Arkadaşla Oyna** ile aynı özel ağda Minecraft Java veya deneysel Luanti profilini seç. Tek davet gönder ve sayıları karşılaştırarak katılımı onayla. [Oyun desteği ve kurulum](docs/friends.md#türkçe)
 

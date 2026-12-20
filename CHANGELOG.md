@@ -1,5 +1,11 @@
 # Mirrors
 
+## v1.4.0 · Linux
+- Diyalog 1.3 · Çevrimdışı bağlam, deyimler, argo ve kısa yanıtlar iyileştirildi. Improved offline context, idioms, slang and short replies.
+- İsteğe bağlı Google Cloud Translation, DeepL API ve Crow/Mozhi. Optional online providers with per-run consent and character limits.
+- Yeni çeviriler ayrı dosyalarla aynı prefixi kullanır. Translated cards share the original prefix. Back up shared saves before playing. Oynamadan önce ortak kayıtları yedekle.
+- Arkadaşla Oyna · LAN adres seçimi, geri sayım ve yeniden deneme. Choose a LAN address and a session limit, then retry in the same window.
+
 ## v1.3.0 · Linux
 - Sol menü ve bağımsız Diyalog güncellemeleri. Sidebar navigation and optional plugin updates that reuse the installed runtime.
 - Diyalog 1.2.0 kısa yanıtlarda bağlamı kullanır. Short replies use local dialogue context and normalize common stretched words.

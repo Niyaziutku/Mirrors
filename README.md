@@ -1,12 +1,12 @@
 # Mirrors
 
-**[Türkçe](README.tr.md)** · [Linux release v1.3.0](https://github.com/Niyaziutku/Mirrors/releases/tag/v1.3.0) · [Install or update](#quick-start) · [Guide](docs/english.md) · [Changes](CHANGELOG.md)
+**[Türkçe](README.tr.md)** · [Linux release v1.4.0](https://github.com/Niyaziutku/Mirrors/releases/tag/v1.4.0) · [Install or update](#quick-start) · [Guide](docs/english.md) · [Changes](CHANGELOG.md)
 
 Run trusted Windows games on **CachyOS x86-64 and KDE Plasma 6** with Proton. Open an EXE to give it a private Windows environment, or share one with a mod manager. Steam is optional for local EXEs.
 
 ![Mirrors on Linux with a game and mod manager under the expanded Outpost prefix](docs/library-en.png)
 
-**v1.3.0** · [Download the Linux build](https://github.com/Niyaziutku/Mirrors/releases/download/v1.3.0/Mirrors-1.3.0-CachyOS-x86_64.tar.gz). Install the [dependencies](docs/english.md#install-from-source), verify and extract the archive. For a fresh installation run `bash install.sh --no-default ./bin/mirrors` in the extracted folder.
+**v1.4.0** · [Download the Linux build](https://github.com/Niyaziutku/Mirrors/releases/download/v1.4.0/Mirrors-1.4.0-CachyOS-x86_64.tar.gz). Install the [dependencies](docs/english.md#install-from-source), verify and extract the archive. For a fresh installation run `bash install.sh --no-default ./bin/mirrors` in the extracted folder.
 
 ## Quick start
 
@@ -36,7 +36,7 @@ This builds locally, backs up the old bin directory and library under `~/.Mirror
 
 Mirrors follows your desktop language. Override it under **Settings → General → Language** with English, Turkish, Japanese or Russian.
 
-In the sidebar, choose **Plugins → Diyalog → Download** for offline translation. **Update** reuses installed models. Right-click a local EXE → **Settings → Translation → Translate game**. [Resume, undo and support for Godot, Unity, Ren’Py and RPG Maker](docs/english.md#translation)
+Choose **Plugins → Diyalog → Download / Update** to get Diyalog 1.3. Right-click a local EXE → **Settings → Translation → Translate game**. Translate offline or opt in to Google Cloud Translation, DeepL or Crow. The translated copy gets its own card in the same prefix. [Providers, saves, undo and engine support](docs/english.md#translation)
 
 **Play with a friend** uses one private invitation and host approval. It supports direct addressing for Minecraft Java and an experimental Luanti profile on reachable private networks. See the [support matrix and setup](docs/friends.md).
 

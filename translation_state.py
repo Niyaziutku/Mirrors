@@ -33,10 +33,17 @@ def write_json(p,data):
 
 
 class Memory:
-    def __init__(self, job, pair, mode):
+    def __init__(self, job, pair, mode, provider='offline'):
         self.path=direct(job)
         self.path.mkdir(parents=True,exist_ok=True,mode=0o700)
+        previous=direct(job/'job.json')
+        self.legacy=False
+        if previous.exists():
+            saved=json.loads(previous.read_text())
+            self.legacy='provider' not in saved or saved.get('legacy',False)
         self.scope=[pair,mode]
+        if provider!='offline':
+            self.scope.append(provider)
         self.saved=0
         db=direct(job/'lines.sqlite')
         if db.exists() and db.stat().st_nlink != 1:
@@ -44,7 +51,7 @@ class Memory:
         self.db=sqlite3.connect(db)
         self.db.execute('PRAGMA trusted_schema=OFF')
         self.db.execute('CREATE TABLE IF NOT EXISTS lines (key TEXT PRIMARY KEY, value TEXT NOT NULL)')
-        write_json(job/'job.json',dict(pair=pair,mode=mode))
+        write_json(job/'job.json',dict(pair=pair,mode=mode,provider=provider,legacy=self.legacy))
 
     def lookup(self,key,compute):
         k=hashlib.sha256(json.dumps([self.scope,key],ensure_ascii=False).encode()).hexdigest()

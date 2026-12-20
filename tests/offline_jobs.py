@@ -9,7 +9,7 @@ from tempfile import TemporaryDirectory
 
 def exercise(root):
     runtime=root/'plugins/diyalog-1.0/runtime/bin/python3.13'
-    entry=root/'plugins/diyalog-1.2.0/main.pyc'
+    entry=root/'plugins/diyalog-1.3.0/main.pyc'
     game=root/'example'
     game.mkdir()
     exe=game/'Test.exe'
@@ -19,6 +19,7 @@ def exercise(root):
     lines=['Yessss!', 'Good morning, [name]!', 'Which way should I turn?', 'Right.',
            'Are you coming?', 'I am.', 'Are you okay?', 'Fine.', 'We should leave now.', 'Fine.',
            'I lost my sister.', "I'm sorry.", "Can you hear me?", 'I can.', 'Noooo!', 'Really?']
+    lines.extend(["Fuck you!", "I’m on it.", "Did you see him?", "I didn't.", "Are you hurt?", "I'm not."])
     lines.extend('Welcome to the village number '+str(i)+'!' for i in range(24))
     original='[gd_scene format=3]\n' + ''.join(
         f'[node name="N{i}" type="Label"]\ntext = {json.dumps(s)}\n' for i,s in enumerate(lines))
@@ -27,6 +28,16 @@ def exercise(root):
     dest=root/'games/translation-123456789abcde'
     command=[runtime,'-IBS',entry,'--cli-v1','--input',exe,'--source','en','--target','tr',
              '--mode','fast','--output',dest,'--offline']
+    # No request can be sent with this budget. Ensure the real CLI keeps keys off disk.
+    opts=dict(provider="google",consent=True,limit=1,key="fixture-only")
+    exhausted=subprocess.run(command[:-1]+["--online"],input=json.dumps(opts)+"\n",text=True,
+                             capture_output=True,timeout=15)
+    assert exhausted.returncode==1 and 'provider:limit' in exhausted.stdout, exhausted.stdout
+    assert not dest.exists() and opts['key'] not in exhausted.stdout+exhausted.stderr
+    for path in (root/'state').rglob('*'):
+        if path.is_file():
+            assert opts['key'].encode() not in path.read_bytes()
+    print('PASS online CLI consent and budget boundary, no key in files or messages')
     with subprocess.Popen(command,stdout=subprocess.PIPE,text=True) as proc:
         for line in proc.stdout:
             if json.loads(line).get('message','').endswith(' • 8'):
@@ -42,7 +53,7 @@ def exercise(root):
     print('PASS pause, process restart, reused',report['reused'],'lines, completion cleanup')
     changed=dest/script.name
     tr=changed.read_text()
-    for tag in ['Evet!', 'Günaydın, [name]!', 'Sağ.', 'Geliyorum.', 'İyiyim.', 'Peki.', 'Çok üzüldüm.', 'Duyabiliyorum.', 'Hayır!']:
+    for tag in ['Siktir git!', 'Hallediyorum.', 'Görmedim.', 'Yaralanmadım.', 'Evet!', 'Günaydın, [name]!', 'Sağ.', 'Geliyorum.', 'İyiyim.', 'Peki.', 'Çok üzüldüm.', 'Duyabiliyorum.', 'Hayır!']:
         assert tag in tr,tag
     print('PASS Fast context, stretched replies and interpolation in Godot')
     save=dest/'save.dat'

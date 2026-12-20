@@ -323,6 +323,12 @@ async def guest_invite(code, profile, own):
         writer.close()
 
 
+def play_seconds(config):
+    minutes = config.get("minutes",120)
+    require(type(minutes) is int and minutes in (15,30,60,120))
+    return minutes*60
+
+
 async def run(config):
     host = config['role']=='host'
     require(host or config['role']=='guest')
@@ -421,7 +427,9 @@ async def run(config):
 
 if __name__=='__main__':
     try:
-        asyncio.run(run(read()))
+        config = read()
+        PLAY_SECONDS = play_seconds(config)
+        asyncio.run(run(config))
     except Exception:
         emit(error=True)
         sys.exit(1)

@@ -80,9 +80,9 @@ print(json.dumps(dict(version=1,event='done',report=dict(output=str(dest),source
     run(MIRRORS_QA='1', MIRRORS_TRANSLATE='1')
     translated=next(g for g in json.loads(library.read_text())['games'] if g['id']!='legacy')
     test_args,_,test_env=json.loads((root/('logs/'+translated['id']+'.log')).read_text())
-    assert test_args==[translated['file']] and test_env['WINEPREFIX']!=str(root/'prefixes/old')
+    assert test_args==[translated['file']] and test_env['WINEPREFIX']==str(root/'prefixes/old')
     assert exe.read_bytes()==b'' and not any((root/'prefixes/old').iterdir())
-    print('PASS Diyalog v1 argv, launch consent, separate copy and prefix, changed EXE rejected')
+    print('PASS Diyalog v1 argv, launch consent, separate copy in original prefix, changed EXE rejected')
     # Restore the pre-profile fixture for UI migration and save/apply checks.
     library.write_text(json.dumps(original))
     run(MIRRORS_QA='1')
