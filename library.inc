@@ -327,10 +327,31 @@ bool canPurge(const Str &b) const {
         if (g.box==b || inside(QDir::cleanPath(g.file),pref(b))) return false;
     return true;
 }
+enum class PrefixState { Present, Missing, Blocked };
+static PrefixState prefixState(const Str &id) {
+    const auto parent=root+"/prefixes";
+    if (!validId(id) || canonical(parent)!=parent) return PrefixState::Blocked;
+    // Only ENOENT for the final component means a missing folder. Never follow a dangling link.
+    int fd=::open(QFile::encodeName(parent).constData(), O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+    if (fd<0) return PrefixState::Blocked;
+    struct stat st{};
+    int result=::fstatat(fd,QFile::encodeName(id).constData(),&st,AT_SYMLINK_NOFOLLOW);
+    int reason=errno;
+    ::close(fd);
+    if (result==0) return S_ISDIR(st.st_mode)?PrefixState::Present:PrefixState::Blocked;
+    return reason==ENOENT?PrefixState::Missing:PrefixState::Blocked;
+}
+Str trashAction(PrefixState state) const {
+    return state==PrefixState::Missing ? t("Kaydı kaldır","Remove entry") :
+                                        t("Kalıcı sil","Delete permanently");
+}
+Str folderStatus(PrefixState state) const {
+    return state==PrefixState::Missing ? t("Klasör yok","Folder missing") :
+           state==PrefixState::Blocked ? t("Klasöre erişilemiyor","Folder unavailable") : Str();
+}
 static bool removePrefixFiles(const Str &b) {
     auto path = pref(b);
-    if (QFileInfo(path).isSymLink() || canonical(path) != path ||
-        canonical(root + "/prefixes") != root + "/prefixes")
+    if (prefixState(b)!=PrefixState::Present || canonical(path)!=path)
         return false;
     QFile mounts("/proc/self/mountinfo");
     if (!mounts.open(QIODevice::ReadOnly))
@@ -349,18 +370,31 @@ bool purge(Str b) {
 }
 void emptyTrash() {
     if (closing || !deleting.isEmpty()) return;
-    QStringList batch;
-    for (const auto &b:std::as_const(boxes)) if (b.trash) batch<<b.id;
+    QStringList batch, missing, removed;
+    int total=0;
+    for (const auto &b:std::as_const(boxes)) {
+        if (!b.trash) continue;
+        ++total;
+        if (!canPurge(b.id)) continue;
+        auto state=prefixState(b.id);
+        if (state==PrefixState::Present) batch<<b.id;
+        if (state==PrefixState::Missing) missing<<b.id;
+    }
+    if (batch.isEmpty() && missing.isEmpty()) {
+        note(t("Silinebilecek kayıt yok.","No eligible entries."));
+        return;
+    }
     auto title=t("Çöpü boşalt","Empty trash");
-    if (batch.isEmpty() || !confirm(title,
-        t("Mirrors çöpündeki %1 prefix, içlerindeki kayıtlar dahil kalıcı olarak silinsin mi?",
-          "Permanently delete all %1 prefixes in Mirrors trash, including their saves?").arg(batch.size()),
-        title)) return;
+    QStringList lines;
+    if (!batch.isEmpty()) lines<<t("Mirrors çöpündeki %1 prefix, içlerindeki kayıtlar dahil kalıcı olarak silinsin mi?",
+                                   "Permanently delete all %1 prefixes in Mirrors trash, including their saves?").arg(batch.size());
+    if (!missing.isEmpty()) lines<<t("Klasörü bulunamayan %1 kayıt yalnızca listeden kaldırılacak.",
+                                     "%1 entries with missing folders will only be removed from the list.").arg(missing.size());
+    if (!confirm(title,lines.join("\n"),title)) return;
 
-    // Recheck the confirmed IDs. New arrivals and restored prefixes are outside this operation.
+    // Never upgrade a missing-entry confirmation into permission to delete a directory.
     for (const auto &id:batch)
         if (boxes.value(id).trash && canPurge(id)) deleting.insert(id);
-    QStringList removed;
     if (!deleting.isEmpty()) {
         QProgressDialog progress(title,{},0,0,this);
         progress.setWindowModality(Qt::ApplicationModal);
@@ -379,6 +413,11 @@ void emptyTrash() {
         task->wait();
         delete task;
         deleting.clear();
+    }
+    for (const auto &id:missing)
+        if (boxes.value(id).trash && canPurge(id) && prefixState(id)==PrefixState::Missing)
+            removed<<id;
+    if (!removed.isEmpty()) {
         for (const auto &id:removed) {
             boxes.remove(id);
             chosen.remove(id);
@@ -386,8 +425,8 @@ void emptyTrash() {
         }
         commit();
     }
-    note(t("%1 prefix silindi · %2 atlandı","%1 deleted · %2 skipped")
-         .arg(removed.size()).arg(batch.size()-removed.size()));
+    note(t("%1 kayıt kaldırıldı · %2 atlandı","%1 entries removed · %2 skipped")
+         .arg(removed.size()).arg(total-removed.size()));
 }
 void emptyAction(Str b) {
     if (!boxes.contains(b) || busy(b) || !members(b).isEmpty())
@@ -398,15 +437,26 @@ void emptyAction(Str b) {
         commit();
         return;
     }
-    if (!confirm(t("Kalıcı sil", "Delete permanently"),
-                 pref(b) + "\n\n" +
-                     t("Kayıtlar dahil tüm prefix kalıcı olarak silinecek.",
-                       "This permanently deletes all prefix contents including saves."),
-                 t("Kalıcı sil", "Delete permanently")))
+    auto state=prefixState(b);
+    if (state==PrefixState::Blocked || !canPurge(b)) return;
+    auto action=trashAction(state);
+    bool missing=state==PrefixState::Missing;
+    auto message=missing ? t("Klasör yok. Yalnızca listeden kaldırılsın mı?",
+                             "Folder missing. Remove only the list entry?") :
+                           t("Kayıtlar dahil tüm prefix kalıcı olarak silinecek.",
+                             "This permanently deletes all prefix contents including saves.");
+    if (!confirm(action,pref(b)+"\n\n"+message,action)) return;
+    if (!boxes.value(b).trash || !canPurge(b) || prefixState(b)!=state) {
+        refresh();
         return;
-    if (!purge(b)) {
-        error(t("Prefix silinemedi.", "Cannot delete prefix."));
     }
+    if (missing) boxes.remove(b);
+    else if (!purge(b)) {
+        error(t("Prefix silinemedi.", "Cannot delete prefix."));
+        return;
+    }
+    chosen.remove(b);
+    if (selected==b) selected.clear();
     commit();
 }
 void removeGame(Str id) {

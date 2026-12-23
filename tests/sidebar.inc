@@ -46,6 +46,57 @@ auto emptyBin=[&](bool approve, bool enabled=true) {
     h.trashBtn->customContextMenuRequested(QPoint(5,5));
 };
 emptyBin(false,false);
+// Four orphan records with no folders, alongside an intact game. No game should be touched.
+auto orphan=[&](Str id) {
+    if (QFileInfo::exists(pref(id))) qFatal("Unexpected fixture collision");
+    h.boxes.insert(id,Box{id,id,"",true,{}});
+};
+for(int n=0;n<4;++n) orphan("missing"+Str::number(n));
+h.trashBtn->click();
+h.selected="missing0";
+h.refresh();
+auto clickMissing=[&](bool approve,bool reappear) {
+    auto page=h.scroll->widget();
+    auto action=page->findChild<QPushButton *>("trashRemove");
+    if(!action || action->text()!=t("Kaydı kaldır","Remove entry")) qFatal("Missing entry action");
+    for(auto button:page->findChildren<QPushButton *>())
+        if(button->text()==t("Klasörü aç","Open folder") || button->text()==t("Geri yükle","Restore"))
+            qFatal("Missing folder must not offer open/restore");
+    QTimer::singleShot(15,&h,[=]{
+        auto dialog=qobject_cast<QMessageBox *>(QApplication::activeModalWidget());
+        if(!dialog || !dialog->text().contains(t("Klasör yok. Yalnızca listeden kaldırılsın mı?",
+                                               "Folder missing. Remove only the list entry?")))
+            qFatal("Wrong missing-record confirmation");
+        if(reappear && !QDir().mkdir(pref("missing0"))) qFatal("Reappearance fixture");
+        for(auto btn:dialog->buttons())
+            if(dialog->buttonRole(btn)==(approve?QMessageBox::AcceptRole:QMessageBox::RejectRole)){
+                btn->click();
+                return;
+            }
+        qFatal("Missing record confirmation controls");
+    });
+    action->click();
+};
+clickMissing(false,false);
+if(!h.boxes.contains("missing0")) qFatal("Removed on cancel");
+clickMissing(true,true);
+if(!h.boxes.contains("missing0") || !QFileInfo(pref("missing0")).isDir()) qFatal("Removed reappearing path");
+if(!QDir().rmdir(pref("missing0"))) qFatal("Reappearance cleanup");
+h.refresh();
+clickMissing(true,false);
+if(h.boxes.contains("missing0") || h.shown.size()!=3) qFatal("Single orphan removal");
+emptyBin(false);
+if(h.shown.size()!=3) qFatal("Bulk cancelled");
+emptyBin(true);
+if(!h.shown.isEmpty() || h.boxes.size()!=1 || !h.boxes.contains(box) || !QFileInfo::exists(first.file))
+    qFatal("Orphan-only trash cleanup");
+QFile savedLibrary(root+"/library.json");
+if(!savedLibrary.open(QIODevice::ReadOnly) ||
+   QJsonDocument::fromJson(savedLibrary.readAll()).object()["boxes"].toArray().size()!=1)
+    qFatal("Orphan removal not persisted");
+savedLibrary.close();
+fprintf(stderr,"PASS four missing folders: entry-only action, cancel, reappearance, bulk removal and persistence\n");
+orphan("missingMixed");
 auto a=h.makeBox("TrashOne"), b=h.makeBox("TrashTwo"), stopped=h.makeBox("Stopping");
 auto safe=h.makeBox("KeepHidden");
 if (a.isEmpty() || b.isEmpty() || stopped.isEmpty() || safe.isEmpty()) qFatal("Trash setup");
@@ -64,7 +115,7 @@ if(h.shown!=QStringList{a}) qFatal("Trash search");
 emptyBin(false);
 if(!QFileInfo::exists(pref(a)) || !QFileInfo::exists(pref(b))) qFatal("Cancel bulk deletion");
 emptyBin(true);
-if(h.boxes.contains(a) || h.boxes.contains(b) || QFileInfo::exists(pref(a)) || QFileInfo::exists(pref(b))
+if(h.boxes.contains("missingMixed") || h.boxes.contains(a) || h.boxes.contains(b) || QFileInfo::exists(pref(a)) || QFileInfo::exists(pref(b))
    || !QFileInfo(pref("linked")).isSymLink() || !h.boxes.contains("linked") || !h.boxes.contains(stopped)
    || !h.boxes.contains(box) || !h.boxes.contains(safe) || keep.size()!=4 || !QFileInfo::exists(first.file))
     qFatal("Trash deletion scope");

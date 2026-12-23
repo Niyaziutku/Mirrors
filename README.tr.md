@@ -1,12 +1,12 @@
 # Mirrors
 
-**[English](README.md)** · [Linux sürümü v1.5.1](https://github.com/Niyaziutku/Mirrors/releases/tag/v1.5.1) · [Kurulum ve güncelleme](#kurulum) · [Kılavuz](docs/guide.tr.md) · [Değişiklikler](CHANGELOG.md)
+**[English](README.md)** · [Linux sürümü v1.5.2](https://github.com/Niyaziutku/Mirrors/releases/tag/v1.5.2) · [Kurulum ve güncelleme](#kurulum) · [Kılavuz](docs/guide.tr.md) · [Değişiklikler](CHANGELOG.md)
 
 **CachyOS x86-64 ve KDE Plasma 6** üzerinde güvendiğin Windows oyunlarını Proton ile çalıştır. Her EXE için ayrı bir Windows ortamı açabilir veya oyunu ve mod yöneticisini aynı ortamda çalıştırabilirsin. Yerel EXE için Steam gerekmez.
 
 ![Linux üzerinde Outpost prefixini paylaşan oyun ve mod yöneticisi](docs/library.png)
 
-**v1.5.1** · [Hazır Linux paketini indir](https://github.com/Niyaziutku/Mirrors/releases/download/v1.5.1/Mirrors-1.5.1-CachyOS-x86_64.tar.gz). [Gereksinimleri](docs/guide.tr.md#gereksinimler) kur, arşivi doğrula ve aç. İlk kurulum için açılan klasörde `bash install.sh --no-default ./bin/mirrors` çalıştır.
+**v1.5.2** · [Hazır Linux paketini indir](https://github.com/Niyaziutku/Mirrors/releases/download/v1.5.2/Mirrors-1.5.2-CachyOS-x86_64.tar.gz). [Gereksinimleri](docs/guide.tr.md#gereksinimler) kur, arşivi doğrula ve aç. İlk kurulum için açılan klasörde `bash install.sh --no-default ./bin/mirrors` çalıştır.
 
 ## Kurulum
 
@@ -34,7 +34,7 @@ Komut yerelde derler, önceki bin dizinini ve kütüphaneyi `~/.Mirrors/backup-*
 2. **Prefix ayarları → Başlatma seçenekleri** altında varsayılanları belirle. EXE’ye özel ayarlar önceliklidir. **Ayarlar → Proton** ile sürüm indir. Durdur, seçili prefixteki Mirrors oturumlarını kapatır.
 3. **F11** ile tam ekrana geç. **Mods** ile tema seç. **Kaynaklar** Steam, GOG ve Epic’e, **Emülatörler** ise [yerel oyunlara](docs/linux-systems.md) erişir.
 
-Prefix başlığına sağ tıkla → **Prefixi gizle**. İçindeki oyunlar sol menüdeki **Gizli** sekmesinde kalır. Geri almak için **Kütüphanede göster** seç. Çöp’e sağ tıklayıp **Çöpü boşalt** ile hepsini tek onayda silebilirsin.
+Prefix başlığına sağ tıkla → **Prefixi gizle**. İçindeki oyunlar sol menüdeki **Gizli** sekmesinde kalır. Geri almak için **Kütüphanede göster** seç. Çöp’e sağ tıklayıp **Çöpü boşalt** ile hepsini tek onayda silebilirsin. **Klasör yok** satırında **Kaydı kaldır** yalnızca listeyi temizler.
 
 Mirrors sistem dilini izler. **Ayarlar → Genel → Dil** bölümünden Türkçe, İngilizce, Japonca veya Rusça seçebilirsin.
 

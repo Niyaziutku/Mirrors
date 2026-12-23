@@ -264,8 +264,12 @@ void build() {
 void context(Str b, Str id) {
     QMenu m(this);
     if (boxes.value(b).trash) {
-        m.addAction(t("Geri yükle", "Restore"), [this, b] { restore(b); });
-        m.addAction(t("Kalıcı sil", "Delete permanently"), [this, b] { emptyAction(b); });
+        auto state=prefixState(b);
+        if (state==PrefixState::Present)
+            m.addAction(t("Geri yükle", "Restore"), [this, b] { restore(b); });
+        else m.addAction(folderStatus(state))->setEnabled(false);
+        if (state!=PrefixState::Blocked)
+            m.addAction(trashAction(state), [this, b] { emptyAction(b); })->setEnabled(canPurge(b));
     } else {
         if (!id.isEmpty()) {
             m.addAction(busy(b) ? t("Prefixi durdur", "Stop prefix") : t("Oyna", "Play"), [=, this] {
@@ -313,7 +317,7 @@ void context(Str b, Str id) {
     m.exec(QCursor::pos());
 }
 void restore(Str b) {
-    if (!boxes.contains(b) || deleting.contains(b))
+    if (!boxes.contains(b) || deleting.contains(b) || prefixState(b)!=PrefixState::Present)
         return;
     boxes[b].trash = false;
     focusPrefix(b);
@@ -439,11 +443,21 @@ QWidget *details(Str b) {
     l->addLayout(head);
     if (trash) {
         auto a = line();
-        a->addWidget(button(t("Geri yükle", "Restore"), [=, this] { restore(b); }, "primary"));
-        a->addWidget(button(t("Klasörü aç", "Open folder"), [b] { reveal(pref(b)); }));
+        auto state=prefixState(b);
+        if (state==PrefixState::Present) {
+            a->addWidget(button(t("Geri yükle", "Restore"), [=, this] { restore(b); }, "primary"));
+            a->addWidget(button(t("Klasörü aç", "Open folder"), [this,b] {
+                if (prefixState(b)==PrefixState::Present) reveal(pref(b));
+                else refresh();
+            }));
+        } else a->addWidget(label(folderStatus(state),"muted"));
         a->addStretch();
-        a->addWidget(
-            button(t("Kalıcı sil", "Delete permanently"), [=, this] { emptyAction(b); }, "danger"));
+        if (state!=PrefixState::Blocked) {
+            auto remove=button(trashAction(state), [=, this] { emptyAction(b); }, "danger");
+            remove->setObjectName("trashRemove");
+            remove->setEnabled(canPurge(b));
+            a->addWidget(remove);
+        }
         l->addLayout(a);
         return w;
     }
@@ -594,6 +608,10 @@ void refresh() {
         header->setCursor(Qt::PointingHandCursor);
         header->setAcceptDrops(!trash);
         auto title = boxes[b].name + "     ·     " + Str::number(ids.size()) + " EXE";
+        if (trash) {
+            const auto status=folderStatus(prefixState(b));
+            if (!status.isEmpty()) title=status+"   ·   "+title;
+        }
         if (!boxes[b].runner.isEmpty()) title += "     ·     " + boxes[b].runner;
         if (busy(b)) title += t("     ●  Çalışıyor", "     ●  Running");
         header->setText((expanded ? Str("▾    ") : Str("▸    ")) + "PREFIX     /     " +

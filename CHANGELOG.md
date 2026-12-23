@@ -1,5 +1,9 @@
 # Mirrors
 
+## v1.5.2 · Linux
+- Çöp’te klasörü eksik kayıtlar tek tek veya topluca listeden kaldırılabilir. Trash can now forget missing folders individually or in bulk.
+- Bulunmayan klasörler için Aç ve Geri yükle gizlenir. Erişilemeyen klasörler ve bağlantılar korunur. Open and Restore are hidden for missing folders. Unavailable paths and symlinks are skipped.
+
 ## v1.5.1 · Linux
 - Filtreler yalnızca kütüphanedeki kaynakları gösterir. Source filters follow the visible library and disappear for a single source.
 - Çöp’e sağ tıkla → Çöpü boşalt. Right-click Trash → Empty trash. One confirmation covers every eligible prefix and its saves.
