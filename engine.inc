@@ -103,8 +103,7 @@ Str add(Str path, Str b = {}, bool play = true) {
                 move(g.id, b);
                 return g.id;
             }
-            trash = false;
-            selected = g.box;
+            focusPrefix(g.box);
             chosen[g.box] = g.id;
             query.clear();
             search->clear();
@@ -131,9 +130,8 @@ Str add(Str path, Str b = {}, bool play = true) {
         return {};
     Str id = uid();
     games.insert(id, Game{id, name, file, b, {}, 0, 0, {}});
-    selected = b;
+    focusPrefix(b);
     chosen[b] = id;
-    trash = false;
     query.clear();
     search->clear();
     commit();

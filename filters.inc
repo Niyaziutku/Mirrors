@@ -26,7 +26,7 @@ bool matches(Str id) const {return filterId()=="all" || filterId()==category(id)
 void fillShelf(Str keep) {
     shelf.clear();
     for (auto &g:games)
-        if(!boxes.value(g.box).trash && matches(g.id)) shelf<<g.id;
+        if(!boxes.value(g.box).trash && !boxes.value(g.box).hidden && matches(g.id)) shelf<<g.id;
     for(auto id:sources.keys()) if(matches(id)) shelf<<id;
     std::sort(shelf.begin(),shelf.end(),[&](Str a,Str b){
         int cmp=sourceName(a).localeAwareCompare(sourceName(b));

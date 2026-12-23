@@ -9,7 +9,7 @@ from tempfile import TemporaryDirectory
 
 def exercise(root):
     runtime=root/'plugins/diyalog-1.0/runtime/bin/python3.13'
-    entry=root/'plugins/diyalog-1.3.0/main.pyc'
+    entry=root/'plugins/diyalog-1.4.0/main.pyc'
     game=root/'example'
     game.mkdir()
     exe=game/'Test.exe'
@@ -20,6 +20,13 @@ def exercise(root):
            'Are you coming?', 'I am.', 'Are you okay?', 'Fine.', 'We should leave now.', 'Fine.',
            'I lost my sister.', "I'm sorry.", "Can you hear me?", 'I can.', 'Noooo!', 'Really?']
     lines.extend(["Fuck you!", "I’m on it.", "Did you see him?", "I didn't.", "Are you hurt?", "I'm not."])
+    lines.extend(["Press [E] to interact.", "Hello, [name]! Are you okay?", "Can you walk?", "I can't.",
+                  "Inventory", "New Game", "I'm not sure.\\nLet's go.", "Thank you. I owe you one."])
+    import hashlib
+    folder=root/'state/diyalog/phrases'
+    folder.mkdir(parents=True)
+    identity=hashlib.sha256(str(exe).encode()).hexdigest()
+    (folder/(identity+'-en_tr.txt')).write_text('New Game = Yeni macera\n')
     lines.extend('Welcome to the village number '+str(i)+'!' for i in range(24))
     original='[gd_scene format=3]\n' + ''.join(
         f'[node name="N{i}" type="Label"]\ntext = {json.dumps(s)}\n' for i,s in enumerate(lines))
@@ -56,6 +63,11 @@ def exercise(root):
     for tag in ['Siktir git!', 'Hallediyorum.', 'Görmedim.', 'Yaralanmadım.', 'Evet!', 'Günaydın, [name]!', 'Sağ.', 'Geliyorum.', 'İyiyim.', 'Peki.', 'Çok üzüldüm.', 'Duyabiliyorum.', 'Hayır!']:
         assert tag in tr,tag
     print('PASS Fast context, stretched replies and interpolation in Godot')
+    values=[json.loads(row[7:]) for row in tr.splitlines() if row.startswith("text = ")]
+    for translated in ['Yeni macera','Etkileşime geçmek için [E] tuşuna bas.', 'Merhaba, [name]! İyi misin?',
+                       'Yürüyemiyorum.', 'Envanter', 'Emin değilim.\\nHadi gidelim.', 'Teşekkür ederim. Sana bir borcum olsun.']:
+        assert translated in values, translated
+    print('PASS game-specific overrides, prompts, multiline tags, sentence boundaries and replies')
     save=dest/'save.dat'
     save.write_bytes(b'progress')
     undo=[runtime,'-IBS',entry,'--undo',dest.name]

@@ -176,6 +176,10 @@ void leaveTV() {
         showMaximized();
     else
         showNormal();
+    if(!id.isEmpty() && (trash || hiddenView)) {
+        hiddenView=trash=false;
+        search->clear();
+    }
     if (sources.contains(id)) selected=id;
     if (games.contains(id)) {
         selected = games[id].box;

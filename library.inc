@@ -117,6 +117,9 @@ void editBox(Str b) {
     custom->setEnabled(!busy(b));
     l->addWidget(custom);
 
+    auto hidePrefix=check(t("Prefixi gizle","Hide prefix"),boxes[b].hidden);
+    hidePrefix->setObjectName("hidePrefix");
+    l->addWidget(hidePrefix);
     auto loc = label(pref(b), "muted");
     loc->setWordWrap(true);
     loc->setTextInteractionFlags(Qt::TextSelectableByMouse);
@@ -149,9 +152,11 @@ void editBox(Str b) {
                 boxes[b].defaults = defaults;
             }
             boxes[b].name = name->text().simplified();
+            boxes[b].hidden = hidePrefix->isChecked();
             if (!busy(b) && !run->currentText().isEmpty())
                 boxes[b].runner = run->currentText();
             if (!save()) { boxes[b] = prior; return; }
+            if (prior.hidden!=boxes[b].hidden && selected==b) selected.clear();
             d.accept();
             refresh();
         },
@@ -187,8 +192,7 @@ void newBox() {
         d.accept();
     }, "primary"));
     if (d.exec() == QDialog::Accepted) {
-        trash = false;
-        search->clear();
+        focusPrefix(selected);
         commit();
     }
 }
@@ -267,7 +271,7 @@ bool moveGame(Str id, Str b) {
             QDir().rename(to, from);
         return false;
     }
-    selected = b;
+    focusPrefix(b);
     chosen[b] = id;
     return true;
 }
@@ -306,7 +310,7 @@ void chooseBox(Str id) {
         return;
     QMenu menu(this);
     for (auto b : boxes)
-        if (!b.trash && b.id != games[id].box)
+        if (!b.trash && (!b.hidden || hiddenView) && b.id != games[id].box)
             menu.addAction(b.name + "   ·   " + b.id.right(5), [=, this] { move(id, b.id); });
     menu.addAction(t("Yeni prefix…", "New prefix…"), [this, id] {
         auto b = makeBox(games[id].name);

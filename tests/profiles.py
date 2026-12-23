@@ -52,6 +52,14 @@ print(json.dumps([sys.argv[1:], os.getcwd(), {k:os.getenv(k) for k in (
     run(exe)
     argv, cwd, data = results()
     assert argv == [str(exe)] and cwd == str(exe.parent) and not data['GAME_TEST']
+    for action in ['hide','restore']:
+        run(MIRRORS_QA='1', MIRRORS_VISIBILITY=action)
+        saved=json.loads(library.read_text())
+        assert len(saved['boxes'])==1 and saved['boxes'][0]['hidden']==(action=='hide')
+        assert {g['box'] for g in saved['games']}=={'old'} and len(saved['games'])==2
+        assert exe.read_bytes()==b'' and not any((root/'prefixes/old').iterdir())
+    print('PASS shared prefix hide, restart, search, filters, TV exclusion, restore and untouched files')
+    library.write_text(json.dumps(original))
     plugin=root/'plugins/diyalog-1.0'
     (plugin/'runtime/bin').mkdir(parents=True)
     (plugin/'installed').touch()

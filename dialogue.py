@@ -65,6 +65,31 @@ REPLIES = {
     "we've got to go": 'Gitmemiz gerek', "let's get out of here": 'Hadi buradan gidelim',
     'i owe you one': 'Sana bir borcum olsun', 'you owe me one': 'Bana bir borcun var',
     'what are you up to': 'Ne peşindesin', 'what gives': 'Ne oluyor',
+    'resume': 'Devam et', 'load': 'Yükle', 'exit': 'Çıkış', 'inventory': 'Envanter',
+    'apply': 'Uygula', 'apply changes': 'Değişiklikleri uygula', 'confirm': 'Onayla',
+    'save and quit': 'Kaydet ve çık', 'quit game': 'Oyundan çık', 'return to title': 'Ana menüye dön',
+    'quick save': 'Hızlı kaydet', 'quick load': 'Hızlı yükle', 'save slot': 'Kayıt yuvası',
+    'are you sure you want to quit': 'Çıkmak istediğine emin misin',
+    'are you sure you want to exit': 'Çıkmak istediğine emin misin',
+    'are you sure you want to continue': 'Devam etmek istediğine emin misin',
+    'controls': 'Kontroller', 'graphics': 'Grafik', 'audio': 'Ses', 'subtitles': 'Altyazılar',
+    'equipment': 'Ekipman', 'quest log': 'Görev günlüğü', 'skills': 'Yetenekler',
+    'new quest': 'Yeni görev', 'quest completed': 'Görev tamamlandı', 'objectives': 'Hedefler',
+    'talk': 'Konuş', 'interact': 'Etkileşime geç', 'pick up': 'Al', 'equip': 'Kuşan',
+    'unequip': 'Çıkar', 'discard': 'At', 'craft': 'Üret', 'use': 'Kullan',
+    "that's none of your business": 'Bu seni ilgilendirmez', 'none of your business': 'Seni ilgilendirmez',
+    'stay out of it': 'Sen karışma', 'what are you talking about': 'Neden bahsediyorsun',
+    'not again': 'Yine mi', 'whatever': 'Neyse', 'well': 'Şey', 'ugh': 'Öf',
+    "i didn't mean to hurt you": 'Seni incitmek istememiştim', "don't go": 'Gitme',
+    'i love you': 'Seni seviyorum', 'i love you too': 'Ben de seni seviyorum',
+    "it's all my fault": 'Her şey benim suçum', "i'm not sure": 'Emin değilim',
+    'do you understand': 'Anlıyor musun', 'can you walk': 'Yürüyebiliyor musun',
+    'do you trust me': 'Bana güveniyor musun', 'trust me': 'Bana güven',
+    "i don't think so": 'Sanmıyorum', "you're right": 'Haklısın', "you're wrong": 'Yanılıyorsun',
+    'are you kidding': 'Şaka mı yapıyorsun', "don't you dare": 'Sakın ha',
+    'how come': 'Nasıl yani', "i'm coming": 'Geliyorum', 'wait for me': 'Beni bekle',
+    "don't look back": 'Arkana bakma', 'stay away from me': 'Benden uzak dur',
+    'we need to talk': 'Konuşmamız gerek', 'get down': 'Yere yat', 'look out': 'Dikkat et',
     'press any key': 'Bir tuşa bas', 'game over': 'Oyun bitti', 'skip': 'Atla',
 }
 SIMPLE = {
@@ -91,6 +116,10 @@ def turkish(key, previous, scene):
     menu = bool(re.search(r'(?i)terms|button|menu|command|controls|ui[/_.]',scene))
     # Resolve elliptical replies against the question, including polarity.
     for question, auxiliary, positive, negative in (
+        ('do you trust me', 'do', 'Sana güveniyorum', 'Sana güvenmiyorum'),
+        ('can you walk', 'can', 'Yürüyebiliyorum', 'Yürüyemiyorum'),
+        ('can you move', 'can', 'Hareket edebiliyorum', 'Hareket edemiyorum'),
+        ('can you swim', 'can', 'Yüzebiliyorum', 'Yüzemiyorum'),
         ('did you see', 'did', 'Gördüm', 'Görmedim'),
         ('did you hear', 'did', 'Duydum', 'Duymadım'),
         ('did you find', 'did', 'Buldum', 'Bulamadım'),
@@ -107,12 +136,16 @@ def turkish(key, previous, scene):
         ('can you see', 'can', 'Görebiliyorum', 'Göremiyorum'),
         ('will you help', 'will', 'Yardım edeceğim', 'Yardım etmeyeceğim'),
     ):
-        if previous.strip().startswith(question):
+        if re.match(re.escape(question)+r"\b", previous.strip()):
             if key == 'i '+auxiliary:
                 return positive
             neg = {'do':"don't",'did':"didn't",'am':"am not",'can':"can't",'will':"won't"}[auxiliary]
             if key in ('i '+neg, 'i '+auxiliary+' not') or (auxiliary=='am' and key=="i'm not"):
                 return negative
+    if key=='well' and (menu or re.search(r'\b(water|village|bucket)\b',previous)):
+        return 'Kuyu'
+    if key=='charge' and menu:
+        return 'Şarj et' if 'battery' in previous else 'Hücum'
     if key in ('right','left'):
         if menu or key=='left' or re.search(r'\b(which way|left|turn|direction|go where|where to|east|west)\b',previous):
             return 'Sağ' if key=='right' else 'Sol'
@@ -151,7 +184,33 @@ def localize(source, pair, previous, scene, model, token):
         target = pair.split('_')[1]
         answer = turkish(key, previous.lower(), scene) if target=='tr' else SIMPLE.get(target,{}).get(key)
         return before+answer+after if answer else None
+    # Resolve complete replies inside a multi-sentence line without eating punctuation
+    # around speaker tags. Keep unfamiliar sentences together for the neural model.
+    def phrases(text):
+        direct=known(text)
+        if direct:
+            return direct
+        segments=re.split(r'(?<=[.!?…])(?=\s+[A-Za-z])',text)
+        if len(segments)<2 or len(segments)>32:
+            return None
+        chunks=[known(part) if any(c.isalpha() for c in part) else part for part in segments]
+        if all(chunks):
+            return ''.join(chunks)
+        # Don't split names or abbreviations after a single full stop.
+        if any(chunks) and any(part.rstrip().endswith(('!', '?', '…', '...')) for part in segments[:-1]):
+            return ''.join(chunk or model(part) for chunk,part in zip(chunks,segments))
+        return None
+
     if pair=='en_tr' and len(parts)==3 and re.fullmatch(r'\[\w+\]|%s|\$\w+',parts[1]):
+        action = re.fullmatch(r"(?i) to (interact|continue|open the door|jump|start|skip|talk|pick up|attack|run)([.!?]*)",parts[2])
+        if parts[0].casefold()=='press ' and action:
+            verb={'interact':'Etkileşime geçmek','continue':'Devam etmek','open the door':'Kapıyı açmak',
+                  'jump':'Zıplamak','start':'Başlamak','skip':'Atlamak','talk':'Konuşmak',
+                  'pick up':'Almak','attack':'Saldırmak','run':'Koşmak'}[action[1].lower()]
+            return verb+' için '+parts[1]+' tuşuna bas'+action[2]
+        messages=re.fullmatch(r'(?i) new messages?([.!?]*)',parts[2])
+        if messages and parts[0].casefold()=='you have ':
+            return parts[1]+' yeni mesajın var'+messages[1]
         # Keep a variable inside its sentence instead of translating two fragments.
         if re.fullmatch(r'(?i)we need ',parts[0]) and re.fullmatch(r'(?i) to help us[.!?]*',parts[2]):
             return 'Bize yardım etmesi için '+parts[1]+' gerekiyor'+parts[2][11:]
@@ -160,8 +219,13 @@ def localize(source, pair, previous, scene, model, token):
             if with_name.count('Alex')==1 and with_name!=parts[0]+'Alex'+parts[2]:
                 return with_name.replace('Alex',parts[1])
     if len(parts)==1:
-        return known(clean) or model(clean)
-    if all(not any(c.isalpha() for c in s) or known(s) for s in parts[::2]):
-        parts[::2]=[known(s) or s for s in parts[::2]]
+        return phrases(clean) or model(clean)
+    snippets = [phrases(s) if any(c.isalpha() for c in s) else s for s in parts[::2]]
+    if None not in snippets:
+        parts[::2]=snippets
+        return ''.join(parts)
+    # A repeated format marker must remain verbatim even with a long, multi-line message.
+    if any(mark in ('\n',r'\n','\r\n') for mark in parts[1::2]):
+        parts[::2]=[value if value is not None else model(s) for s,value in zip(parts[::2],snippets)]
         return ''.join(parts)
     return model(clean)

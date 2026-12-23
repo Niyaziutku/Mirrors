@@ -29,6 +29,10 @@ CachyOS ve KDE Plasma 6 için bağımsız Proton kütüphanesi. C++20, Qt 6, KDE
 - **Düzenle** ile adı, EXE konumunu, kapağı ve oyun kısayolunu değiştir. Otomatik kapak araması varsayılan olarak kapalıdır. Etkinleştirildiğinde oyun adı Steam mağazasına gönderilir. Oturum açılmaz. Tam eşleşme yoksa yerel görsel seçilebilir.
 - Meta+Alt+M, Mirrors çalıştığı sürece kütüphaneyi gösterir veya gizler. Pencereyi gizlemek oyunu durdurmaz. X veya tepsi menüsünden çıkış, açık oturumlar varsa kapatma onayı ister. Oyunu önceden kaydet. Kumandada yön tuşları veya sol çubuk, A başlatma, B geri, X grupta geçiş ve Start ayarları açar.
 
+### Gizli prefixler
+
+Prefix başlığına veya bir karta sağ tıklayıp **Prefixi gizle** seç. Aynı seçenek **Prefix ayarları** içinde de var. Paylaşılan prefixin tüm kartları, çevrilmiş kopyalar dahil, ana listeden, aramadan ve tam ekrandan çıkar. Sol menüdeki **Gizli** sekmesinde arayabilir, başlatabilir ve **Kütüphanede göster** ile geri getirebilirsin. Oyunlar, kayıtlar, süreler ve kısayollar korunur. Dosyalar taşınmaz. Bu seçenek erişimi kilitlemez. EXE veya kısayol hâlâ çalışır.
+
 ## Proton seçenekleri
 
 **Ayarlar → Proton** sekmesindeki üst liste kurulu sürümleri gösterir. Yeni prefixler için varsayılanı oradan seç. Katalogda Tümü, Valve, UMU, GE ve CachyOS filtreleri var. **Listeyi yenile** ile yeni sürümleri görebilirsin. Eski sürümlerin üzerine yazılmaz. İndirme veya kopyalamadan sonra Kaydet ile yeni varsayılanı onayla. Mevcut bir kartın sürümünü **Prefix ayarları** içinden değiştir.
@@ -78,7 +82,7 @@ Windows x64 için çapraz derlenen EXE geçici Wine/Xvfb oturumunda açılış t
 
 ## Kurtarma
 
-[v1.4.0](https://github.com/Niyaziutku/Mirrors/releases/tag/v1.4.0) için hazır CachyOS arşivini SHA256SUMS ile doğrula. Açılan klasörde ilk kurulum için `bash install.sh --no-default ./bin/mirrors` çalıştır. Mevcut kurulumda [update.py](../README.tr.md#kurulum) bin dizinini yeniler ve eksik hazır temaları ekler. Eski src kopyası korunur. Yeni derlemeler için Git dizinini kullan. Kilit varsa Mirrors’ı kapat. Geri dönüşte Mirrors kapalıyken güncel kütüphaneyi ayrıca yedekle, bin dizinini kenara al, aynı yedekten bin ve library.json dosyalarını geri kopyala. Yedekten sonraki değişiklikleri elle kontrol et.
+[v1.5.0](https://github.com/Niyaziutku/Mirrors/releases/tag/v1.5.0) için hazır CachyOS arşivini SHA256SUMS ile doğrula. Açılan klasörde ilk kurulum için `bash install.sh --no-default ./bin/mirrors` çalıştır. Mevcut kurulumda [update.py](../README.tr.md#kurulum) bin dizinini yeniler ve eksik hazır temaları ekler. Eski src kopyası korunur. Yeni derlemeler için Git dizinini kullan. Kilit varsa Mirrors’ı kapat. Geri dönüşte Mirrors kapalıyken güncel kütüphaneyi ayrıca yedekle, bin dizinini kenara al, aynı yedekten bin ve library.json dosyalarını geri kopyala. Yedekten sonraki değişiklikleri elle kontrol et.
 
 Başlatma hatasında prefix ayarlarını, EXE yolunu, çalışma dizinini, seçili araçları ve `~/.Mirrors/logs` altındaki son günlüğü kontrol et. EXE ilişkisi yoksa Dolphin’de **Birlikte Aç** kullan. Durdur yalnız o prefixteki Mirrors oturumlarını hedefler. Çıkmadan önce oyunu kaydet. İstemci oyunlarını Steam veya Heroic’ten durdur.
 
@@ -88,13 +92,17 @@ Arama harf büyüklüğü, noktalama ve boşluk farklarını yok sayar. Elle kap
 
 ## Çeviri
 
-1. Mirrors 1.3 veya daha eski bir sürüm kullanıyorsan önce uygulamayı yukarıdaki adımlarla bir kez güncelle. Oyunları kapat. Sol menüde **Eklentiler → Diyalog → İndir** ilk kurulumda yaklaşık 932 MB indirir ve Mirrors yeniden başlar. 2,5 GB boş alan ayır.
-2. Sonraki uyumlu sürümler için **Eklentiler** açıldığında GitHub denetlenir. **Güncelle** yalnızca sen basınca indirir. Diyalog 1.1 veya 1.2’den 1.3.0’a geçiş yaklaşık 53 KB tutar. 1.0'dan geçiş ayrıca yaklaşık 30 MB gerektirir. Mirrors boyutu ve SHA-256 değerini doğrular, yeni eklentiyi sınar ve başarılı olursa etkinleştirir. Kurulu modeller tekrar indirilmez.
+1. Mirrors 1.4 veya daha eski bir sürüm kullanıyorsan önce uygulamayı yukarıdaki adımlarla bir kez güncelle. Oyunları kapat. Sol menüde **Eklentiler → Diyalog → İndir** ilk kurulumda yaklaşık 932 MB indirir ve Mirrors yeniden başlar. 2,5 GB boş alan ayır.
+2. Sonraki uyumlu sürümler için **Eklentiler** açıldığında GitHub denetlenir. **Güncelle** yalnızca sen basınca indirir. Diyalog 1.1–1.3 üzerinden 1.4.0’a geçiş yaklaşık 57 KB tutar. 1.0'dan geçiş ayrıca yaklaşık 30 MB gerektirir. Mirrors boyutu ve SHA-256 değerini doğrular, yeni eklentiyi sınar ve başarılı olursa etkinleştirir. Kurulu modeller tekrar indirilmez.
 3. Yerel EXE kartına sağ tıkla → **Ayarlar → Çeviri → Oyunu çevir**. Türkçe, İngilizce, Japonca ve Rusça arasından seçim yap. Çevrimdışı modda İngilizce dışındaki iki dil için İngilizce ara dildir. Hızlı ve Kaliteli aynı çevrimdışı modelleri kullanır. Kısa yanıtlarda önceki replikten yararlanılır. Özellikle İngilizceden Türkçeye bazı uzatmalar düzeltilir. Örneğin “Yessss!” → “Evet!”. Sahne sırasının bozuk olduğu oyunlarda bağlam hataları olabilir.
 4. **Kopyayı çevir** için oyuna özel bir klasör, tam kopya ve değişen dosyaların yedeği kadar alan gerekir. **Duraklat ve kapat** işleminden veya yeniden başlatmadan sonra aynı kartta **Devam et** seç. Dosyalar tekrar taranır. Tamamlanan bloklar yerel önbellekten okunur, son yarım blok tekrarlanabilir. Bekleyen işi kaldırmak için **İlerlemeyi sil** seçeneğini onayla.
 5. Biten kopya `~/.Mirrors/games/translation-*` altında ayrı klasörde kalır. Yeni kart özgün oyunla aynı prefixi kullanır. Oyun yalnızca sen başlatınca açılır. Çeviri özgün oyun dosyalarına dokunmaz. Oynarken kayıtlar, kayıt defteri ve ayarlar ortak olabilir. Önce kayıtlarını yedekle. Eski kartların prefixi değişmez. Oyun kapalıyken yeni kartta **Çeviriyi geri al** değişen dosyaları geri yükler ve çevirinin eklediği dosyaları kaldırır. Sonradan değiştirilmiş hedef dosyalar varsa işlem durur. Kopya ve ilgisiz kayıtlar kalır. Eski yedeksiz çevirilerde geri alma yoktur.
 
 Yarım işler `~/.Mirrors/state/diyalog/pending`, kopya başına yedekler `~/.Mirrors/state/diyalog/undo` altında tutulur. Eklenti klasörlerini ve yedekleri sakla.
+
+### Oyun sözlüğü
+
+Mirrors 1.5 ve Diyalog 1.4 ile kaynak ve hedef dili seç, **Diyalog · Çevrimdışı → Oyun sözlüğü** bölümünü aç. Her satıra `New Game = Yeni macera` gibi bir karşılık yazıp kaydet. Aynı EXE ve dil çiftinde tam eşleşen metinler için model yerine bu karşılık kullanılır. Büyük harf ve noktalama önemlidir. Etiket, değişken ve komut ekleme. Silmek için satırı kaldırıp yeniden kaydet. Düzenleme sonraki çeviride veya devam ederken uygulanır. Biten kopyalar değişmez. Listeler bilgisayarda `~/.Mirrors/state/diyalog/phrases` altında saklanır. Dosya başına sınır 64 KiB.
 
 ### Çeviri hizmetleri
 

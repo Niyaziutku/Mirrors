@@ -1,5 +1,11 @@
 # Mirrors
 
+## v1.5.0 · Linux
+- Gizli sekmesi ve prefix görünürlüğü. Hide and restore shared prefixes across desktop search and fullscreen.
+- Diyalog 1.4 · Oyun ve dil çiftine özel çevrimdışı sözlük, daha iyi kısa yanıtlar, menüler ve tuş ipuçları. Per-game offline phrase lists, improved short replies, menus and button prompts.
+- Satır sonları ve yer tutucuların yanındaki noktalama düzeltildi. Fixed escaped line breaks and punctuation beside placeholders.
+- Yarım kalan eklenti etkinleştirmesinde dosyalar yeniden doğrulanır. Interrupted patch activation can resume after every file is verified.
+
 ## v1.4.0 · Linux
 - Diyalog 1.3 · Çevrimdışı bağlam, deyimler, argo ve kısa yanıtlar iyileştirildi. Improved offline context, idioms, slang and short replies.
 - İsteğe bağlı Google Cloud Translation, DeepL API ve Crow/Mozhi. Optional online providers with per-run consent and character limits.

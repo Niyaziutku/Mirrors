@@ -59,4 +59,17 @@ with TemporaryDirectory() as tmp:
             pass
         else:
             raise AssertionError('replayed patch')
+        pointer.write_text('1.2.0')
+        main=plugins/('diyalog-'+version)/'main.pyc'
+        main.write_bytes(b'changed')
+        try:
+            install(payload)
+        except FileExistsError:
+            assert main.read_bytes()==b'changed' and pointer.read_text()=='1.2.0'
+        else:
+            raise AssertionError('activated changed leftover patch')
+        main.write_bytes(b'fixture')
+        install(payload)
+        assert pointer.read_text()==version
+print('PASS interrupted plugin activation recovery, conflicting files preserved')
 print('PASS plugin releases, source checks, size, SHA-256, rollback, activation and replay')

@@ -10,7 +10,7 @@ Mirrors is a standalone Proton launcher for CachyOS x86-64 and KDE Plasma 6. Ope
 
 ## Install from source
 
-The example installs **v1.4.0**. For current features see [main installation and update](../README.md#quick-start).
+The example installs **v1.5.0**. For current features see [main installation and update](../README.md#quick-start).
 
 Use a Plasma 6 session with systemd user services, the CachyOS and multilib repositories, and Vulkan drivers for your GPU including 32-bit support where needed. The first command also updates your system. Review the package transaction before accepting it.
 
@@ -18,7 +18,7 @@ Use a Plasma 6 session with systemd user services, the CachyOS and multilib repo
 sudo pacman -Syu --needed base-devel git cmake ninja qt6-base qt6-svg qt6-wayland \
   kglobalaccel kglobalacceld kservice sdl3 python umu-launcher proton-cachyos-slr \
   libarchive rsync desktop-file-utils xdg-utils xorg-xwayland bubblewrap lib32-gcc-libs
-git clone --depth 1 --branch v1.4.0 https://github.com/Niyaziutku/Mirrors.git
+git clone --depth 1 --branch v1.5.0 https://github.com/Niyaziutku/Mirrors.git
 cd Mirrors
 bash install.sh --no-default
 ~/.Mirrors/bin/mirrors
@@ -34,6 +34,10 @@ The installer refuses to overwrite an existing `~/.Mirrors` directory or desktop
 - Drag one card onto another prefix header to share a prefix. External EXEs stay in place. A dedicated application folder inside a prefix can move, but registry entries and scattered saves do not merge. **Stop** affects every active program in that prefix.
 - Open **Settings → Proton** to pick the default for new prefixes. Existing cards have their own prefix settings. Import installed Valve Stable, Hotfix or Experimental copies, fetch Experimental through anonymous SteamCMD, or browse GE-Proton, UMU-Proton and CachyOS builds. Valve Proton 9.0 needs a local copy. UMU-Proton 9.0 is a community build.
 - Use **Meta+Alt+M** while Mirrors is running to toggle the library. Game shortcuts, Turkish and English UI, accent colors and SDL 3 controller navigation are available. Automatic Steam cover lookup is off by default and sends the game title when enabled.
+
+### Hidden prefixes
+
+Right-click a header or card and choose **Hide prefix**, or use **Prefix settings**. All cards sharing the prefix, including translated copies, disappear from the main list, search and fullscreen. Use **Hidden** in the sidebar to search, launch or **Show in library**. Files, saves, playtime and shortcuts stay in place. Hiding is a display preference. Direct EXE launches and shortcuts still work.
 
 ## Limits
 
@@ -77,7 +81,7 @@ The Windows x64 cross-build passed its isolated Wine/Xvfb startup smoke test. Na
 
 ## Recovery
 
-For v1.4.0 use the [release](https://github.com/Niyaziutku/Mirrors/releases/tag/v1.4.0), verify the downloaded archive against SHA256SUMS and install in a new location as described above. For an existing installation use [update.py](../README.md#quick-start). It updates bin and adds missing bundled themes. Continue building from your Git checkout. The original src snapshot stays unchanged. A lock means Mirrors must be closed. For rollback, close Mirrors, save a copy of the current library, move bin aside and copy bin and library.json from the same backup. Changes since the backup need to be reconciled manually.
+For v1.5.0 use the [release](https://github.com/Niyaziutku/Mirrors/releases/tag/v1.5.0), verify the downloaded archive against SHA256SUMS and install in a new location as described above. For an existing installation use [update.py](../README.md#quick-start). It updates bin and adds missing bundled themes. Continue building from your Git checkout. The original src snapshot stays unchanged. A lock means Mirrors must be closed. For rollback, close Mirrors, save a copy of the current library, move bin aside and copy bin and library.json from the same backup. Changes since the backup need to be reconciled manually.
 
 If a launch fails, check **Prefix settings**, EXE path, working directory, optional wrappers and the latest log under `~/.Mirrors/logs`. Use **Open With** in Dolphin if the association is missing. **Stop** targets Mirrors sessions in that prefix. Save progress before quitting. Control delegated titles in Steam or Heroic.
 
@@ -87,13 +91,17 @@ Search ignores case, punctuation and spacing. Manual cover lookup lets you disam
 
 ## Translation
 
-1. If you use Mirrors 1.3 or earlier, upgrade the app once as described above. Close games. In the sidebar, **Plugins → Diyalog → Download** fetches about 932 MB on first install and restarts Mirrors. Allow 2.5 GB free.
-2. Opening **Plugins** checks GitHub for compatible releases. Choose **Update** to start the download. Diyalog 1.1 or 1.2 → 1.3.0 needs about 53 KB. Upgrading from 1.0 needs an additional 30 MB. Mirrors checks the size and SHA-256 digest, tests the staged plugin and switches versions on success. Installed models stay in place.
+1. If you use Mirrors 1.4 or earlier, upgrade the app once as described above. Close games. In the sidebar, **Plugins → Diyalog → Download** fetches about 932 MB on first install and restarts Mirrors. Allow 2.5 GB free.
+2. Opening **Plugins** checks GitHub for compatible releases. Choose **Update** to start the download. Diyalog 1.1–1.3 → 1.4.0 needs about 57 KB. Upgrading from 1.0 needs an additional 30 MB. Mirrors checks the size and SHA-256 digest, tests the staged plugin and switches versions on success. Installed models stay in place.
 3. Right-click a local EXE → **Settings → Translation → Translate game**. Choose English, Turkish, Japanese or Russian. Offline pairs without English use English as an intermediate language. Fast and Quality use the same offline models. Short answers can draw on the previous line. Some stretched replies are normalized, especially for English to Turkish, e.g. “Yessss!” → “Evet!”. Dialogue stored out of order can still lose context.
 4. **Translate copy** needs a dedicated game folder and room for a complete copy plus backups of changed files. After **Pause and close** or a restart, choose **Resume** on the same card. Files are scanned again and completed blocks are reused. The last incomplete block may repeat. Confirm **Discard progress** to delete a pending job.
 5. The new card shares the original prefix. Game files remain separate in `~/.Mirrors/games/translation-*`. It launches only on request. Translation leaves the original game files alone. Playing can share saves, registry and settings. Back up saves first. Existing cards stay in their current prefixes. With the game closed, choose **Undo translation** on the new card. This restores changed files and removes translation additions. It stops on conflicting edits and keeps the copy and unrelated saves. Older translations without a backup cannot be undone.
 
 Pending jobs live under `~/.Mirrors/state/diyalog/pending` and per-copy backups under `~/.Mirrors/state/diyalog/undo`. Keep the backups and plugin folders.
+
+### Game phrase list
+
+In Mirrors 1.5 with Diyalog 1.4, select the languages and open **Diyalog · Offline → Game phrase list**. Enter one match per line, e.g. `New Game = Yeni macera`, and save. An exact match for that EXE and language pair overrides the offline model. Match case and punctuation. Use plain text without tags, placeholders or commands. Delete a line and save to remove it. Changes apply to new or resumed jobs. Completed copies stay unchanged. Lists are kept locally in `~/.Mirrors/state/diyalog/phrases`, up to 64 KiB each.
 
 ### Translation services
 

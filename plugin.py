@@ -115,7 +115,7 @@ def install(root, source=None, *, formats=False, notify=progress):
 # API 1 uses the immutable 1.0 interpreter/models and the 1.1 format dependencies.
 # Only stable release assets in this repository may supply patch code.
 REPO = 'Niyaziutku/Mirrors'
-MINIMUM = ('1.3.0', 'v1.4.0', 52607, 'e3fee0fc63a1597baf6f3c1bf4890e2465c572649eb5a1edcd5d6e2442edb2aa')
+MINIMUM = ('1.4.0', 'v1.5.0', 57127, '9052fe9207e8c6a255e316c8160cd646d5f167335356396b12eaf3d2358888cc')
 VERSION_RE = r'[1-9][0-9]{0,3}\.(?:0|[1-9][0-9]{0,3})\.(?:0|[1-9][0-9]{0,3})'
 
 
@@ -185,8 +185,8 @@ def install_patch(root, package, source=None, notify=progress):
     if exe.resolve()!=exe:
         raise ValueError('invalid runtime')
     target=folder/('diyalog-'+version)
-    if target.is_symlink() or target.exists():
-        raise FileExistsError('patch already present')
+    if target.is_symlink():
+        raise FileExistsError('invalid patch path')
     with tempfile.TemporaryDirectory(dir=folder,prefix='.patch-') as temp:
         tmp=Path(temp)
         if source is None:
@@ -208,11 +208,24 @@ def install_patch(root, package, source=None, notify=progress):
         (stage/'installed').write_text(sha)
         pointer=tmp/'current'
         pointer.write_text(version)
-        stage.rename(target)
+        # A power loss may leave a verified directory before the pointer is activated.
+        # Reuse it only when every byte still matches the freshly checked release.
+        resume=target.exists()
+        if resume:
+            if target.is_symlink() or not target.is_dir() or {p.name for p in target.iterdir()}!={p.name for p in stage.iterdir()}:
+                raise FileExistsError('patch directory conflict')
+            for src in stage.iterdir():
+                dst=target/src.name
+                if (dst.resolve()!=dst or not dst.is_file() or dst.stat().st_nlink!=1 or
+                        dst.stat().st_size!=src.stat().st_size or dst.read_bytes()!=src.read_bytes()):
+                    raise FileExistsError('patch contents differ')
+        else:
+            stage.rename(target)
         try:
             os.replace(pointer,folder/'diyalog-current')
         except BaseException:
-            target.rename(stage)
+            if not resume:
+                target.rename(stage)
             raise
         notify(100)
 

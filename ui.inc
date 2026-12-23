@@ -67,10 +67,29 @@ void switchPage(int idx) {
     pages->setCurrentIndex(idx);
     modsBtn->setChecked(idx==1);
     systemsBtn->setChecked(idx==2);
-    libraryBtn->setChecked(idx==0 && !trash);
+    libraryBtn->setChecked(idx==0 && !trash && !hiddenView);
+    hiddenBtn->setChecked(idx==0 && hiddenView);
     trashBtn->setChecked(idx==0 && trash);
 }
-QPushButton *libraryBtn = nullptr, *trashBtn = nullptr;
+QPushButton *libraryBtn = nullptr, *trashBtn = nullptr, *hiddenBtn = nullptr;
+void focusPrefix(Str b) {
+    trash=false;
+    hiddenView=boxes.value(b).hidden;
+    if (!hiddenView && !matches(b) && filterBox) filterBox->setCurrentIndex(0);
+    selected=b;
+    if (search) search->clear();
+}
+void toggleHidden(Str b) {
+    if(!boxes.contains(b) || boxes[b].trash) return;
+    auto &box=boxes[b];
+    box.hidden=!box.hidden;
+    if(!save()) { box.hidden=!box.hidden; return; }
+    if(selected==b) selected.clear();
+    if(tv) fillShelf(shelf.value(cursor));
+    refresh();
+    note(box.hidden ? t("Prefix Gizli sekmesine taşındı.","Prefix moved to Hidden.")
+                    : t("Prefix kütüphaneye döndü.","Prefix returned to Library."));
+}
 QLabel *footer = nullptr, *count = nullptr;
 void build() {
     uiLanguage = resolveLanguage(settings.value("lang").toInt(-1));
@@ -137,16 +156,25 @@ void build() {
     libraryBtn = button(
         t("Kütüphane", "Library"),
         [this] {
-            trash = false;
+            trash = hiddenView = false;
             switchPage(0);
             selected.clear();
             search->clear();
             refresh();
         },
         "tab");
+    hiddenBtn = button(t("Gizli","Hidden"),[this]{
+        trash=false;
+        hiddenView=true;
+        switchPage(0);
+        selected.clear();
+        search->clear();
+        refresh();
+    },"tab");
     trashBtn = button(
         t("Çöp", "Trash"),
         [this] {
+            hiddenView = false;
             trash = true;
             switchPage(0);
             selected.clear();
@@ -170,6 +198,7 @@ void build() {
     item(button(t("Kaynaklar","Sources"),[this]{sourcePanel();},"tab"),"sources");
     item(button(t("Eklentiler","Plugins"),[this]{pluginsPanel();},"tab"),"plugin");
     rail->addStretch();
+    item(hiddenBtn,"hidden",true);
     item(trashBtn,"user-trash",true);
     auto gear=button(t("Ayarlar","Settings"),[this]{settingsPanel();},"tab");
     gear->setAccessibleName(t("Ayarlar","Settings"));
@@ -262,13 +291,19 @@ void context(Str b, Str id) {
         }
         m.addAction(t("Prefix ayarları", "Prefix settings"), [=, this] { editBox(b); });
         m.addAction(t("EXE ekle", "Add EXE"), [=, this] { chooseFile(b); });
-        m.addSeparator();
-        m.addAction(t("Kaldır", "Remove"), [=, this] {
-            if (id.isEmpty())
-                emptyAction(b);
-            else
-                removeGame(id);
-        });
+        auto hideAction=m.addAction(ico("hidden"), boxes.value(b).hidden ?
+            t("Kütüphanede göster","Show in library") : t("Prefixi gizle","Hide prefix"),
+            [this,b]{toggleHidden(b);});
+        hideAction->setObjectName("toggleHidden");
+        if (!id.isEmpty() || members(b).isEmpty()) {
+            m.addSeparator();
+            m.addAction(t("Kaldır", "Remove"), [=, this] {
+                if (id.isEmpty())
+                    emptyAction(b);
+                else
+                    removeGame(id);
+            });
+        }
     }
     m.exec(QCursor::pos());
 }
@@ -276,8 +311,7 @@ void restore(Str b) {
     if (!boxes.contains(b))
         return;
     boxes[b].trash = false;
-    trash = false;
-    selected = b;
+    focusPrefix(b);
     commit();
 }
 void activateSelected() {
@@ -395,6 +429,7 @@ QWidget *details(Str b) {
         undo->setEnabled(!busy(b));
         head->addWidget(undo);
     }
+    if (hiddenView) head->addWidget(button(t("Kütüphanede göster","Show in library"),[this,b]{toggleHidden(b);},"bare"));
     head->addWidget(label(boxes[b].runner, "muted"));
     l->addLayout(head);
     if (trash) {
@@ -466,12 +501,13 @@ void refresh() {
     anchors.clear();
     cols = columns();
     QMap<Str, qint64> usage, recent;
-    int bin = 0;
+    int bin = 0, hiddenCount = 0;
     const auto needle = searchKey(query);
     for (auto b : boxes) {
         if (b.trash)
             bin++;
-        if (b.trash != trash || (!trash && !matches(b.id)))
+        else if (b.hidden) hiddenCount++;
+        if (b.trash != trash || (!trash && (b.hidden!=hiddenView || (!hiddenView && !matches(b.id)))))
             continue;
         bool match = searchKey(b.name).contains(needle);
         for (auto id : members(b.id)) {
@@ -487,15 +523,16 @@ void refresh() {
         if (match)
             shown << b.id;
     }
-    filterBox->setEnabled(!trash);
-    if(!trash)for(auto id:sources.keys())
+    filterBox->setVisible(!trash && !hiddenView);
+    if(!trash && !hiddenView)for(auto id:sources.keys())
         if(matches(id) && searchKey(sourceName(id)).contains(needle)) shown<<id;
-    libraryBtn->setChecked(pages->currentIndex()==0 && !trash);
+    libraryBtn->setChecked(pages->currentIndex()==0 && !trash && !hiddenView);
+    hiddenBtn->setChecked(pages->currentIndex()==0 && hiddenView);
     trashBtn->setChecked(pages->currentIndex()==0 && trash);
     trashBtn->setText(t("Çöp", "Trash") + (bin ? "  " + Str::number(bin) : ""));
     count->setText(Str::number(shown.size()));
     footer->setText(
-        "●   " + standard() + "       ·       " + Str::number(boxes.size() - bin) +
+        "●   " + standard() + "       ·       " + Str::number(trash ? bin : hiddenView ? hiddenCount : boxes.size() - bin - hiddenCount) +
         " prefix       ·       " + Str::number(jobs.size()) + t(" çalışıyor", " running") +
         "       ·       " +
         (flag("pad", true) && pad ? padFamily(SDL_GetGamepadID(pad)) + t(" bağlı", " connected") : opt("hot", "Meta+Alt+M")));
@@ -511,14 +548,15 @@ void refresh() {
     });
     if (shown.isEmpty()) {
         v->addStretch();
-        if (!trash && query.isEmpty())
+        if (!trash && !hiddenView && query.isEmpty())
             v->addWidget(new Poster);
         v->addWidget(label(!query.isEmpty() ? t("Eşleşme yok", "No matches")
+                           : hiddenView ? t("Gizli prefix yok","No hidden prefixes")
                            : trash          ? t("Çöp boş", "Trash is empty")
                                             : t("İlk kartuşunu ekle", "Add your first cartridge"),
                            "h2"),
                      0, Qt::AlignHCenter);
-        if (!trash && query.isEmpty()) {
+        if (!trash && !hiddenView && query.isEmpty()) {
 
             v->addWidget(button(
                              t("＋  EXE seç", "＋  Choose EXE"), [this] { chooseFile(); }, "primary"),
@@ -555,6 +593,8 @@ void refresh() {
                         header->fontMetrics().elidedText(title, Qt::ElideRight, width()-225).replace("&","&&"));
         header->setAccessibleName("Prefix " + title);
         header->setToolTip(title);
+        header->setContextMenuPolicy(Qt::CustomContextMenu);
+        connect(header,&QWidget::customContextMenuRequested,this,[this,b]{context(b,{});});
         connect(header,&QPushButton::clicked,this,[this,b]{
             selected = selected == b ? Str() : b;
             setFocus();

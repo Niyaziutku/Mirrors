@@ -106,6 +106,14 @@ static QIcon ico(Str name) {
             p.drawLine(QPointF(0, -7.8), QPointF(0, -10.2));
             p.rotate(45);
         }
+    } else if (name == "hidden") {
+        QPainterPath path;
+        path.moveTo(2,12);
+        path.cubicTo(7,3,17,3,22,12);
+        path.cubicTo(17,21,7,21,2,12);
+        p.drawPath(path);
+        p.drawEllipse(QPointF(12,12),3,3);
+        p.drawLine(3,3,21,21);
     } else if (name == "search") {
         p.drawEllipse(QPointF(10, 10), 6.7, 6.7);
         p.drawLine(15, 15, 21, 21);
@@ -156,6 +164,7 @@ struct Box {
     Str id, name, runner;
     bool trash = false;
     J defaults{};
+    bool hidden = false;
 };
 struct Game {
     Str id, name, file, box, hot;
@@ -180,7 +189,7 @@ class Hub : public QWidget {
     QMap<Str, Str> chosen;
     J settings, profiles;
     Str selected, query;
-    bool trash = false, closing = false;
+    bool trash = false, hiddenView = false, closing = false;
     int sortBy = 0, cols = 0;
     QVBoxLayout *base;
     QScrollArea *scroll = nullptr;
@@ -319,6 +328,7 @@ class Hub : public QWidget {
         for (auto v : db.value("boxes").toArray()) {
             J o = v.toObject();
             Box b{o["id"].toString(), o["name"].toString(), o["runner"].toString(), o["trash"].toBool()};
+            b.hidden = o["hidden"].toBool();
             b.defaults = readOptions(o.value("defaults"));
             if (!validId(b.id) || boxes.contains(b.id))
                 throw std::runtime_error("Invalid prefix");
@@ -340,7 +350,7 @@ class Hub : public QWidget {
         QJsonArray bs, gs;
         for (auto &b : boxes)
             bs.append(J{{"id", b.id}, {"name", b.name}, {"runner", b.runner}, {"trash", b.trash},
-                        {"defaults", b.defaults}});
+                        {"defaults", b.defaults}, {"hidden", b.hidden}});
         for (auto &g : games)
             gs.append(J{{"id", g.id},
                         {"name", g.name},

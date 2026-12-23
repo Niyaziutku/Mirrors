@@ -167,7 +167,7 @@ void controlPanel(QWidget *parent) {
     auto game = new QComboBox;
     game->addItem(t("Tüm kartlar", "All cards"), "");
     for (auto &g : games)
-        if (!boxes.value(g.box).trash)
+        if (!boxes.value(g.box).trash && !boxes.value(g.box).hidden)
             game->addItem(g.name, g.id);
     for (auto id : sources.keys())
         game->addItem(sourceName(id), id);

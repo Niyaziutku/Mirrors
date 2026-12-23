@@ -140,3 +140,22 @@ def restore(root, name):
                 os.replace(temp,path)
     shutil.rmtree(record)
     return len(pending)
+
+
+def load_phrases(state, identity, pair):
+    path = direct(state/'phrases'/(identity+'-'+pair+'.txt'))
+    if not path.exists():
+        return {}
+    if not path.is_file() or path.stat().st_size>65536 or path.stat().st_nlink!=1:
+        raise ValueError('Invalid phrase list')
+    entries={}
+    for row in path.read_text(encoding='utf-8').splitlines():
+        if not row.strip():
+            continue
+        key,separator,value = row.partition('=')
+        key,value=key.strip(),value.strip()
+        if (not separator or not key or not value or key in entries or
+                re.search(r'[\x00-\x1f\x7f{}<>\[\]\\%$]',row)):
+            raise ValueError('Invalid phrase list')
+        entries[key]=value
+    return entries

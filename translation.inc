@@ -68,6 +68,65 @@ static bool verifiedCopy(const J &report,Str source,Str dest,Str pair) {
     }
     return b.atEnd();
 }
+void editPhrases(const Str &source,const Str &pair,QWidget *parent) {
+    if(!QRegularExpression("^(en|ja|ru|tr)_(en|ja|ru|tr)$").match(pair).hasMatch()) return;
+    auto dir=root+"/state/diyalog/phrases";
+    auto path=dir+"/"+QFileInfo(translationJob(source)).fileName()+"-"+pair+".txt";
+    auto failure=[this]{error(t("Sözlük dosyası açılamadı.","Cannot open phrase list."));};
+    if(canonical(root+"/state")!=root+"/state" || QFileInfo(root+"/state/diyalog").isSymLink() ||
+       !QDir().mkpath(dir) || canonical(dir)!=dir || QFileInfo(path).isSymLink()) {
+        failure();
+        return;
+    }
+    QDialog editor(parent);
+    editor.setWindowTitle(t("Oyun sözlüğü","Game phrase list")+" · "+pair);
+    auto layout=vbox(&editor);
+    layout->addWidget(label(t("Her satıra tam bir karşılık yaz.","One exact match per line."),"muted"));
+    auto text=new QPlainTextEdit;
+    text->setObjectName("phrases");
+    text->setMinimumSize(420,190);
+    text->setPlaceholderText("New Game = Yeni oyun\nWelcome back! = Tekrar hoş geldin!");
+    QFile input(path);
+    if (input.exists()) {
+        if (!QFileInfo(path).isFile() || !input.open(QIODevice::ReadOnly) || input.size()>65536) {
+            failure();
+            return;
+        }
+        text->setPlainText(Str::fromUtf8(input.readAll()));
+        input.close();
+    }
+    layout->addWidget(text);
+    auto savePhrases=button(t("Kaydet","Save"),[&]{
+        const auto content=text->toPlainText();
+        const auto bytes=content.toUtf8();
+        if(bytes.size()>65536) {
+            error(t("Sözlük sınırı 64 KiB.","Phrase list limit is 64 KiB."));
+            return;
+        }
+        QSet<Str> found;
+        int n=0;
+        for(const auto &row:content.split('\n')) {
+            ++n;
+            if(row.trimmed().isEmpty()) continue;
+            const auto pos=row.indexOf('=');
+            const auto key=row.left(pos).trimmed();
+            static const QRegularExpression special(R"([\x00-\x1f\x7f{}<>\[\]\\%$])");
+            if(pos<1 || key.isEmpty() || row.mid(pos+1).trimmed().isEmpty() ||
+               found.contains(key) || special.match(row).hasMatch()) {
+                error(t("Satır %1 geçersiz veya yinelenmiş.","Invalid or duplicate line %1.").arg(n));
+                return;
+            }
+            found.insert(key);
+        }
+        QSaveFile output(path);
+        if (canonical(dir)!=dir || QFileInfo(path).isSymLink() || !output.open(QIODevice::WriteOnly) ||
+            !output.setPermissions(QFileDevice::ReadOwner|QFileDevice::WriteOwner) ||
+            output.write(bytes)!=bytes.size() || !output.commit()) { failure(); return; }
+        editor.accept();
+    },"primary");
+    layout->addWidget(savePhrases);
+    editor.exec();
+}
 void translateGame(Str id) {
     if (!games.contains(id) || busy(games[id].box)) return;
     auto source=games[id].file;
@@ -123,7 +182,15 @@ void translateGame(Str id) {
     provider->addItem("Crow · Mozhi · DeepL","crow-deepl");
     provider->addItem("Crow · Mozhi · Bing","crow-bing");
     provider->setVisible(supported);
-    l->addWidget(provider);
+    auto serviceRow=line();
+    serviceRow->addWidget(provider,1);
+    auto listBtn=button(t("Oyun sözlüğü","Game phrase list"),[&]{
+        editPhrases(source,from->currentData().toString()+"_"+to->currentData().toString(),&d);
+    });
+    listBtn->setObjectName("phraseList");
+    serviceRow->addWidget(listBtn);
+    l->addLayout(serviceRow);
+    const bool hasList=supported && QVersionNumber::fromString(patchVersion())>=QVersionNumber(1,4,0);
     auto online=new QWidget;
     auto opts=vbox(online);
     opts->setContentsMargins(0,0,0,0);
@@ -160,6 +227,7 @@ void translateGame(Str id) {
         consent->setChecked(false);
         apiKey->setVisible(!crow);
         mode->setVisible(!remote);
+        listBtn->setVisible(hasList && !remote);
         online->setVisible(remote);
         if(crow && !QFileInfo("/usr/bin/crow").isExecutable())
             noteText->setText(t("Crow Translate kurulu değil.","Crow Translate is not installed."));
@@ -234,6 +302,7 @@ void translateGame(Str id) {
         }
         auto pair=from->currentData().toString()+"_"+to->currentData().toString();
         start->hide();
+        listBtn->setEnabled(false);
         discard->hide();
         progress->show();
         close->setText(enhanced?t("Duraklat ve kapat","Pause and close"):t("İptal et","Cancel"));

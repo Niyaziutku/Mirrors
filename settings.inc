@@ -122,7 +122,7 @@ void pollPad() {
         return;
     auto down = [&](auto key) { return SDL_GetGamepadButton(pad, key); };
     if (down(SDL_GAMEPAD_BUTTON_LEFT_SHOULDER) || down(SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER)) {
-        if((tv ? panel<0 : pages->currentIndex()==0 && !trash) && padClock.elapsed()>240) {
+        if((tv ? panel<0 : pages->currentIndex()==0 && !trash && !hiddenView) && padClock.elapsed()>240) {
             cycleFilter(down(SDL_GAMEPAD_BUTTON_LEFT_SHOULDER)?-1:1);
             padClock.restart();
         }
