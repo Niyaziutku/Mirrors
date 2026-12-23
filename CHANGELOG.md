@@ -1,5 +1,9 @@
 # Mirrors
 
+## v1.5.1 · Linux
+- Filtreler yalnızca kütüphanedeki kaynakları gösterir. Source filters follow the visible library and disappear for a single source.
+- Çöp’e sağ tıkla → Çöpü boşalt. Right-click Trash → Empty trash. One confirmation covers every eligible prefix and its saves.
+
 ## v1.5.0 · Linux
 - Gizli sekmesi ve prefix görünürlüğü. Hide and restore shared prefixes across desktop search and fullscreen.
 - Diyalog 1.4 · Oyun ve dil çiftine özel çevrimdışı sözlük, daha iyi kısa yanıtlar, menüler ve tuş ipuçları. Per-game offline phrase lists, improved short replies, menus and button prompts.

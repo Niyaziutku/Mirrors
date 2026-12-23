@@ -29,6 +29,12 @@ CachyOS ve KDE Plasma 6 için bağımsız Proton kütüphanesi. C++20, Qt 6, KDE
 - **Düzenle** ile adı, EXE konumunu, kapağı ve oyun kısayolunu değiştir. Otomatik kapak araması varsayılan olarak kapalıdır. Etkinleştirildiğinde oyun adı Steam mağazasına gönderilir. Oturum açılmaz. Tam eşleşme yoksa yerel görsel seçilebilir.
 - Meta+Alt+M, Mirrors çalıştığı sürece kütüphaneyi gösterir veya gizler. Pencereyi gizlemek oyunu durdurmaz. X veya tepsi menüsünden çıkış, açık oturumlar varsa kapatma onayı ister. Oyunu önceden kaydet. Kumandada yön tuşları veya sol çubuk, A başlatma, B geri, X grupta geçiş ve Start ayarları açar.
 
+### Filtreler ve Çöp
+
+Kütüphanede birden fazla kaynak varsa yalnızca görünen kaynaklar ve **Tümü** listelenir. Tek kaynağın varsa filtre gizlenir. Masaüstünde ve tam ekranda PgUp/PgDn veya kumandanın omuz tuşları aynı listeyi kullanır.
+
+Sol menüde **Çöp** simgesine sağ tıkla → **Çöpü boşalt**. Onay, arama sonuçları dışında kalanlar dahil tüm Mirrors çöpünü kapsar. Prefixler ve içlerindeki kayıtlar kalıcı olarak silinir. Kullanımdaki veya bağlı kartı bulunan prefixler atlanır. Sistem çöpü etkilenmez.
+
 ### Gizli prefixler
 
 Prefix başlığına veya bir karta sağ tıklayıp **Prefixi gizle** seç. Aynı seçenek **Prefix ayarları** içinde de var. Paylaşılan prefixin tüm kartları, çevrilmiş kopyalar dahil, ana listeden, aramadan ve tam ekrandan çıkar. Sol menüdeki **Gizli** sekmesinde arayabilir, başlatabilir ve **Kütüphanede göster** ile geri getirebilirsin. Oyunlar, kayıtlar, süreler ve kısayollar korunur. Dosyalar taşınmaz. Bu seçenek erişimi kilitlemez. EXE veya kısayol hâlâ çalışır.
@@ -82,7 +88,7 @@ Windows x64 için çapraz derlenen EXE geçici Wine/Xvfb oturumunda açılış t
 
 ## Kurtarma
 
-[v1.5.0](https://github.com/Niyaziutku/Mirrors/releases/tag/v1.5.0) için hazır CachyOS arşivini SHA256SUMS ile doğrula. Açılan klasörde ilk kurulum için `bash install.sh --no-default ./bin/mirrors` çalıştır. Mevcut kurulumda [update.py](../README.tr.md#kurulum) bin dizinini yeniler ve eksik hazır temaları ekler. Eski src kopyası korunur. Yeni derlemeler için Git dizinini kullan. Kilit varsa Mirrors’ı kapat. Geri dönüşte Mirrors kapalıyken güncel kütüphaneyi ayrıca yedekle, bin dizinini kenara al, aynı yedekten bin ve library.json dosyalarını geri kopyala. Yedekten sonraki değişiklikleri elle kontrol et.
+[v1.5.1](https://github.com/Niyaziutku/Mirrors/releases/tag/v1.5.1) için hazır CachyOS arşivini SHA256SUMS ile doğrula. Açılan klasörde ilk kurulum için `bash install.sh --no-default ./bin/mirrors` çalıştır. Mevcut kurulumda [update.py](../README.tr.md#kurulum) bin dizinini yeniler ve eksik hazır temaları ekler. Eski src kopyası korunur. Yeni derlemeler için Git dizinini kullan. Kilit varsa Mirrors’ı kapat. Geri dönüşte Mirrors kapalıyken güncel kütüphaneyi ayrıca yedekle, bin dizinini kenara al, aynı yedekten bin ve library.json dosyalarını geri kopyala. Yedekten sonraki değişiklikleri elle kontrol et.
 
 Başlatma hatasında prefix ayarlarını, EXE yolunu, çalışma dizinini, seçili araçları ve `~/.Mirrors/logs` altındaki son günlüğü kontrol et. EXE ilişkisi yoksa Dolphin’de **Birlikte Aç** kullan. Durdur yalnız o prefixteki Mirrors oturumlarını hedefler. Çıkmadan önce oyunu kaydet. İstemci oyunlarını Steam veya Heroic’ten durdur.
 

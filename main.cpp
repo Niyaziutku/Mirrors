@@ -288,7 +288,9 @@ class Hub : public QWidget {
         auto l = members(b);
         return l.contains(chosen.value(b)) ? chosen.value(b) : l.value(0);
     }
+    QSet<Str> deleting;
     bool busy(Str b) const {
+        if (deleting.contains(b)) return true;
         for (auto &j : jobs)
             if (j.box == b)
                 return true;

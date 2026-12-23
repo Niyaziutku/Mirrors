@@ -321,9 +321,13 @@ void chooseBox(Str id) {
     });
     menu.exec(QCursor::pos());
 }
-bool purge(Str b) {
-    if (!boxes.contains(b) || !validId(b) || busy(b) || !members(b).isEmpty())
-        return false;
+bool canPurge(const Str &b) const {
+    if (!boxes.contains(b) || !validId(b) || busy(b) || stopping.contains(b)) return false;
+    for (const auto &g:games)
+        if (g.box==b || inside(QDir::cleanPath(g.file),pref(b))) return false;
+    return true;
+}
+static bool removePrefixFiles(const Str &b) {
     auto path = pref(b);
     if (QFileInfo(path).isSymLink() || canonical(path) != path ||
         canonical(root + "/prefixes") != root + "/prefixes")
@@ -336,10 +340,54 @@ bool purge(Str b) {
         if (mount == path || inside(mount, path))
             return false;
     }
-    if (!QDir(path).removeRecursively())
-        return false;
+    return QDir(path).removeRecursively();
+}
+bool purge(Str b) {
+    if (!canPurge(b) || !removePrefixFiles(b)) return false;
     boxes.remove(b);
     return true;
+}
+void emptyTrash() {
+    if (closing || !deleting.isEmpty()) return;
+    QStringList batch;
+    for (const auto &b:std::as_const(boxes)) if (b.trash) batch<<b.id;
+    auto title=t("Çöpü boşalt","Empty trash");
+    if (batch.isEmpty() || !confirm(title,
+        t("Mirrors çöpündeki %1 prefix, içlerindeki kayıtlar dahil kalıcı olarak silinsin mi?",
+          "Permanently delete all %1 prefixes in Mirrors trash, including their saves?").arg(batch.size()),
+        title)) return;
+
+    // Recheck the confirmed IDs. New arrivals and restored prefixes are outside this operation.
+    for (const auto &id:batch)
+        if (boxes.value(id).trash && canPurge(id)) deleting.insert(id);
+    QStringList removed;
+    if (!deleting.isEmpty()) {
+        QProgressDialog progress(title,{},0,0,this);
+        progress.setWindowModality(Qt::ApplicationModal);
+        progress.setCancelButton(nullptr);
+        progress.setWindowFlag(Qt::WindowCloseButtonHint,false);
+        progress.setMinimumDuration(0);
+        QEventLoop loop;
+        auto task=QThread::create([ids=deleting,&removed] {
+            for (const auto &id:ids)
+                if (removePrefixFiles(id)) removed<<id;
+        });
+        connect(task,&QThread::finished,&loop,&QEventLoop::quit);
+        progress.show();
+        task->start();
+        loop.exec();
+        task->wait();
+        delete task;
+        deleting.clear();
+        for (const auto &id:removed) {
+            boxes.remove(id);
+            chosen.remove(id);
+            if (selected==id) selected.clear();
+        }
+        commit();
+    }
+    note(t("%1 prefix silindi · %2 atlandı","%1 deleted · %2 skipped")
+         .arg(removed.size()).arg(batch.size()-removed.size()));
 }
 void emptyAction(Str b) {
     if (!boxes.contains(b) || busy(b) || !members(b).isEmpty())

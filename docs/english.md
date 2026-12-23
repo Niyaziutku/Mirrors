@@ -10,7 +10,7 @@ Mirrors is a standalone Proton launcher for CachyOS x86-64 and KDE Plasma 6. Ope
 
 ## Install from source
 
-The example installs **v1.5.0**. For current features see [main installation and update](../README.md#quick-start).
+The example installs **v1.5.1**. For current features see [main installation and update](../README.md#quick-start).
 
 Use a Plasma 6 session with systemd user services, the CachyOS and multilib repositories, and Vulkan drivers for your GPU including 32-bit support where needed. The first command also updates your system. Review the package transaction before accepting it.
 
@@ -18,7 +18,7 @@ Use a Plasma 6 session with systemd user services, the CachyOS and multilib repo
 sudo pacman -Syu --needed base-devel git cmake ninja qt6-base qt6-svg qt6-wayland \
   kglobalaccel kglobalacceld kservice sdl3 python umu-launcher proton-cachyos-slr \
   libarchive rsync desktop-file-utils xdg-utils xorg-xwayland bubblewrap lib32-gcc-libs
-git clone --depth 1 --branch v1.5.0 https://github.com/Niyaziutku/Mirrors.git
+git clone --depth 1 --branch v1.5.1 https://github.com/Niyaziutku/Mirrors.git
 cd Mirrors
 bash install.sh --no-default
 ~/.Mirrors/bin/mirrors
@@ -34,6 +34,12 @@ The installer refuses to overwrite an existing `~/.Mirrors` directory or desktop
 - Drag one card onto another prefix header to share a prefix. External EXEs stay in place. A dedicated application folder inside a prefix can move, but registry entries and scattered saves do not merge. **Stop** affects every active program in that prefix.
 - Open **Settings → Proton** to pick the default for new prefixes. Existing cards have their own prefix settings. Import installed Valve Stable, Hotfix or Experimental copies, fetch Experimental through anonymous SteamCMD, or browse GE-Proton, UMU-Proton and CachyOS builds. Valve Proton 9.0 needs a local copy. UMU-Proton 9.0 is a community build.
 - Use **Meta+Alt+M** while Mirrors is running to toggle the library. Game shortcuts, Turkish and English UI, accent colors and SDL 3 controller navigation are available. Automatic Steam cover lookup is off by default and sends the game title when enabled.
+
+### Filters and trash
+
+With multiple sources, the filter shows **All** and only sources represented in the visible library. With a single source the filter disappears. Desktop and fullscreen use the same list for PgUp/PgDn and controller shoulders.
+
+Right-click **Trash** in the sidebar → **Empty trash**. One confirmation covers all of Mirrors trash, including items outside the current search. Prefixes and their saves are permanently deleted. Busy prefixes and those with attached cards are skipped. System trash is unaffected.
 
 ### Hidden prefixes
 
@@ -81,7 +87,7 @@ The Windows x64 cross-build passed its isolated Wine/Xvfb startup smoke test. Na
 
 ## Recovery
 
-For v1.5.0 use the [release](https://github.com/Niyaziutku/Mirrors/releases/tag/v1.5.0), verify the downloaded archive against SHA256SUMS and install in a new location as described above. For an existing installation use [update.py](../README.md#quick-start). It updates bin and adds missing bundled themes. Continue building from your Git checkout. The original src snapshot stays unchanged. A lock means Mirrors must be closed. For rollback, close Mirrors, save a copy of the current library, move bin aside and copy bin and library.json from the same backup. Changes since the backup need to be reconciled manually.
+For v1.5.1 use the [release](https://github.com/Niyaziutku/Mirrors/releases/tag/v1.5.1), verify the downloaded archive against SHA256SUMS and install in a new location as described above. For an existing installation use [update.py](../README.md#quick-start). It updates bin and adds missing bundled themes. Continue building from your Git checkout. The original src snapshot stays unchanged. A lock means Mirrors must be closed. For rollback, close Mirrors, save a copy of the current library, move bin aside and copy bin and library.json from the same backup. Changes since the backup need to be reconciled manually.
 
 If a launch fails, check **Prefix settings**, EXE path, working directory, optional wrappers and the latest log under `~/.Mirrors/logs`. Use **Open With** in Dolphin if the association is missing. **Stop** targets Mirrors sessions in that prefix. Save progress before quitting. Control delegated titles in Steam or Heroic.
 

@@ -308,6 +308,7 @@ void launch(Str id, Str configBox = {}) {
          boxes[b].runner);
 }
 void closeEvent(QCloseEvent *e) override {
+    if (!deleting.isEmpty()) { e->ignore(); return; }
     if (!jobs.isEmpty() || !workers.isEmpty()) {
         e->ignore();
         if (closing) return;

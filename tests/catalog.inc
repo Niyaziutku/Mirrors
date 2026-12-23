@@ -1,7 +1,7 @@
 h.refresh();
-h.changeFilter(2);
+h.changeFilter(h.filterIds.indexOf("Steam"));
 if(h.shown.size()!=1 || h.category(h.shown.first())!="Steam") qFatal("Steam filter");
-h.changeFilter(5);
+h.changeFilter(h.filterIds.indexOf("emu"));
 if(h.shown.size()!=19) qFatal("Emulator filter");
 auto item=h.shown.first();
 if(h.tiles.first()->accessibleName().isEmpty()) qFatal("Accessible card");

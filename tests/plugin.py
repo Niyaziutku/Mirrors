@@ -15,8 +15,8 @@ with TemporaryDirectory() as temp:
     def package(extra='', link=False):
         stream = io.BytesIO()
         with zipfile.ZipFile(stream, 'w') as z:
-            z.writestr(api['PYTHON'], b'test interpreter')
-            z.writestr('main.pyc', b'fake engine')
+            z.writestr(zipfile.ZipInfo(api['PYTHON']), b'test interpreter')
+            z.writestr(zipfile.ZipInfo('main.pyc'), b'fake engine')
             if extra:
                 info = zipfile.ZipInfo(extra)
                 if link:

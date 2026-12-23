@@ -2,7 +2,7 @@ if (qEnvironmentVariableIsSet("MIRRORS_CLIENT_TEST")) {
     if (qEnvironmentVariableIsSet("MIRRORS_REOPEN")) {
         h.refresh();
         if (h.sources.size()!=22 || h.emulators.size()!=17) qFatal("Binding persistence");
-        h.changeFilter(5);
+        h.changeFilter(h.filterIds.indexOf("emu"));
         for(auto widget:h.tiles){
             auto card=static_cast<Tile *>(widget);
             if(h.sources[card->id].toObject()["source"]!="NDS") continue;

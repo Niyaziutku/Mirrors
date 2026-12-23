@@ -71,7 +71,7 @@ void paintLounge(QPainter &p) {
         }
     }
     write(58, 30, 400, 32, skin.icon + "  Mirrors", skin.active, 800);
-    write(424,34,450,22,"LB   ‹   "+filterLabel(filterId())+"   ›   RB",skin.active);
+    if (filterIds.size()>1) write(424,34,450,22,"LB   ‹   "+filterLabel(filterId())+"   ›   RB",skin.active);
     write(895, 34, 320, 22,
           skin.title + "    /    " + Str::number(shelf.isEmpty() ? 0 : cursor + 1) + "  ·  " +
               Str::number(shelf.size()),

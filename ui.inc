@@ -85,7 +85,6 @@ void toggleHidden(Str b) {
     box.hidden=!box.hidden;
     if(!save()) { box.hidden=!box.hidden; return; }
     if(selected==b) selected.clear();
-    if(tv) fillShelf(shelf.value(cursor));
     refresh();
     note(box.hidden ? t("Prefix Gizli sekmesine taşındı.","Prefix moved to Hidden.")
                     : t("Prefix kütüphaneye döndü.","Prefix returned to Library."));
@@ -200,15 +199,21 @@ void build() {
     rail->addStretch();
     item(hiddenBtn,"hidden",true);
     item(trashBtn,"user-trash",true);
+    trashBtn->setContextMenuPolicy(Qt::CustomContextMenu);
+    connect(trashBtn,&QWidget::customContextMenuRequested,this,[this](QPoint pos){
+        QMenu menu(this);
+        auto clear=menu.addAction(ico("user-trash"),t("Çöpü boşalt","Empty trash"),[this]{emptyTrash();});
+        clear->setObjectName("emptyTrash");
+        clear->setEnabled(deleting.isEmpty() && std::any_of(boxes.cbegin(),boxes.cend(),[](const Box &b){return b.trash;}));
+        menu.exec(trashBtn->mapToGlobal(pos));
+    });
     auto gear=button(t("Ayarlar","Settings"),[this]{settingsPanel();},"tab");
     gear->setAccessibleName(t("Ayarlar","Settings"));
     item(gear,"settings-configure");
     n->setSpacing(3);
     n->setContentsMargins(15,10,15,10);
     filterBox=new QComboBox;
-    for (auto key:filterIds) filterBox->addItem(filterLabel(key),key);
     filterBox->setAccessibleName(t("Kaynak filtresi","Source filter"));
-    filterBox->setCurrentIndex(filterIds.indexOf(filterId()));
     connect(filterBox,&QComboBox::currentIndexChanged,this,[this](int i){changeFilter(i);});
     n->addWidget(filterBox);
     count = label("", "count");
@@ -308,7 +313,7 @@ void context(Str b, Str id) {
     m.exec(QCursor::pos());
 }
 void restore(Str b) {
-    if (!boxes.contains(b))
+    if (!boxes.contains(b) || deleting.contains(b))
         return;
     boxes[b].trash = false;
     focusPrefix(b);
@@ -483,9 +488,12 @@ QWidget *details(Str b) {
     return w;
 }
 void refresh() {
-    if (tv) tv->update();
-    if (!scroll)
-        return;
+    if (!scroll) return;
+    syncFilters();
+    if (tv) {
+        fillShelf(shelf.value(cursor));
+        tv->update();
+    }
     int oldPos = scroll->verticalScrollBar()->value();
     if (auto old = scroll->takeWidget()) {
         old->hide();
@@ -523,7 +531,6 @@ void refresh() {
         if (match)
             shown << b.id;
     }
-    filterBox->setVisible(!trash && !hiddenView);
     if(!trash && !hiddenView)for(auto id:sources.keys())
         if(matches(id) && searchKey(sourceName(id)).contains(needle)) shown<<id;
     libraryBtn->setChecked(pages->currentIndex()==0 && !trash && !hiddenView);

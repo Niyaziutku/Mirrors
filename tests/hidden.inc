@@ -19,6 +19,7 @@ if (!visibilityTest.isEmpty()) {
         header->customContextMenuRequested(QPoint(5,5));
     };
     if (visibilityTest=="hide") {
+        #include "sidebar.inc"
         auto openList=[&](bool create){
             QTimer::singleShot(15,&h,[create]{
                 auto modal=qobject_cast<QDialog *>(QApplication::activeModalWidget());
@@ -49,7 +50,6 @@ if (!visibilityTest.isEmpty()) {
     if (!h.shelf.isEmpty()) qFatal("Visible in fullscreen");
     h.trashBtn->click();
     if (!h.shown.isEmpty()) qFatal("Visibility changed trash");
-    h.filterBox->setCurrentIndex(h.filterIds.indexOf("Steam"));
     h.hiddenBtn->click();
     if (h.shown!=QStringList{box}) qFatal("Filter leaked to Hidden");
     h.anchors.value(box)->setFocus();
