@@ -8,6 +8,7 @@ STRETCHED = {
     "help": "help", "hey": "hey", "hi": "hi", "hello": "hello", "wow": "wow",
     "yay": "yay", "why": "why", "what": "what", "sorry": "sorry", "thanks": "thanks",
     "really": "really", "cool": "cool", "god": "god", "nice": "nice", "oh": "oh",
+    "good": "good", "so": "so", "too": "too", "look": "look", "free": "free", "well": "well",
     "go": "go", "run": "run", "fine": "fine", "finally": "finally", "great": "great",
     "evet": "evet", "hayır": "hayır", "tamam": "tamam", "да": "да", "нет": "нет",
 }
@@ -104,11 +105,14 @@ def normalize(text):
         key = raw.lower()
         if key in STRETCHED or not re.search(r'(.)\1{2,}', key):
             return raw
-        short = re.sub(r'(.)\1+', r'\1', key)
-        for expected in STRETCHED:
-            if len(key) > len(expected) and short == re.sub(r'(.)\1+', r'\1', expected):
-                return expected.capitalize() if raw[0].isupper() else expected
-        return raw
+        squash = lambda s: re.sub(r'(.)\1+', r'\1', s)
+        found = [w for w in STRETCHED if len(key) > len(w) and squash(key) == squash(w)]
+        if not found:
+            return raw
+        # "goood" is good, "goddd" is god. Prefer the word whose doubled letters are present.
+        doubled = lambda w: [m[0] for m in re.finditer(r'(.)\1', w)]
+        expected = max(found, key=lambda w: sum(1 if d in key else -1 for d in doubled(w)))
+        return expected.capitalize() if raw[0].isupper() else expected
     return re.sub(r"\b[^\W\d_]*([^\W\d_])\1+[^\W\d_]*\b", word, text, flags=re.I)
 
 

@@ -68,4 +68,12 @@ with tempfile.TemporaryDirectory() as temp, redirect_stdout(io.StringIO()):
     assert (w.runners/item(new)['key']/'version').read_bytes()==b'new'
     (w.runners/key/'.mirrors-build').unlink()
     assert item(old)['state']=='unknown'
+    # Unrecorded copies with identical files count as installed, changed ones do not.
+    local=dict(key=key,source='local',digest=w.valve_revision(w.runners/key))
+    assert w.revision(local)==local
+    (w.runners/key/'proton').write_bytes(b'edited')
+    assert w.revision(local)['state']=='unknown'
+    w.CACHY=w.runners/key
+    packaged=dict(key=key,digest='b'*64,system=True)
+    assert w.revision(packaged)==packaged and w.revision(dict(packaged,system=False))['state']=='unknown'
 print("PASS upstream releases, same-name update, stale cache, interrupted install and side-by-side rollback")

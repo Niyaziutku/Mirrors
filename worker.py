@@ -116,6 +116,19 @@ def valve_revision(folder):
     return h.hexdigest()
 
 
+CACHY = Path('/usr/share/steam/compatibilitytools.d/proton-cachyos-slr')
+
+
+def identical(target, item, digest):
+    # Copies made by install.sh or old releases have no build record. Compare their files instead.
+    try:
+        if item.get('source') == 'local':
+            return valve_revision(target) == digest
+        return bool(item.get('system')) and valve_revision(target) == valve_revision(CACHY)
+    except OSError:
+        return False
+
+
 def revision(item):
     key = item['key']
     digest = item.get('digest') or item.get('sha512')
@@ -128,7 +141,7 @@ def revision(item):
         if not target.is_symlink() and not record.is_symlink() and record.is_file():
             with record.open('rb') as f:
                 prior = f.read(129).decode('ascii', 'ignore')
-        if prior != digest:
+        if prior != digest and (prior or target.is_symlink() or not identical(target, item, digest)):
             item = dict(item, base=key, key=key+'-rev-'+digest[:16],
                         state='update' if prior else 'unknown')
     return item
@@ -207,7 +220,9 @@ def catalog():
         cmd=['/usr/bin/pacman','-Sddp','--cachedir',str(cache),'--print-format','%v|%l|%h|%s','proton-cachyos-slr']
         p=subprocess.run(cmd,capture_output=True,text=True,timeout=10,check=True)
         version,url,digest,size=p.stdout.strip().splitlines()[-1].split('|')
-        items.append(dict(key='CachyOS-'+version.split(':')[-1].split('-')[0],url=url,digest=digest,size=int(size)))
+        local=subprocess.run(['/usr/bin/pacman','-Q','proton-cachyos-slr'],capture_output=True,text=True,timeout=10)
+        items.append(dict(key='CachyOS-'+version.split(':')[-1].split('-')[0],url=url,digest=digest,size=int(size),
+                          system=local.stdout.split()[1:]==[version]))
     except Exception as e:
         warn=True
         print(e,file=sys.stderr)

@@ -13,6 +13,7 @@ static int resolveLanguage(int saved, const QLocale &locale=QLocale::system()) {
 static Str t(const char *tr, const char *en) {
     if (uiLanguage < 2) return Str::fromUtf8(uiLanguage ? en : tr);
     static const QHash<QByteArray, std::array<const char *,2>> labels = {
+        {"Move translated copy to system trash", {"翻訳コピーをごみ箱に移動","Переместить переведённую копию в корзину"}},
         {"Session limit · %1 min", {"セッション上限 · %1 分","Лимит сеанса · %1 мин"}},
         {"Local test", {"ローカルテスト","Локальная проверка"}},
         {"Local limit", {"ローカル上限","Местный лимит"}},

@@ -66,7 +66,10 @@ void readGog(J &next, Str base, bool flatpak) {
     auto data = QJsonDocument::fromJson(metadata(base + "/gog_store/installed.json")).object();
     for (auto item : data["installed"].toArray()) {
         auto obj = item.toObject();
-        rememberTitle(next, "GOG", obj["appName"].toVariant().toString(), obj["title"].toString(), flatpak);
+        // Heroic keeps GOG titles elsewhere. The install folder is a readable fallback.
+        auto title = obj["title"].toString();
+        if (title.isEmpty()) title = QFileInfo(QDir::cleanPath(obj["install_path"].toString())).fileName();
+        rememberTitle(next, "GOG", obj["appName"].toVariant().toString(), title, flatpak);
     }
 }
 void readEpic(J &next, Str base, bool flatpak) {

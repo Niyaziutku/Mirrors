@@ -176,6 +176,13 @@ struct Session {
     Str box, unit;
     QElapsedTimer clock;
     bool stopping = false;
+    qint64 carry = 0; // milliseconds not yet credited as whole seconds
+    qint64 credit() {
+        carry += clock.restart();
+        auto whole = carry / 1000;
+        carry %= 1000;
+        return whole;
+    }
 };
 #include "art.h"
 #include "theme.inc"
@@ -365,7 +372,7 @@ class Hub : public QWidget {
         auto bytes =
             QJsonDocument(J{{"format", 1}, {"settings", settings}, {"profiles", profiles},
                             {"sources", sources}, {"emulators", emulators}, {"gamePrefs",gamePrefs}, {"controls", controls},
-                            {"couch", panel >= 0 ? preview : couch}, {"boxes", bs}, {"games", gs}}).toJson();
+                            {"couch", savedCouch()}, {"boxes", bs}, {"games", gs}}).toJson();
         QSaveFile f(root + "/library.json");
         if (!f.open(QIODevice::WriteOnly) || f.write(bytes) != bytes.size() || !f.commit()) {
             error(t("Kütüphane kaydedilemedi.", "Failed to save library."));
@@ -420,7 +427,7 @@ class Hub : public QWidget {
     void tick() {
         for (auto it = jobs.begin(); it != jobs.end(); ++it)
             if (games.contains(it.key())) {
-                games[it.key()].seconds += it->clock.restart() / 1000;
+                games[it.key()].seconds += it->credit();
             }
     }
 #include "sources.inc"

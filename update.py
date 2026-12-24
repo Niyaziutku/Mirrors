@@ -1,12 +1,28 @@
-"""Explicit source upgrade of an existing, stopped Linux installation."""
+"""Upgrade an existing, stopped Linux installation from source or a prebuilt binary."""
 import ctypes
 import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 
 SOURCE = Path(__file__).resolve().parent
+
+
+def clear_stale(lock):
+    """Drop a lock left by a crash or power loss. Keep it whenever the owner may still run."""
+    if lock.is_symlink() or not lock.is_file():
+        return
+    fields = lock.read_text(errors='replace').splitlines()
+    if len(fields) < 3 or not fields[0].isdigit() or fields[2] != os.uname().nodename:
+        return
+    try:
+        running = Path('/proc', fields[0], 'comm').read_text().strip() == fields[1][:15]
+    except FileNotFoundError:
+        running = False
+    if not running:
+        lock.unlink()
 
 
 def deploy(root, binary):
@@ -18,6 +34,7 @@ def deploy(root, binary):
     themes = root/'themes'
     if themes.resolve() != themes:
         raise RuntimeError("Invalid theme directory")
+    clear_stale(root/'instance.lock')
     with (root/'instance.lock').open('x') as lock:
         try:
             lock.write(f"{os.getpid()}\npython3\n{os.uname().nodename}\n")
@@ -52,8 +69,17 @@ if __name__ == '__main__':
         raise SystemExit("Run as the desktop user")
     os.umask(0o077)
     root = Path.home()/'.Mirrors'
+    clear_stale(root/'instance.lock')
     if (root/'instance.lock').exists():
         raise SystemExit("Close Mirrors before updating.")
+    if len(sys.argv) > 2:
+        raise SystemExit("Usage: python3 -I update.py [./bin/mirrors]")
+    if len(sys.argv) == 2:
+        binary = Path(sys.argv[1]).resolve()
+        if not os.access(binary, os.X_OK) or not binary.is_file():
+            raise SystemExit("Not an executable: " + sys.argv[1])
+        print('Backup:', deploy(root, binary))
+        raise SystemExit
     with tempfile.TemporaryDirectory(dir=SOURCE) as tmp:
         subprocess.run(['cmake','-S',SOURCE,'-B',tmp,'-G','Ninja','-DCMAKE_BUILD_TYPE=Release',
                         '-DMIRRORS_TEST=OFF', '-DMIRRORS_NATIVE_PREVIEW=OFF'],check=True)

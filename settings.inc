@@ -413,7 +413,7 @@ void settingsPanel() {
             return;
         auto item = list->currentData().toJsonObject();
         auto kind = item["source"].toString();
-        auto proc = worker(1900000);
+        auto proc = worker(3 * 3600 * 1000);
         track(proc);
         installer = proc;
         proc->setProperty("key", item["key"].toString());

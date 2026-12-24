@@ -7,7 +7,7 @@ work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 export HOME="$work/home" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache"
 export XDG_DATA_HOME="$work/data" XDG_STATE_HOME="$work/state" XDG_RUNTIME_DIR="$work/runtime"
-mkdir -p "$HOME" "$XDG_RUNTIME_DIR" "$work/app"/{bin,samples}
+mkdir -p "$HOME" "$XDG_RUNTIME_DIR" "$XDG_DATA_HOME" "$work/app"/{bin,samples}
 chmod 700 "$XDG_RUNTIME_DIR"
 unset MIRRORS_CLIENT_TEST MIRRORS_FIXTURE MIRRORS_CATALOG MIRRORS_LIVE DBUS_SESSION_BUS_ADDRESS
 cmake -S . -B "$work/build" -G Ninja -DMIRRORS_TEST=ON -DCMAKE_BUILD_TYPE=Debug
@@ -28,19 +28,23 @@ test -s "$work/app/grid.png"
 if [[ -n ${MIRRORS_SHOTS:-} ]]; then cp "$work/app/"{library,library-en,library-ru,library-ja,rail,grid}.png "$MIRRORS_SHOTS/"; fi
 test -s "$work/app/library.json"
 echo "PASS library smoke"
-python3 -IB tests/worker.py
-python3 -IB tests/update.py
-python3 -IB tests/plugin.py | tail -n 1
-python3 -IB tests/game_text.py
-python3 -IB tests/packs.py
-python3 -IB tests/patches.py
-python3 -IB tests/online_translation.py
-python3 -IB tests/languages.py
+# Independent tests run together. Every one must pass.
+suite=(worker update plugin game_text packs patches online_translation languages packages)
 if python3 -I -c 'import cryptography' 2>/dev/null; then
-    python3 -IB tests/friend.py
+    suite+=(friend)
 else
     echo "SKIP optional python-cryptography test"
 fi
-python3 -IB tests/packages.py | tail -n 1
+declare -A running
+for name in "${suite[@]}"; do
+    python3 -IB "tests/$name.py" > "$work/$name.log" 2>&1 &
+    running[$name]=$!
+done
+failed=0
+for name in "${suite[@]}"; do
+    wait "${running[$name]}" || { echo "FAIL $name"; cat "$work/$name.log"; failed=1; }
+    grep '^PASS' "$work/$name.log" || true
+done
+(( failed == 0 ))
 python3 -I tests/profiles.py "$work/build/mirrors"
 python3 -I tests/sources.py "$work/build/mirrors"

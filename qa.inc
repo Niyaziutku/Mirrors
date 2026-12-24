@@ -113,6 +113,34 @@ QTimer::singleShot(380, &h, [&h] {
     auto count = h.games.size();
     if (h.add(mod.fileName(), {}, false) != id || h.games.size() != count)
         qFatal("dedup failed");
+    {
+        Session s{nullptr, b, {}, {}, false};
+        s.clock.start();
+        s.carry = 2750;
+        if (s.credit() != 2 || s.carry < 750 || s.carry > 999) qFatal("Playtime remainder");
+        // A translated copy lives outside its prefix. Removing the card can trash that folder only.
+        auto folder = root + "/games/translation-0123456789abcd";
+        auto record = root + "/state/diyalog/undo/translation-0123456789abcd";
+        QDir().mkpath(folder);
+        QDir().mkpath(record);
+        QFile copy(folder + "/Copy.exe");
+        if (!copy.open(QIODevice::WriteOnly)) qFatal("copy");
+        copy.close();
+        auto extra = h.add(copy.fileName(), b, false);
+        if (h.translatedCopy(h.games[extra]) != folder || !h.translatedCopy(h.games[id]).isEmpty())
+            qFatal("Translated copy detection");
+        QTimer::singleShot(20, &h, [] {
+            auto d = qobject_cast<QDialog *>(QApplication::activeModalWidget());
+            auto files = d ? d->findChild<QCheckBox *>("trashFiles") : nullptr;
+            if (!files || files->isChecked()) qFatal("Copy removal must be opt-in");
+            files->setChecked(true);
+            d->findChild<QPushButton *>("danger")->click();
+        });
+        h.removeGame(extra);
+        if (h.games.contains(extra) || QFileInfo::exists(folder) || QFileInfo::exists(record) ||
+            !QFileInfo::exists(root + "/games") || h.boxes[b].trash) qFatal("Translated copy removal");
+        fprintf(stderr, "PASS playtime remainder, translated copy removal\n");
+    }
     h.selected = b;
     h.refresh();
     if (h.tiles.size()!=2 || h.anchors.size()!=5) qFatal("Prefix grouping");

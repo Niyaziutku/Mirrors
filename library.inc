@@ -225,6 +225,19 @@ Str appFolder(const Game &g) {
             return {};
     return dir;
 }
+// Translated copies are created by Mirrors in their own directory, so they can be removed as a whole.
+Str translatedCopy(const Game &g) const {
+    static const QRegularExpression name("^translation-[a-f0-9]{14}$");
+    QFileInfo folder(QFileInfo(g.file).absolutePath());
+    auto path = folder.filePath();
+    if (!name.match(folder.fileName()).hasMatch() || path != root + "/games/" + folder.fileName() ||
+        canonical(path) != path)
+        return {};
+    for (auto &other : games)
+        if (g.id != other.id && inside(other.file, path))
+            return {};
+    return path;
+}
 bool moveGame(Str id, Str b) {
     if (!games.contains(id) || !boxes.contains(b) || boxes[b].trash)
         return false;
@@ -469,7 +482,8 @@ void removeGame(Str id) {
         return;
     }
     const bool shared = members(b).size() > 1;
-    Str folder = appFolder(g);
+    const Str copy = translatedCopy(g);
+    Str folder = copy.isEmpty() ? appFolder(g) : copy;
     bool internal = inside(g.file, pref(b));
     QDialog d(this);
     d.setWindowTitle(t("Kaldır", "Remove"));
@@ -482,9 +496,11 @@ void removeGame(Str id) {
     blurb->setWordWrap(true);
     l->addWidget(blurb);
     auto del =
-        check(folder.isEmpty() ? t("EXE dosyasını sistem çöpüne taşı", "Move EXE to system trash")
+        check(!copy.isEmpty() ? t("Çevrilmiş kopyayı sistem çöpüne taşı", "Move translated copy to system trash")
+              : folder.isEmpty() ? t("EXE dosyasını sistem çöpüne taşı", "Move EXE to system trash")
                                : t("Oyun klasörünü sistem çöpüne taşı", "Move game folder to system trash"),
-              flag("deleteGame") && internal);
+              flag("deleteGame") && (internal || !copy.isEmpty()));
+    del->setObjectName("trashFiles");
     Str target = folder.isEmpty() ? g.file : folder;
     auto path = label(target, "muted");
     path->setWordWrap(true);
@@ -534,7 +550,8 @@ void removeGame(Str id) {
     auto actions = line();
     actions->addStretch();
     actions->addWidget(button(t("Vazgeç", "Cancel"), [&] { d.reject(); }));
-    actions->addWidget(button(t("Kaldır", "Remove"), [&] { d.accept(); }, "danger"));
+    auto removeBtn = button(t("Kaldır", "Remove"), [&] { d.accept(); }, "danger");
+    actions->addWidget(removeBtn);
     l->addLayout(actions);
     if (!d.exec() || !games.contains(id) || busy(b))
         return;
@@ -560,8 +577,8 @@ void removeGame(Str id) {
         target = parent;
     }
     if (del->isChecked() && !(dp->isChecked() && internal) && QFileInfo::exists(target)) {
-        if (canonical(target) != target ||
-            (!internal && (!inside(target, QDir::homePath()) || inside(target, root) ||
+        if (canonical(target) != target || translatedCopy(g) != copy ||
+            (!internal && copy.isEmpty() && (!inside(target, QDir::homePath()) || inside(target, root) ||
                            target.startsWith(QDir::homePath() + "/.") || target.contains("/.wine/") ||
                            target.contains("/.steam/") || target.contains("/steamapps/") ||
                            target.contains("/.local/share/Steam/"))) ||
@@ -570,6 +587,10 @@ void removeGame(Str id) {
                     "Protected file or trash unavailable. Removal cancelled."));
             return;
         }
+        // The undo record is useless without its copy. The original game keeps its own files.
+        auto undo = root + "/state/diyalog/undo/" + QFileInfo(copy).fileName();
+        if (!copy.isEmpty() && canonical(undo) == undo)
+            QFile::moveToTrash(undo);
     }
     games.remove(id);
     QFile::remove(coverFile(id));

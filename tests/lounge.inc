@@ -7,6 +7,12 @@ if (qEnvironmentVariableIsSet("MIRRORS_TV_TEST")) {
     };
     if (h.skin.title != "Drift" || h.shelf.size() != 6)
         qFatal("TV start");
+    // Visiting fullscreen without choosing a theme must leave the desktop colors alone.
+    if (h.savedCouch().contains("theme")) qFatal("Fallback theme saved");
+    h.leaveTV();
+    if (h.couch.contains("theme") || h.skin.title != "Mirrors") qFatal("Fallback theme leaked to desktop");
+    h.enterTV();
+    if (h.skin.title != "Drift") qFatal("Fallback theme");
     press(Qt::Key_Right);
     auto last = h.shelf[h.cursor];
     shot("rail");

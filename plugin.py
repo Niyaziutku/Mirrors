@@ -115,7 +115,7 @@ def install(root, source=None, *, formats=False, notify=progress):
 # API 1 uses the immutable 1.0 interpreter/models and the 1.1 format dependencies.
 # Only stable release assets in this repository may supply patch code.
 REPO = 'Niyaziutku/Mirrors'
-MINIMUM = ('1.4.0', 'v1.5.0', 57127, '9052fe9207e8c6a255e316c8160cd646d5f167335356396b12eaf3d2358888cc')
+MINIMUM = ('1.4.1', 'v1.5.3', 57704, '45afd3d2e9f21fa70a25a2a43a9d8aa4d52aa247b4ff3a0eb013f5e0d7b7e84a')
 VERSION_RE = r'[1-9][0-9]{0,3}\.(?:0|[1-9][0-9]{0,3})\.(?:0|[1-9][0-9]{0,3})'
 
 

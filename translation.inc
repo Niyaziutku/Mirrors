@@ -203,7 +203,6 @@ void translateGame(Str id) {
     auto limit=new QSpinBox;
     limit->setRange(1,10000000);
     limit->setValue(25000);
-    limit->setStyleSheet("QSpinBox { background:#222831; color:#f3f6fa; }");
     auto budget=line();
     budget->addWidget(label(t("Bu çalıştırmada en fazla karakter","Character limit per run")));
     budget->addWidget(limit);

@@ -6,11 +6,11 @@ Mirrors is a standalone Proton launcher for CachyOS x86-64 and KDE Plasma 6. Ope
 
 ![Sample library with a shared prefix for a game and its mod manager](library-en.png)
 
-**Development branch** · [Changes](../CHANGELOG.md). Use `--branch main` in the clone command for unreleased features. Back up your library before switching versions. The original v1.0.0 release drops newer fields when saving.
+[Changes](../CHANGELOG.md). Back up your library before switching versions. The original v1.0.0 release drops newer fields when saving.
 
 ## Install from source
 
-The example installs **v1.5.2**. For current features see [main installation and update](../README.md#quick-start).
+This builds **v1.5.3**. The [prebuilt release](../README.md#install) needs no compiler.
 
 Use a Plasma 6 session with systemd user services, the CachyOS and multilib repositories, and Vulkan drivers for your GPU including 32-bit support where needed. The first command also updates your system. Review the package transaction before accepting it.
 
@@ -18,22 +18,22 @@ Use a Plasma 6 session with systemd user services, the CachyOS and multilib repo
 sudo pacman -Syu --needed base-devel git cmake ninja qt6-base qt6-svg qt6-wayland \
   kglobalaccel kglobalacceld kservice sdl3 python umu-launcher proton-cachyos-slr \
   libarchive rsync desktop-file-utils xdg-utils xorg-xwayland bubblewrap lib32-gcc-libs
-git clone --depth 1 --branch v1.5.2 https://github.com/Niyaziutku/Mirrors.git
+git clone --depth 1 --branch v1.5.3 https://github.com/Niyaziutku/Mirrors.git
 cd Mirrors
 bash install.sh --no-default
 ~/.Mirrors/bin/mirrors
 ```
 
-Run the installer as your desktop user. Omit `--no-default` to make Mirrors your default EXE handler. For the prebuilt archive, verify the download against the release SHA256SUMS, extract it and run `bash install.sh --no-default ./bin/mirrors` inside the extracted folder. Build tools are optional for this method.
+Run the installer as your desktop user. Omit `--no-default` to make Mirrors your default EXE handler. For the prebuilt archive, verify the download against the release SHA256SUMS, extract it and run `bash install.sh --no-default` inside the extracted folder. It uses the included program, so build tools are optional.
 
-The installer refuses to overwrite an existing `~/.Mirrors` directory or desktop entry. It copies the local CachyOS Proton build from `/usr/share/steam/compatibilitytools.d/proton-cachyos-slr`. Allow several GB for the copy, UMU runtime and prefixes. The first launch may require internet access. Other distributions may need changes to package names and paths.
+If Mirrors is already installed, the installer updates it and keeps your library, prefixes and runners. Any other `~/.Mirrors` directory or desktop entry is left untouched and stops the installation. A first installation copies the local CachyOS Proton build from `/usr/share/steam/compatibilitytools.d/proton-cachyos-slr`. Allow several GB for the copy, UMU runtime and prefixes. The first launch may require internet access. Other distributions may need changes to package names and paths.
 
 ## Play
 
 - Drop a game onto the window to add it without launching. Open a setup EXE to run it, install to C: and select the installed application afterwards. Use **+ EXE** if discovery misses it.
 - Drag one card onto another prefix header to share a prefix. External EXEs stay in place. A dedicated application folder inside a prefix can move, but registry entries and scattered saves do not merge. **Stop** affects every active program in that prefix.
 - Open **Settings → Proton** to pick the default for new prefixes. Existing cards have their own prefix settings. Import installed Valve Stable, Hotfix or Experimental copies, fetch Experimental through anonymous SteamCMD, or browse GE-Proton, UMU-Proton and CachyOS builds. Valve Proton 9.0 needs a local copy. UMU-Proton 9.0 is a community build.
-- Use **Meta+Alt+M** while Mirrors is running to toggle the library. Game shortcuts, Turkish and English UI, accent colors and SDL 3 controller navigation are available. Automatic Steam cover lookup is off by default and sends the game title when enabled.
+- Use **Meta+Alt+M** while Mirrors is running to toggle the library. Game shortcuts, accent colors and SDL 3 controller navigation are available. Automatic Steam cover lookup is off by default and sends the game title when enabled.
 
 ### Filters and trash
 
@@ -89,18 +89,18 @@ The Windows x64 cross-build passed its isolated Wine/Xvfb startup smoke test. Na
 
 ## Recovery
 
-For v1.5.2 use the [release](https://github.com/Niyaziutku/Mirrors/releases/tag/v1.5.2), verify the downloaded archive against SHA256SUMS and install in a new location as described above. For an existing installation use [update.py](../README.md#quick-start). It updates bin and adds missing bundled themes. Continue building from your Git checkout. The original src snapshot stays unchanged. A lock means Mirrors must be closed. For rollback, close Mirrors, save a copy of the current library, move bin aside and copy bin and library.json from the same backup. Changes since the backup need to be reconciled manually.
+To update, close Mirrors and run the [install command](../README.md#update) of the latest release. It updates bin and adds missing bundled themes. The src snapshot from the first installation stays unchanged. A lock left by a crash is cleared automatically. If the updater still asks you to close Mirrors, it is running. For rollback, close Mirrors, save a copy of the current library, move bin aside and copy bin and library.json from the same backup. Changes since the backup need to be reconciled manually.
 
 If a launch fails, check **Prefix settings**, EXE path, working directory, optional wrappers and the latest log under `~/.Mirrors/logs`. Use **Open With** in Dolphin if the association is missing. **Stop** targets Mirrors sessions in that prefix. Save progress before quitting. Control delegated titles in Steam or Heroic.
 
-**Settings → Proton** refreshes the available GitHub builds, Steam copies and local pacman metadata. Updated packages with the same name get a separate revision. A missing build record is shown as unknown. Cancel the operation or close settings to abort. Select the previous runner to roll back. Local Valve detection compares version, manifest, launcher and wineserver. SteamCMD checks Experimental on demand. Metadata and network availability limit results.
+**Settings → Proton** refreshes the available GitHub builds, Steam copies and local pacman metadata. Updated packages with the same name get a separate revision. A runner without a build record is compared with the installed package. If it differs, its state is shown as unknown. Cancel the operation or close settings to abort. Select the previous runner to roll back. Local Valve detection compares version, manifest, launcher and wineserver. SteamCMD checks Experimental on demand. Metadata and network availability limit results.
 
 Search ignores case, punctuation and spacing. Manual cover lookup lets you disambiguate Steam IDs. Automatic lookup skips ambiguous results. Use PgUp/PgDn or controller shoulders for source filters. **Mods → Install and apply** updates both views. [Theme format](themes.md)
 
 ## Translation
 
 1. If you use Mirrors 1.4 or earlier, upgrade the app once as described above. Close games. In the sidebar, **Plugins → Diyalog → Download** fetches about 932 MB on first install and restarts Mirrors. Allow 2.5 GB free.
-2. Opening **Plugins** checks GitHub for compatible releases. Choose **Update** to start the download. Diyalog 1.1–1.3 → 1.4.0 needs about 57 KB. Upgrading from 1.0 needs an additional 30 MB. Mirrors checks the size and SHA-256 digest, tests the staged plugin and switches versions on success. Installed models stay in place.
+2. Opening **Plugins** checks GitHub for compatible releases. Choose **Update** to start the download. Diyalog 1.1–1.4.0 → 1.4.1 needs about 57 KB. Upgrading from 1.0 needs an additional 30 MB. Mirrors checks the size and SHA-256 digest, tests the staged plugin and switches versions on success. Installed models stay in place.
 3. Right-click a local EXE → **Settings → Translation → Translate game**. Choose English, Turkish, Japanese or Russian. Offline pairs without English use English as an intermediate language. Fast and Quality use the same offline models. Short answers can draw on the previous line. Some stretched replies are normalized, especially for English to Turkish, e.g. “Yessss!” → “Evet!”. Dialogue stored out of order can still lose context.
 4. **Translate copy** needs a dedicated game folder and room for a complete copy plus backups of changed files. After **Pause and close** or a restart, choose **Resume** on the same card. Files are scanned again and completed blocks are reused. The last incomplete block may repeat. Confirm **Discard progress** to delete a pending job.
 5. The new card shares the original prefix. Game files remain separate in `~/.Mirrors/games/translation-*`. It launches only on request. Translation leaves the original game files alone. Playing can share saves, registry and settings. Back up saves first. Existing cards stay in their current prefixes. With the game closed, choose **Undo translation** on the new card. This restores changed files and removes translation additions. It stops on conflicting edits and keeps the copy and unrelated saves. Older translations without a backup cannot be undone.

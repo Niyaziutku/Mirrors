@@ -9,7 +9,7 @@ from tempfile import TemporaryDirectory
 
 def exercise(root):
     runtime=root/'plugins/diyalog-1.0/runtime/bin/python3.13'
-    entry=root/'plugins/diyalog-1.4.0/main.pyc'
+    entry=root/'plugins/diyalog-1.4.1/main.pyc'
     game=root/'example'
     game.mkdir()
     exe=game/'Test.exe'
@@ -21,7 +21,8 @@ def exercise(root):
            'I lost my sister.', "I'm sorry.", "Can you hear me?", 'I can.', 'Noooo!', 'Really?']
     lines.extend(["Fuck you!", "I’m on it.", "Did you see him?", "I didn't.", "Are you hurt?", "I'm not."])
     lines.extend(["Press [E] to interact.", "Hello, [name]! Are you okay?", "Can you walk?", "I can't.",
-                  "Inventory", "New Game", "I'm not sure.\\nLet's go.", "Thank you. I owe you one."])
+                  "Inventory", "New Game", "I'm not sure.\\nLet's go.", "Thank you. I owe you one.",
+                  "Goood morning!", "I'm not sure.\\nlet's go."])
     import hashlib
     folder=root/'state/diyalog/phrases'
     folder.mkdir(parents=True)
@@ -67,6 +68,7 @@ def exercise(root):
     for translated in ['Yeni macera','Etkileşime geçmek için [E] tuşuna bas.', 'Merhaba, [name]! İyi misin?',
                        'Yürüyemiyorum.', 'Envanter', 'Emin değilim.\\nHadi gidelim.', 'Teşekkür ederim. Sana bir borcum olsun.']:
         assert translated in values, translated
+    assert 'Günaydın!' in values and values.count('Emin değilim.\\nHadi gidelim.')==2
     print('PASS game-specific overrides, prompts, multiline tags, sentence boundaries and replies')
     save=dest/'save.dat'
     save.write_bytes(b'progress')

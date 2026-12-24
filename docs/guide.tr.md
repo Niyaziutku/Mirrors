@@ -12,7 +12,7 @@ sudo pacman -Syu --needed base-devel git cmake ninja qt6-base qt6-svg qt6-waylan
   libarchive rsync desktop-file-utils xdg-utils xorg-xwayland bubblewrap lib32-gcc-libs
 ```
 
-[main dalını kur veya güncelle](../README.tr.md#kurulum). `--no-default` EXE tercihini korur. İlk açılış UMU indirmesi gerektirebilir. Kurucu birkaç GB boş alan ve sistemde CachyOS Proton ister. Mevcut kurulumu ezmez.
+[Hazır sürümü kur veya güncelle](../README.tr.md#kurulum). `--no-default` EXE tercihini korur. İlk açılış UMU indirmesi gerektirebilir. Kurucu birkaç GB boş alan ve sistemde CachyOS Proton ister. Mirrors zaten kuruluysa günceller, kütüphaneni ve prefixlerini korur.
 
 CachyOS ve KDE Plasma 6 için bağımsız Proton kütüphanesi. C++20, Qt 6, KDE GlobalAccel ve SDL 3 kullanır. Kısa ömürlü Python yardımcısı kapak bulma ve Proton indirme işlerini yapar.
 
@@ -90,18 +90,18 @@ Windows x64 için çapraz derlenen EXE geçici Wine/Xvfb oturumunda açılış t
 
 ## Kurtarma
 
-[v1.5.2](https://github.com/Niyaziutku/Mirrors/releases/tag/v1.5.2) için hazır CachyOS arşivini SHA256SUMS ile doğrula. Açılan klasörde ilk kurulum için `bash install.sh --no-default ./bin/mirrors` çalıştır. Mevcut kurulumda [update.py](../README.tr.md#kurulum) bin dizinini yeniler ve eksik hazır temaları ekler. Eski src kopyası korunur. Yeni derlemeler için Git dizinini kullan. Kilit varsa Mirrors’ı kapat. Geri dönüşte Mirrors kapalıyken güncel kütüphaneyi ayrıca yedekle, bin dizinini kenara al, aynı yedekten bin ve library.json dosyalarını geri kopyala. Yedekten sonraki değişiklikleri elle kontrol et.
+Güncellemek için Mirrors’ı kapatıp son sürümün [kurulum komutunu](../README.tr.md#güncelleme) çalıştır. bin dizini yenilenir ve eksik hazır temalar eklenir. İlk kurulumdaki src kopyası değişmez. Çökmeden kalan kilit kendiliğinden temizlenir. Güncelleyici yine de kapatmanı istiyorsa Mirrors çalışıyordur. Geri dönüşte Mirrors kapalıyken güncel kütüphaneyi ayrıca yedekle, bin dizinini kenara al, aynı yedekten bin ve library.json dosyalarını geri kopyala. Yedekten sonraki değişiklikleri elle kontrol et.
 
 Başlatma hatasında prefix ayarlarını, EXE yolunu, çalışma dizinini, seçili araçları ve `~/.Mirrors/logs` altındaki son günlüğü kontrol et. EXE ilişkisi yoksa Dolphin’de **Birlikte Aç** kullan. Durdur yalnız o prefixteki Mirrors oturumlarını hedefler. Çıkmadan önce oyunu kaydet. İstemci oyunlarını Steam veya Heroic’ten durdur.
 
-Proton yenilemesi GitHub, yerel Steam ve pacman verilerini kullanır. Aynı isimli yeni paket ayrı sürüm olarak saklanır. Eski derleme kaydı yoksa durum bilinmiyor olarak görünür. İşlemi iptal edebilir veya ayarları kapatabilirsin. Geri dönmek için eski sürümü seç. Yerel Valve karşılaştırması sürüm, manifest, başlatıcı ve wineserver dosyalarını kapsar. SteamCMD, Experimental sürümünü istek üzerine denetler. Ağ ve paket verilerinin güncelliği sonuçları etkiler.
+Proton yenilemesi GitHub, yerel Steam ve pacman verilerini kullanır. Aynı isimli yeni paket ayrı sürüm olarak saklanır. Derleme kaydı olmayan sürüm kurulu paketle karşılaştırılır. Farklıysa durumu bilinmiyor olarak görünür. İşlemi iptal edebilir veya ayarları kapatabilirsin. Geri dönmek için eski sürümü seç. Yerel Valve karşılaştırması sürüm, manifest, başlatıcı ve wineserver dosyalarını kapsar. SteamCMD, Experimental sürümünü istek üzerine denetler. Ağ ve paket verilerinin güncelliği sonuçları etkiler.
 
 Arama harf büyüklüğü, noktalama ve boşluk farklarını yok sayar. Elle kapak ararken çakışan Steam kimliklerinden birini seç. Otomatik arama çakışmaları atlar. Kaynak filtrelerini PgUp/PgDn veya kumanda omuz tuşlarıyla değiştir. **Mods → Kur ve Uygula** iki görünümü de yeniler.
 
 ## Çeviri
 
 1. Mirrors 1.4 veya daha eski bir sürüm kullanıyorsan önce uygulamayı yukarıdaki adımlarla bir kez güncelle. Oyunları kapat. Sol menüde **Eklentiler → Diyalog → İndir** ilk kurulumda yaklaşık 932 MB indirir ve Mirrors yeniden başlar. 2,5 GB boş alan ayır.
-2. Sonraki uyumlu sürümler için **Eklentiler** açıldığında GitHub denetlenir. **Güncelle** yalnızca sen basınca indirir. Diyalog 1.1–1.3 üzerinden 1.4.0’a geçiş yaklaşık 57 KB tutar. 1.0'dan geçiş ayrıca yaklaşık 30 MB gerektirir. Mirrors boyutu ve SHA-256 değerini doğrular, yeni eklentiyi sınar ve başarılı olursa etkinleştirir. Kurulu modeller tekrar indirilmez.
+2. Sonraki uyumlu sürümler için **Eklentiler** açıldığında GitHub denetlenir. **Güncelle** yalnızca sen basınca indirir. Diyalog 1.1–1.4.0 üzerinden 1.4.1’e geçiş yaklaşık 57 KB tutar. 1.0'dan geçiş ayrıca yaklaşık 30 MB gerektirir. Mirrors boyutu ve SHA-256 değerini doğrular, yeni eklentiyi sınar ve başarılı olursa etkinleştirir. Kurulu modeller tekrar indirilmez.
 3. Yerel EXE kartına sağ tıkla → **Ayarlar → Çeviri → Oyunu çevir**. Türkçe, İngilizce, Japonca ve Rusça arasından seçim yap. Çevrimdışı modda İngilizce dışındaki iki dil için İngilizce ara dildir. Hızlı ve Kaliteli aynı çevrimdışı modelleri kullanır. Kısa yanıtlarda önceki replikten yararlanılır. Özellikle İngilizceden Türkçeye bazı uzatmalar düzeltilir. Örneğin “Yessss!” → “Evet!”. Sahne sırasının bozuk olduğu oyunlarda bağlam hataları olabilir.
 4. **Kopyayı çevir** için oyuna özel bir klasör, tam kopya ve değişen dosyaların yedeği kadar alan gerekir. **Duraklat ve kapat** işleminden veya yeniden başlatmadan sonra aynı kartta **Devam et** seç. Dosyalar tekrar taranır. Tamamlanan bloklar yerel önbellekten okunur, son yarım blok tekrarlanabilir. Bekleyen işi kaldırmak için **İlerlemeyi sil** seçeneğini onayla.
 5. Biten kopya `~/.Mirrors/games/translation-*` altında ayrı klasörde kalır. Yeni kart özgün oyunla aynı prefixi kullanır. Oyun yalnızca sen başlatınca açılır. Çeviri özgün oyun dosyalarına dokunmaz. Oynarken kayıtlar, kayıt defteri ve ayarlar ortak olabilir. Önce kayıtlarını yedekle. Eski kartların prefixi değişmez. Oyun kapalıyken yeni kartta **Çeviriyi geri al** değişen dosyaları geri yükler ve çevirinin eklediği dosyaları kaldırır. Sonradan değiştirilmiş hedef dosyalar varsa işlem durur. Kopya ve ilgisiz kayıtlar kalır. Eski yedeksiz çevirilerde geri alma yoktur.

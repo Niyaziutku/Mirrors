@@ -4,6 +4,13 @@ J couch;
 QStringList themeIds, shelf;
 int cursor = 0, panel = -1;
 bool wasMax = false, held = false;
+// Fullscreen falls back to Drift until a theme is chosen. That fallback is never saved.
+bool fallbackTheme = false;
+J savedCouch() const {
+    auto state = panel >= 0 ? preview : couch;
+    if (fallbackTheme) state.remove("theme");
+    return state;
+}
 QPointer<QWidget> oldFocus;
 SDL_AudioStream *audio = nullptr;
 
@@ -167,6 +174,11 @@ void leaveTV() {
     }
     panel = -1;
     sound("back");
+    if (fallbackTheme) {
+        fallbackTheme = false;
+        themeSelect({});
+        couch.remove("theme");
+    }
     auto id = shelf.value(cursor);
     couch["last"] = id;
     tv->hide();
@@ -224,6 +236,7 @@ void tvKey(int k) {
                 themeSelect({});
             else {
                 panel = -1;
+                fallbackTheme = false;
                 applyStyle();
                 save();
             }
@@ -257,6 +270,7 @@ void enterTV() {
          QDir(root + "/themes").entryList(QDir::Dirs | QDir::NoDotAndDotDot | QDir::NoSymLinks, QDir::Name))
         if (validId(dir) && Theme{}.load(dir))
             themeIds << dir;
+    fallbackTheme = !couch.contains("theme");
     if (!themeSelect(couch["theme"].toString("Drift"))) themeSelect({});
     Str keep=sources.contains(selected) ? selected : picked(selected);
     if (keep.isEmpty() || !remembered.contains(filterId())) keep=couch["last"].toString(keep);

@@ -210,7 +210,7 @@ void finish(Str id, int rc) {
     auto s = jobs.take(id);
     s.proc->deleteLater();
     if (games.contains(id))
-        games[id].seconds += s.clock.elapsed() / 1000;
+        games[id].seconds += s.credit();
     if (!busy(s.box)) {
         stopScopes(s.box);
         stopping.remove(s.box);

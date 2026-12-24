@@ -1,47 +1,94 @@
 # Mirrors
 
-**[Türkçe](README.tr.md)** · [Linux release v1.5.2](https://github.com/Niyaziutku/Mirrors/releases/tag/v1.5.2) · [Install or update](#quick-start) · [Guide](docs/english.md) · [Changes](CHANGELOG.md)
+A Proton game launcher for Linux. Open a Windows EXE and Mirrors gives it its own Proton environment, keeps it in your library and starts it with one click. Steam is not required for local games.
 
-Run trusted Windows games on **CachyOS x86-64 and KDE Plasma 6** with Proton. Open an EXE to give it a private Windows environment, or share one with a mod manager. Steam is optional for local EXEs.
+**[Türkçe](README.tr.md)** · [Install](#install) · [Guide](docs/english.md) · [Changes](CHANGELOG.md) · [Latest release](https://github.com/Niyaziutku/Mirrors/releases/latest)
 
-![Mirrors on Linux with a game and mod manager under the expanded Outpost prefix](docs/library-en.png)
+![Mirrors library with a game and its mod manager sharing the Outpost prefix](docs/library-en.png)
 
-**v1.5.2** · [Download the Linux build](https://github.com/Niyaziutku/Mirrors/releases/download/v1.5.2/Mirrors-1.5.2-CachyOS-x86_64.tar.gz). Install the [dependencies](docs/english.md#install-from-source), verify and extract the archive. For a fresh installation run `bash install.sh --no-default ./bin/mirrors` in the extracted folder.
+## What it does
 
-## Quick start
+- **Proton without the setup.** Download GE-Proton, UMU-Proton, CachyOS or Valve Experimental builds from Settings and choose one per game. Older versions are kept.
+- **One prefix per game, or a shared one.** Drop a card onto another prefix to run a game together with its mod manager or tools.
+- **One library.** Local EXE files next to your installed Steam, GOG and Epic games. The last two come from Heroic.
+- **Emulators.** Folders for 17 systems, from NES to Switch, open in the emulator you have installed. [Supported systems](docs/linux-systems.md)
+- **Fullscreen mode** for keyboard or controller, with themes and sounds.
+- **Game translation** through the optional [Diyalog plugin](#translate-a-game), offline or with an online service.
+- **Play with a friend** over a private network in Minecraft Java, with experimental Luanti support. [How it works](docs/friends.md)
 
-Install the [CachyOS dependencies](docs/english.md#install-from-source). For **a new installation of main**, run
+The interface is available in English, Turkish, Japanese and Russian.
+
+![Fullscreen library with the Drift theme](docs/fullscreen.png)
+
+## Install
+
+Mirrors targets **CachyOS x86-64 with KDE Plasma 6**. You also need Vulkan drivers for your GPU and a few GB of free space.
+
+**1. Install the required packages.** This also updates your system.
 
 ```bash
-git clone --branch main https://github.com/Niyaziutku/Mirrors.git
+sudo pacman -Syu --needed qt6-base qt6-svg qt6-wayland kglobalaccel kglobalacceld \
+  kservice sdl3 python umu-launcher proton-cachyos-slr libarchive rsync \
+  desktop-file-utils xdg-utils xorg-xwayland bubblewrap lib32-gcc-libs
+```
+
+**2. Install Mirrors.**
+
+```bash
+curl -fL https://github.com/Niyaziutku/Mirrors/releases/download/v1.5.3/Mirrors-1.5.3-CachyOS-x86_64.tar.gz | tar xz && bash Mirrors-1.5.3-CachyOS-x86_64/install.sh --no-default
+```
+
+Open Mirrors from the application menu, or run `~/.Mirrors/bin/mirrors`. Leave out `--no-default` if double-clicking an EXE should open Mirrors.
+
+### Update
+
+Close Mirrors and your games, then run the command from step 2 of the latest release. It replaces the program and keeps your library, prefixes, Proton builds and settings. The previous program and library are saved under `~/.Mirrors/backup-*`. Game saves are not part of that backup.
+
+<details>
+<summary>Verify the download or build from source</summary>
+
+To verify, download the archive and `SHA256SUMS` from the [release page](https://github.com/Niyaziutku/Mirrors/releases/latest) into the same folder and run
+
+```bash
+sha256sum -c --ignore-missing SHA256SUMS
+```
+
+To build, install `base-devel git cmake ninja` as well and run
+
+```bash
+git clone https://github.com/Niyaziutku/Mirrors.git
 cd Mirrors
 bash install.sh --no-default
-~/.Mirrors/bin/mirrors
 ```
 
-**Already installed?** Close Mirrors and games. In your main checkout run the commands below. For a first update from v1.0.0, use just the clone and cd lines above first.
+Later, `git pull` and `bash install.sh` in the same folder build and install the update.
+</details>
 
-```bash
-git pull --ff-only origin main
-python3 -I update.py
-```
+## First game
 
-This builds locally, backs up the old bin directory and library under `~/.Mirrors/backup-*` and leaves prefixes, runners and file associations in place. Keep a separate backup of saves. [Release installation and recovery](docs/english.md#recovery)
+1. Drop an EXE onto the window, or right-click it in Dolphin and open it with Mirrors.
+2. Select the prefix and press **Play**. For a setup program, install to C: and pick the installed game when Mirrors lists it.
+3. If a game misbehaves, try another Proton build under **Prefix settings**, or a template under **Launch options**.
 
-## Play
+**F11** opens fullscreen. **Meta+Alt+M** shows or hides the library. Right-click a prefix to hide it.
 
-1. Open an EXE with Mirrors or drop it into the library. Expand a prefix and press **Play**. Drop a cartridge onto another header to share that prefix.
-2. Choose **Prefix settings → Launch options**. An EXE override takes priority. Use **Settings → Proton** for runner downloads. Stop closes Mirrors sessions in the selected prefix.
-3. Press **F11** for fullscreen. Use **Mods** for themes, **Sources** for Steam, GOG and Epic, and **Emulators** for [local games](docs/linux-systems.md).
+![Proton settings with the version catalog](docs/proton.png)
 
-Right-click a prefix header → **Hide prefix**. Find its games under **Hidden** in the sidebar and choose **Show in library** to bring them back. Use **Trash → Empty trash** to clear it with one confirmation. For a missing folder, **Remove entry** only clears the library record.
+## Translate a game
 
-Mirrors follows your desktop language. Override it under **Settings → General → Language** with English, Turkish, Japanese or Russian.
+Open **Plugins → Diyalog → Download**. The first download is about 932 MB and includes the offline models for English, Turkish, Japanese and Russian.
 
-Choose **Plugins → Diyalog → Download / Update** to get Diyalog 1.4. Right-click a local EXE → **Settings → Translation → Translate game**. Set exact offline translations in **Game phrase list** or opt in to Google Cloud Translation, DeepL or Crow. The translated copy gets its own card in the same prefix. [Providers, saves, undo and engine support](docs/english.md#translation)
+Then right-click a local game and choose **Settings → Translation → Translate game**. Mirrors translates a copy and leaves the original game files alone. The copy appears as its own card and can be undone. It shares the prefix with the original, so back up your saves first.
 
-**Play with a friend** uses one private invitation and host approval. It supports direct addressing for Minecraft Java and an experimental Luanti profile on reachable private networks. See the [support matrix and setup](docs/friends.md).
+Diyalog reads supported text from Unity, Ren’Py, RPG Maker MV/MZ and Godot games. Encrypted games are excluded and results vary by game. Google Cloud Translation, DeepL and Crow are available as opt-in online services. [Formats, services and phrase lists](docs/english.md#translation)
 
-Use the [troubleshooting guide](docs/english.md#recovery) for launch failures. A prefix provides no security sandbox. Hardware, games and anti-cheat compatibility vary. PS4 is experimental. PS5 and native Windows releases are unavailable.
+## Good to know
 
-[MIT](LICENSE) · [Sound credits](themes/Drift/CREDITS.md)
+- A prefix is not a security sandbox. Only run programs you trust.
+- Game, hardware and anti-cheat compatibility depends on Proton.
+- PS4 emulation is experimental. There is no PS5 support and no Windows release.
+- Mirrors does not include games, BIOS files, firmware or keys.
+
+Having trouble? See [recovery and logs](docs/english.md#recovery) or [open an issue](https://github.com/Niyaziutku/Mirrors/issues). Remove private paths from logs before posting them.
+
+[MIT license](LICENSE) · [Sound credits](themes/Drift/CREDITS.md)

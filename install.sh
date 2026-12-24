@@ -17,16 +17,28 @@ if (( EUID == 0 )); then
 fi
 dest="$HOME/.Mirrors"
 desktop="${XDG_DATA_HOME:-$HOME/.local/share}/applications/mirrors.desktop"
+# The release archive ships a prebuilt binary. A Git checkout has none and compiles.
+if [[ $# -eq 0 && -x bin/mirrors ]]; then
+  set -- ./bin/mirrors
+fi
+if [[ -x "$dest/bin/mirrors" && ! -L "$dest" ]]; then
+  echo 'Mirrors is already installed. Updating it and keeping your library, prefixes and runners.'
+  exec python3 -I update.py "$@"
+fi
 if [[ -e "$dest" || -L "$dest" || -e "$desktop" || -L "$desktop" ]]; then
   echo 'Mirrors installation or desktop entry already exists. Nothing was overwritten.' >&2
   exit 1
 fi
-for util in systemd-run umu-run desktop-file-validate xdg-mime bsdtar rsync kbuildsycoca6 python3; do
-  command -v "$util" >/dev/null || { echo "Missing command: $util" >&2; exit 1; }
-done
 runner=/usr/share/steam/compatibilitytools.d/proton-cachyos-slr
-if [[ ! -x "$runner/proton" || ! -r "$runner/version" ]]; then
-  echo "Missing proton-cachyos-slr at $runner. See README.md." >&2
+missing=()
+for util in systemd-run umu-run desktop-file-validate xdg-mime bsdtar rsync kbuildsycoca6 python3; do
+  command -v "$util" >/dev/null || missing+=("$util")
+done
+[[ -x "$runner/proton" && -r "$runner/version" ]] || missing+=(proton-cachyos-slr)
+if (( ${#missing[@]} )); then
+  echo "Missing: ${missing[*]}" >&2
+  echo 'Install the packages below, then run this installer again.' >&2
+  echo '  sudo pacman -Syu --needed qt6-base qt6-svg qt6-wayland kglobalaccel kglobalacceld kservice sdl3 python umu-launcher proton-cachyos-slr libarchive rsync desktop-file-utils xdg-utils xorg-xwayland bubblewrap lib32-gcc-libs' >&2
   exit 1
 fi
 version=$(awk '{print $2}' "$runner/version" | sed -E 's/^cachyos-([0-9.]+)-([0-9]+)-slr$/CachyOS-\1.\2/')
@@ -39,6 +51,8 @@ else
   binary="$PWD/build/mirrors"
 fi
 test -x "$binary"
+# Neither path existed above, so a failed first installation can be undone completely.
+trap 'rm -rf -- "$dest"; rm -f -- "$desktop"; echo "Installation failed. Partial files were removed." >&2' ERR
 mkdir -p "$dest"/{bin,src,runners,config,logs,data/umu,cache,prefixes,art,state} "$(dirname "$desktop")"
 install -m755 "$binary" "$dest/bin/mirrors"
 install -m644 worker.py emu_install.py friend.py plugin.py mirrors.svg "$dest/bin/"
@@ -72,6 +86,7 @@ Keywords=Proton;Windows;EXE;UMU;
 ENTRY
 desktop-file-validate "$desktop"
 kbuildsycoca6 --noincremental
+trap - ERR
 if (( make_default )); then
   xdg-mime default mirrors.desktop "$mime"
   kbuildsycoca6

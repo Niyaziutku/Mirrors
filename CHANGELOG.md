@@ -1,5 +1,16 @@
 # Mirrors
 
+## v1.5.3 · Linux
+- Tek kurulum komutu. Kurucu hazır programı kullanır, mevcut kurulumu günceller, eksik paketleri listeler ve yarım kalan ilk kurulumu temizler. One install command that also updates, lists missing packages and removes a failed first installation.
+- Çökmeden kalan kilit güncellemeyi engellemez. A lock left by a crash no longer blocks updates.
+- Tam ekrana geçmek masaüstü temasını değiştirmez. Entering fullscreen no longer changes the desktop theme.
+- Çevrilmiş kopya kaldırılırken dosyaları da çöpe taşınabilir. Removing a translated copy can also move its files to the trash.
+- Proton kataloğu kurulumla gelen CachyOS sürümünü tanır. Yavaş bağlantıda indirme süresi 3 saate çıktı. The catalog recognizes the CachyOS build from the installer. Slow downloads may take up to 3 hours.
+- Kısa oturumlar oyun süresine doğru eklenir. Short sessions count toward playtime.
+- Adı eksik GOG oyunları klasör adıyla görünür. GOG games without a title use their folder name.
+- Açılır listeler, onay kutuları ve sayı alanları temaya uyar. Themed lists, check boxes and number fields.
+- Diyalog 1.4.1 · Uzatılmış kısa yanıtlar ve etiketlerin yanındaki satır sonları düzeltildi. Fixed stretched short replies and line breaks beside tags.
+
 ## v1.5.2 · Linux
 - Çöp’te klasörü eksik kayıtlar tek tek veya topluca listeden kaldırılabilir. Trash can now forget missing folders individually or in bulk.
 - Bulunmayan klasörler için Aç ve Geri yükle gizlenir. Erişilemeyen klasörler ve bağlantılar korunur. Open and Restore are hidden for missing folders. Unavailable paths and symlinks are skipped.

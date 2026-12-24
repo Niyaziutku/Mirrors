@@ -2,7 +2,10 @@
 import runpy
 from pathlib import Path
 from tempfile import TemporaryDirectory
-deploy=runpy.run_path("update.py")["deploy"]
+import os
+import subprocess
+module=runpy.run_path("update.py")
+deploy,clear_stale=module["deploy"],module["clear_stale"]
 with TemporaryDirectory() as td:
     root=Path(td)
     (root/"bin").mkdir()
@@ -28,4 +31,15 @@ with TemporaryDirectory() as td:
     assert (backup/"library.json").read_bytes()==(root/"library.json").read_bytes()==b"library"
     assert (root/"themes/Pop/manifest.json").read_bytes()==b"custom"
     assert not lock.exists()
-print("PASS offline upgrade, lock, bin exchange, backup and custom theme preservation")
+    # A crash leaves the lock behind. Only a dead owner on this host makes it stale.
+    done=subprocess.Popen(["true"])
+    done.wait()
+    host=os.uname().nodename
+    comm=Path("/proc/self/comm").read_text().strip()
+    for text,kept in ((f"{done.pid}\nmirrors\n{host}\n",False),(f"{os.getpid()}\n{comm}\n{host}\n",True),
+                      (f"{os.getpid()}\nmirrors\n{host}\n",False),(f"{done.pid}\nmirrors\nother\n",True),("",True)):
+        lock.write_text(text)
+        clear_stale(lock)
+        assert lock.exists()==kept, text
+        lock.unlink(missing_ok=True)
+print("PASS offline upgrade, lock, crash recovery, bin exchange, backup and custom theme preservation")

@@ -1,6 +1,21 @@
 QMap<Str,QPointer<QWidget>> anchors;
 QStackedWidget *pages=nullptr;
 QPushButton *modsBtn=nullptr, *systemsBtn=nullptr;
+// Styled combo and check boxes lose their native marks, so the sheet needs image files.
+static Str markImage(const Str &name, const char *shape, const char *color) {
+    const Str path = root + "/cache/" + name + ".svg";
+    const QByteArray data = QByteArray(R"(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 12 12"><path d=")") + shape +
+        R"(" fill="none" stroke=")" + color + R"(" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>)";
+    QFile old(path);
+    if (!old.open(QIODevice::ReadOnly) || old.readAll() != data) {
+        QSaveFile file(path);
+        if (file.open(QIODevice::WriteOnly)) {
+            file.write(data);
+            file.commit();
+        }
+    }
+    return path;
+}
 void applyStyle(){
     accent = QColor(QStringList{"#6ee5c4", "#bda3ff", "#ffcc72", "#84cbff", "#ff9389"}.value(
         settings.value("color").toInt(), "#6ee5c4"));
@@ -23,8 +38,7 @@ void applyStyle(){
   #count {color:#87929e;font-size:13px;}
   #note {background:#212c31;color:%1;padding:10px 22px;}
   #status {border-top:1px solid #2b3039;background:#171b21;color:#a4afbb;padding:9px 25px;font-size:12px;}
-  QPushButton,QComboBox,QLineEdit,QKeySequenceEdit,QListWidget,QPlainTextEdit {border:1px solid #373e49;border-radius:8px;background:#222831;padding:8px 13px;min-height:20px;color:#f3f6fa;}
-  QKeySequenceEdit QLineEdit{padding:0px;border:0px}
+  QPushButton,QComboBox,QLineEdit,QListWidget,QPlainTextEdit {border:1px solid #373e49;border-radius:8px;background:#222831;padding:8px 13px;min-height:20px;color:#f3f6fa;}
   QLineEdit,QListWidget,QPlainTextEdit {background:#13171c;selection-background-color:#376c65;}
   QPlainTextEdit:focus,QLineEdit:focus,QComboBox:focus,QPushButton:focus{border-color:%1;}
   QPushButton{font-size:13px;font-weight:630;}
@@ -51,11 +65,21 @@ void applyStyle(){
   QTabWidget::pane{border:1px solid #303743;border-radius:10px;background:#181c22}
   QTabBar::tab{padding:10px 14px;border-bottom:2px solid #242c35;color:#acb4c2;}
   QTabBar::tab:selected{border-bottom-color:%1;color:%1;}
+  QSpinBox{background:#222831;color:#f3f6fa;min-height:26px;}
+  QComboBox::drop-down{border:none;width:24px;}
+  QComboBox::down-arrow{image:url("%3");width:12px;height:12px;}
   QCheckBox{spacing:9px;min-height:24px}
+  QCheckBox:disabled{color:#727987;}
+  QCheckBox::indicator{width:16px;height:16px;border:1px solid #545f70;border-radius:4px;background:#222831;}
+  QCheckBox::indicator:hover,QCheckBox:focus::indicator{border-color:%1;}
+  QCheckBox::indicator:checked{background:%1;border-color:%1;image:url("%4");}
+  QCheckBox::indicator:disabled{background:#23272d;border-color:#373e49;}
+  QCheckBox::indicator:checked:disabled{background:#545f70;}
   QProgressBar{border:1px solid #3a4751;text-align:center;border-radius:5px;background:#25303b;}
   QProgressBar::chunk {background:#357968;border-radius:5px;}
   )CSS")
-                      .arg(accent.name(), accent.lighter(110).name());
+                      .arg(accent.name(), accent.lighter(110).name(),
+                           markImage("arrow", "M2 4l4 4 4-4", "#a4aeba"), markImage("check", "M2.5 6.2l2.4 2.4 4.6-5", "#101c20"));
     if(themed) {
         sheet.replace("#111419",skin.bg.name()).replace("#181c22",skin.card.name())
              .replace("#1a2028",skin.card.name()).replace("#f1f3f7",skin.fg.name());
@@ -229,7 +253,7 @@ void build() {
         refresh();
     });
     n->addWidget(order);
-    order->setMaximumWidth(126);
+    order->setMaximumWidth(160);
     content->addWidget(nav);
     message = label("", "note");
     message->setWordWrap(true);
