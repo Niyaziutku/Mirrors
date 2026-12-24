@@ -304,11 +304,13 @@ void settingsPanel() {
         [&] {
             if (!acceptKey(key->keySequence(), opt("hot", "Meta+Alt+M")))
                 return;
-            settings = J{{"lang", lang->currentData().toInt()},           {"color", hue->currentIndex()},
+            // Other keys belong to translation and the friend bridge.
+            const J chosen{{"lang", lang->currentData().toInt()},           {"color", hue->currentIndex()},
                          {"covers", covers->isChecked()},          {"pad", padOpt->isChecked()}, {"wiiHid", wii->isChecked()},
                          {"runtimeUpdates", updates->isChecked()}, {"default", def->currentText()},
                          {"hot", key->keySequence().toString()},   {"deleteGame", delGame->isChecked()},
                          {"deletePrefix", delPrefix->isChecked()}};
+            for (auto it = chosen.begin(); it != chosen.end(); ++it) settings[it.key()] = it.value();
             d.accept();
             save();
             QTimer::singleShot(0, this, [this] {

@@ -108,6 +108,15 @@ void discoverClients() {
     }
     sources = next;
 }
+// Titles installed or removed in Steam and Heroic appear by themselves once the user has loaded them.
+void followClients() {
+    bool wanted = false;
+    for (auto v : sources) wanted |= QStringList{"Steam", "Epic", "GOG"}.contains(v.toObject()["source"].toString());
+    if (!wanted) return;
+    auto before = sources;
+    discoverClients();
+    if (sources != before) commit();
+}
 bool dispatch(Str program, QStringList args) {
     QProcess proc;
     proc.setProgram(program);

@@ -1,4 +1,6 @@
-"""Mirrors bridge. One invitation links a friend's computer to one game port on the host.
+"""Mirrors bridge. One invitation links friends' computers to one game port on the host.
+
+The host keeps the lobby: who is in, who may moderate, who is banned until the bridge closes.
 
 Traffic goes directly between both computers over TLS 1.3. There is no relay server.
 JSON lines over the launcher's pipes, never game data or invitations in argv.
@@ -18,15 +20,22 @@ import socket
 import ssl
 import subprocess
 import sys
+import threading
+import time
+import unicodedata
 import urllib.parse
 import urllib.request
 
 PORT = 47820
-PREFIX = 'mirrors2.'
-HELLO = b'MB2'
+PREFIX = 'mirrors3.'
+HELLO = b'MB3'
 MAX_STREAMS = 96
+MEMBERS = 15
 DATAGRAM = 65507
 IDLE = 180
+PICTURE = 64*64*3  # raw RGB, so nobody has to decode an image file from a stranger
+HELLO_LIMIT = 32*1024
+LOBBY_LIMIT = 1024*1024
 
 
 def require(ok):
@@ -38,6 +47,37 @@ def emit(**fields):
     print(json.dumps(fields), flush=True)
 
 
+class Unreachable(Exception):
+    """The invitation holds only home network addresses."""
+
+
+def nickname(value):
+    require(isinstance(value, str))
+    text = ''.join(c if unicodedata.category(c)[0] != 'C' else ' ' for c in value[:200])
+    return ' '.join(text.split())[:24].strip() or 'Player'
+
+
+def picture(value):
+    require(isinstance(value, str))
+    if not value:
+        return ''
+    require(len(base64.b64decode(value, validate=True)) == PICTURE)
+    return value
+
+
+def put(writer, **message):
+    data = json.dumps(message).encode()
+    writer.write(len(data).to_bytes(4, 'big')+data)
+
+
+async def get(reader, limit):
+    size = int.from_bytes(await reader.readexactly(4), 'big')
+    require(0 < size <= limit)
+    message = json.loads(await reader.readexactly(size))
+    require(isinstance(message, dict))
+    return message
+
+
 def port(number):
     require(type(number) is int and 1024 <= number <= 65535)
     return number
@@ -46,7 +86,7 @@ def port(number):
 # Invitation: version, game port, ticket, certificate fingerprint, then the host's addresses.
 
 def encode(game, ticket, pin, places):
-    data = bytes([2]) + game.to_bytes(2, 'big') + ticket + pin
+    data = bytes([3]) + game.to_bytes(2, 'big') + ticket + pin
     for ip, number in places:
         raw = ipaddress.ip_address(ip).packed
         data += bytes([len(raw)]) + raw + number.to_bytes(2, 'big')
@@ -58,7 +98,7 @@ def decode(code):
     require(len(code) <= 1024 and code.startswith(PREFIX))
     body = code[len(PREFIX):]
     data = base64.b64decode(body + '='*(-len(body) % 4), altchars=b'-_', validate=True)
-    require(len(data) > 51 and data[0] == 2)
+    require(len(data) > 51 and data[0] == 3)
     game, ticket, pin, rest = port(int.from_bytes(data[1:3], 'big')), data[3:19], data[19:51], data[51:]
     places = []
     while rest:
@@ -124,6 +164,8 @@ class Router:
     """Ask a home router for one temporary TCP port forwarding with UPnP. Removed when the bridge closes."""
     def __init__(self):
         self.url = self.service = self.mapped = None
+        self.lock = threading.Lock()
+        self.closed = False
 
     def discover(self):
         query = ('M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\nMAN: "ssdp:discover"\r\nMX: 1\r\n'
@@ -175,6 +217,10 @@ class Router:
 
     def open(self, number):
         """Returns the public address, or None if the router cannot provide one."""
+        with self.lock:
+            return None if self.closed else self.request(number)
+
+    def request(self, number):
         try:
             if not self.url and not self.discover():
                 return None
@@ -184,7 +230,7 @@ class Router:
             with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
                 s.connect((self.peer, 1900))
                 local = s.getsockname()[0]
-            for lease in (3600, 0):
+            for lease in (1200, 0):
                 try:
                     self.call('AddPortMapping', NewRemoteHost='', NewExternalPort=number, NewProtocol='TCP',
                               NewInternalPort=number, NewInternalClient=local, NewEnabled=1,
@@ -198,10 +244,12 @@ class Router:
         return None
 
     def close(self):
-        if self.mapped:
-            with contextlib.suppress(OSError, ValueError):
-                self.call('DeletePortMapping', NewRemoteHost='', NewExternalPort=self.mapped, NewProtocol='TCP')
-            self.mapped = None
+        with self.lock:  # a request in flight finishes first, so it cannot reopen the port
+            self.closed = True
+            if self.mapped:
+                with contextlib.suppress(OSError, ValueError):
+                    self.call('DeletePortMapping', NewRemoteHost='', NewExternalPort=self.mapped, NewProtocol='TCP')
+                self.mapped = None
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -282,10 +330,38 @@ async def local_game(number):
     return None
 
 
+def listening(number):
+    """Whether any program holds this port. Reads the kernel's table, so the game sees no connection."""
+    for table, state in (('tcp', '0A'), ('tcp6', '0A'), ('udp', '07'), ('udp6', '07')):
+        with contextlib.suppress(OSError):
+            for row in Path('/proc/net', table).read_text().splitlines()[1:]:
+                f = row.split()
+                if f[3] == state and int(f[1].rsplit(':', 1)[1], 16) == number:
+                    return True
+    return False
+
+
+def origin(writer):
+    ip = ipaddress.ip_address(writer.get_extra_info('peername')[0].split('%')[0])
+    if ip.version == 6 and ip.ipv4_mapped:
+        ip = ip.ipv4_mapped
+    # One IPv6 household owns a whole /64.
+    return str(ip) if ip.version == 4 else str(ipaddress.ip_network((ip, 64), strict=False))
+
+
+class Member:
+    def __init__(self, number, key, name, image, writer):
+        self.number, self.key, self.name, self.picture, self.writer = number, key, name, image, writer
+        self.origin = origin(writer)
+        self.token = secrets.token_bytes(16)
+        self.tasks = set()
+
+
 class Host:
-    def __init__(self, game, ticket):
-        self.game, self.ticket = game, ticket
-        self.players = self.streams = 0
+    def __init__(self, game, ticket, name='Host', image=''):
+        self.game, self.ticket, self.name, self.picture = game, ticket, name, image
+        self.streams = self.count = 0
+        self.members, self.admins, self.bans = {}, set(), {}
 
     async def accept(self, reader, writer):
         self.streams += 1
@@ -293,31 +369,129 @@ class Host:
             require(self.streams <= MAX_STREAMS)
             async with asyncio.timeout(8):
                 hello = await reader.readexactly(20)
-            require(hello[:3] == HELLO and secrets.compare_digest(hello[4:], self.ticket))
-            await {b'C': self.control, b'T': self.stream, b'U': self.datagrams}[hello[3:4]](reader, writer)
-        except (OSError, ValueError, KeyError, asyncio.IncompleteReadError, TimeoutError):
+            require(hello[:3] == HELLO)
+            kind, secret = hello[3:4], hello[4:]
+            if kind == b'C':
+                require(secrets.compare_digest(secret, self.ticket))
+                await self.control(reader, writer)
+                return
+            # Game traffic needs the personal token of someone who is in the lobby right now.
+            owner = [m for m in self.members.values() if secrets.compare_digest(secret, m.token)]
+            require(owner)
+            task = asyncio.current_task()
+            owner[0].tasks.add(task)
+            try:
+                await {b'T': self.stream, b'U': self.datagrams}[kind](reader, writer)
+            finally:
+                owner[0].tasks.discard(task)
+        except (OSError, ValueError, KeyError, TypeError, asyncio.IncompleteReadError, TimeoutError):
             pass
         finally:
             self.streams -= 1
             await close(writer)
 
     async def control(self, reader, writer):
-        self.players += 1
-        emit(players=self.players)
+        writer.write(b'\1')
+        async with asyncio.timeout(8):
+            hello = await get(reader, HELLO_LIMIT)
+        key, name, image = hello['id'], nickname(hello['name']), picture(hello.get('picture', ''))
+        require(isinstance(key, str) and re.fullmatch('[0-9a-f]{64}', key))
+        if any(key == b['key'] or origin(writer) == b['origin'] for b in self.bans.values()):
+            put(writer, out='banned')
+            return
+        if key in self.members:  # the same person again after a lost connection
+            self.drop(self.members[key])
+        if len(self.members) >= MEMBERS:
+            put(writer, out='full')
+            return
+        taken = {self.name.casefold()} | {m.name.casefold() for m in self.members.values()}
+        base, extra = name, 2
+        while name.casefold() in taken:
+            name, extra = f'{base[:20]} {extra}', extra+1
+        self.count += 1
+        member = self.members[key] = Member(self.count, key, name, image, writer)
+        put(writer, token=member.token.hex(), me=member.number)
+        self.share()
         try:
-            writer.write(b'\1')
             while True:
                 async with asyncio.timeout(45):
-                    data = await reader.readexactly(1)
-                writer.write(data)
+                    message = await get(reader, 1024)
+                if 'do' in message:
+                    self.act(message, member)
+                else:
+                    put(writer, pong=1)
         finally:
-            self.players -= 1
-            emit(players=self.players)
+            if self.members.get(key) is member:
+                self.drop(member)
+                self.share()
+
+    def drop(self, member, reason=None):
+        """Remove someone and cut their game connections at once."""
+        if self.members.get(member.key) is member:
+            del self.members[member.key]
+        if reason:
+            with contextlib.suppress(OSError, RuntimeError):
+                put(member.writer, out=reason)
+        member.writer.close()
+        for task in list(member.tasks):
+            task.cancel()
+
+    def act(self, message, actor=None):
+        """Host: everything. Admin: remove or ban guests. Everyone else: nothing."""
+        action, number = message.get('do'), message.get('n')
+        if action == 'unban' and actor is None:
+            if self.bans.pop(number, None):
+                self.share()
+            return
+        target = next((m for m in self.members.values() if m.number == number), None)
+        if not target:
+            return
+        if actor and (actor.key not in self.admins or target.key in self.admins or
+                      self.members.get(actor.key) is not actor):
+            return
+        if action in ('admin', 'guest') and actor is None:
+            (self.admins.add if action == 'admin' else self.admins.discard)(target.key)
+        elif action in ('kick', 'ban'):
+            if action == 'ban':
+                # Do not lock out friends who share the same internet connection.
+                shared = any(m.origin == target.origin for m in self.members.values() if m is not target)
+                self.bans[number] = dict(key=target.key, name=target.name,
+                                         origin='' if shared or target.origin.startswith('127.') else target.origin)
+                self.admins.discard(target.key)
+            self.drop(target, 'banned' if action == 'ban' else 'kicked')
+        else:
+            return
+        self.share()
+
+    def share(self):
+        people = [dict(n=0, name=self.name, role='host', picture=self.picture)]
+        people += [dict(n=m.number, name=m.name, role='admin' if m.key in self.admins else 'guest', picture=m.picture)
+                   for m in self.members.values()]
+        for m in list(self.members.values()):
+            if m.writer.transport.get_write_buffer_size() > 4*LOBBY_LIMIT:
+                m.writer.close()  # stopped reading
+            else:
+                with contextlib.suppress(OSError, RuntimeError):
+                    put(m.writer, people=people)
+        emit(people=people, me=0, banned=[dict(n=n, name=b['name']) for n, b in self.bans.items()])
+
+    async def watch(self, limit):
+        """Return when the game stays closed, so a forgotten bridge does not stay open."""
+        seen, since, told = False, time.monotonic(), None
+        while True:
+            alive = listening(self.game)
+            if alive:
+                seen, since = True, time.monotonic()
+            if alive != told:
+                told = alive
+                emit(game=alive)
+            if time.monotonic()-since > (limit if seen else 5*limit):
+                return
+            await asyncio.sleep(min(3, limit/4))
 
     async def stream(self, reader, writer):
         game = await local_game(self.game)
         if not game:
-            emit(closed=True)
             return
         writer.write(b'\1')
         try:
@@ -364,16 +538,27 @@ def listener():
     raise OSError('no port')
 
 
-async def host(config):
+async def host(config, commands):
     game = port(config['port'])
     alone = config.get('local') is True
+    limit = config.get('patience', 120) if alone else 120
+    name, image = nickname(config.get('name', '')), picture(config.get('picture', ''))
     ctx, pin = await asyncio.to_thread(server_identity)
     ticket = secrets.token_bytes(16)
     router = Router()
-    session = Host(game, ticket)
+    session = Host(game, ticket, name, image)
     sock = listener()
     number = sock.getsockname()[1]
     server = await asyncio.start_server(session.accept, sock=sock, ssl=ctx, ssl_handshake_timeout=6, backlog=16)
+
+    async def renew():
+        while True:
+            await asyncio.sleep(500)
+            await asyncio.to_thread(router.open, number)
+
+    async def listen():
+        while message := await command(commands):
+            session.act(message)
     try:
         if alone:
             places, public = ['127.0.0.1'], None
@@ -385,19 +570,29 @@ async def host(config):
         wide = bool(public) or any(ip.version == 6 and ip.is_global for ip in map(ipaddress.ip_address, places))
         emit(invite=encode(game, ticket, pin, [(ip, number) for ip in places]), internet=wide,
              firewall='' if alone else firewall(), port=number)
-        while True:
-            await asyncio.sleep(1500)
-            if public:
-                await asyncio.to_thread(router.open, number)
+        session.share()
+        watch = asyncio.create_task(session.watch(limit))
+        await first(watch, listen(), *([renew()] if public else []))
+        if watch.done() and not watch.cancelled():
+            emit(out='game')
     finally:
         server.close()
-        if router.mapped:
-            await asyncio.shield(asyncio.to_thread(router.close))
+        for member in list(session.members.values()):
+            session.drop(member, 'closed')
+        await asyncio.shield(asyncio.to_thread(router.close))
+        await asyncio.sleep(0.2)
 
 
 class Guest:
-    def __init__(self, code):
-        self.game, self.ticket, self.pin, self.places = decode(code)
+    def __init__(self, config, commands):
+        self.game, self.ticket, self.pin, self.places = decode(config['code'])
+        secret = config.get('id', '')
+        require(isinstance(secret, str) and len(secret) <= 128)
+        # A different identity for every session, so hosts cannot compare notes.
+        self.hello = dict(id=hashlib.sha256((secret or secrets.token_hex(16)).encode()+self.pin).hexdigest(),
+                          name=nickname(config.get('name', '')), picture=picture(config.get('picture', '')))
+        self.commands = commands
+        self.token = self.out = self.link = None
         self.place = None
         self.ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
         self.ctx.minimum_version = ssl.TLSVersion.TLSv1_3
@@ -411,7 +606,7 @@ class Guest:
             try:
                 cert = writer.get_extra_info('ssl_object').getpeercert(binary_form=True)
                 require(secrets.compare_digest(hashlib.sha256(cert).digest(), self.pin))
-                writer.write(HELLO+kind+self.ticket)
+                writer.write(HELLO+kind+(self.ticket if kind == b'C' else self.token))
                 require(await reader.readexactly(1) == b'\1')
                 return reader, writer
             except BaseException:
@@ -437,6 +632,49 @@ class Guest:
             await asyncio.gather(*tasks, return_exceptions=True)
         self.place = None
         raise ConnectionError
+
+    async def enter(self):
+        """Join the lobby. False when the host refuses."""
+        self.link = reader, writer = await self.find()
+        put(writer, **self.hello)
+        async with asyncio.timeout(9):
+            reply = await get(reader, LOBBY_LIMIT)
+        if 'out' in reply:
+            self.out = str(reply['out'])
+            return False
+        self.token, self.me = bytes.fromhex(reply['token']), reply['me']
+        require(len(self.token) == 16 and type(self.me) is int)
+        return True
+
+    async def lobby(self):
+        reader, writer = self.link
+
+        async def beat():
+            while True:
+                put(writer, ping=1)
+                await writer.drain()
+                await asyncio.sleep(10)
+
+        async def listen():
+            while True:
+                async with asyncio.timeout(25):
+                    message = await get(reader, LOBBY_LIMIT)
+                if 'out' in message:
+                    self.out = str(message['out'])
+                    return
+                if 'people' in message:
+                    rows = message['people']
+                    require(isinstance(rows, list) and len(rows) <= MEMBERS+1)
+                    emit(me=self.me, banned=[], people=[
+                        dict(n=int(r['n']), name=nickname(r['name']), picture=picture(r['picture']),
+                             role=r['role'] if r['role'] in ('host', 'admin') else 'guest') for r in rows])
+        await first(beat(), listen())
+        writer.close()
+
+    async def ask(self):
+        while message := await command(self.commands):
+            with contextlib.suppress(OSError, RuntimeError):
+                put(self.link[1], do=message['do'], n=message['n'])
 
     async def accept(self, reader, writer):
         remote = None
@@ -507,39 +745,50 @@ class Guest:
         raise OSError('no port')
 
     async def run(self):
-        link = await self.find()
+        try:
+            inside = await self.enter()
+        except (OSError, TimeoutError):
+            if not any(ipaddress.ip_address(ip).is_global for ip, _ in self.places):
+                raise Unreachable from None
+            raise
+        if not inside:
+            emit(out=self.out)
+            return
         stream, packets = self.bind()
         server = await asyncio.start_server(self.accept, sock=stream)
         udp = asyncio.create_task(self.receive(packets))
+        ask = asyncio.create_task(self.ask())
         emit(connect='127.0.0.1:'+str(packets.getsockname()[1]))
         try:
             while True:
-                try:
-                    while True:
-                        link[1].write(b'.')
-                        async with asyncio.timeout(20):
-                            await link[0].readexactly(1)
-                        await asyncio.sleep(10)
-                except (OSError, asyncio.IncompleteReadError, TimeoutError):
-                    link[1].close()
+                await self.lobby()
+                if self.out:
+                    break
                 emit(lost=True)
                 for wait in (1, 3, 6, 10):
                     await asyncio.sleep(wait)
-                    with contextlib.suppress(OSError):
-                        link = await self.find()
+                    with contextlib.suppress(OSError, ValueError, KeyError, TypeError,
+                                             asyncio.IncompleteReadError, TimeoutError):
+                        await self.enter()
                         break
                 else:
-                    return
+                    self.out = 'lost'
+                if self.out:
+                    break
                 emit(back=True)
+            emit(out=self.out)
         finally:
+            ask.cancel()
             udp.cancel()
             server.close()
             packets.close()
+            self.link[1].close()
 
 
 # Running games, so nobody has to look up a port number.
 
-HIDDEN = re.compile(r'(?i)^(?:services|explorer|winedevice|plugplay|svchost|rpcss|steam|steamwebhelper|wineserver|tabtip|conhost|start)(?:\.exe)?$')
+HIDDEN = re.compile(r'(?i)^(?:services|explorer|winedevice|plugplay|svchost|rpcss|steam|steamwebhelper|wineserver|tabtip|conhost|start'
+                    r'|reaper|srt-bwrap|pressure-vessel.*|pv-.*|gameoverlayui|fossilize.*)(?:\.exe)?$')
 NATIVE = re.compile(r'(?i)minecraft|luanti|minetest|terraria|factorio|valheim|stardew|openttd|zomboid|bedrock|srcds|hlds|quake|xonotic|teeworlds|ddnet|0ad|openra|mindustry|veloren|satisfactory|palworld|server')
 
 
@@ -555,7 +804,7 @@ def ports():
             number = int(f[1].rsplit(':', 1)[1], 16)
             if f[3] == open_state and number >= 1024 and int(f[7]) == os.getuid():
                 owners[f[9]] = (table[:3], number)
-    found = {}
+    found, sockets = {}, {}
     for proc in Path('/proc').glob('[0-9]*'):
         try:
             name = (proc/'comm').read_text().strip()
@@ -568,31 +817,56 @@ def ports():
             elif wine:
                 windows = re.search(r'([^\\/]+?)\.exe\b', args, re.I)
                 name = windows[1] if windows else name
-            if HIDDEN.match(name) or not (java or wine or NATIVE.search(name)):
+            if HIDDEN.match(name):
+                continue
+            if not (java or wine or NATIVE.search(name) or '/steamapps/common/' in exe+args or
+                    re.search(rb'(?:^|\0)SteamAppId=[1-9]', (proc/'environ').read_bytes())):
                 continue
             for fd in (proc/'fd').iterdir():
                 link = os.readlink(fd)
                 if link.startswith('socket:[') and link[8:-1] in owners:
                     kind, number = owners[link[8:-1]]
-                    # A random high UDP port is an outgoing socket, not a server.
-                    if kind == 'tcp' or number < 32768:
-                        found.setdefault((name[:40], number), kind)
+                    # A random high UDP port is usually an outgoing socket. Offer it only without a better one.
+                    (found if kind == 'tcp' or number < 32768 else sockets).setdefault((name[:40], number), kind)
         except (OSError, ValueError):
             continue
+    named = {n for n, _ in found}
+    found |= {k: v for k, v in sockets.items() if k[0] not in named}
     return [dict(name=n, port=p) for n, p in sorted(found, key=lambda x: (x[0].lower(), x[1]))][:20]
 
 
+async def command(reader):
+    """One JSON line from the launcher. None when the launcher is gone."""
+    while line := await reader.readline():
+        try:
+            message = json.loads(line)
+            if isinstance(message['do'], str) and type(message['n']) is int:
+                return message
+        except (ValueError, KeyError, TypeError):
+            continue
+    return None
+
+
 async def main():
-    line = sys.stdin.buffer.readline(4097)
-    require(len(line) <= 4096 and line.endswith(b'\n'))
+    commands = asyncio.StreamReader(limit=HELLO_LIMIT)
+    loop = asyncio.get_running_loop()
+    await loop.connect_read_pipe(lambda: asyncio.StreamReaderProtocol(commands), sys.stdin)
+    line = await commands.readline()
+    require(line.endswith(b'\n'))
     config = json.loads(line)
     task = asyncio.current_task()
-    asyncio.get_running_loop().add_signal_handler(signal.SIGTERM, task.cancel)
+    loop.add_signal_handler(signal.SIGTERM, task.cancel)
     if config['role'] == 'host':
-        await host(config)
-    else:
-        require(config['role'] == 'guest')
-        await Guest(config['code']).run()
+        await host(config, commands)
+        return
+    require(config['role'] == 'guest')
+    guest = asyncio.ensure_future(Guest(config, commands).run())
+    # The pipe also closes when Mirrors crashes. Nothing keeps running without its window.
+    while not guest.done() and not commands.at_eof():
+        await asyncio.wait({guest}, timeout=1)
+    if not guest.done():
+        guest.cancel()
+    await guest
 
 
 if __name__ == '__main__':
@@ -601,10 +875,13 @@ if __name__ == '__main__':
         sys.exit()
     try:
         asyncio.run(main())
-    except (asyncio.CancelledError, KeyboardInterrupt):
+    except (asyncio.CancelledError, KeyboardInterrupt, BrokenPipeError):
         sys.exit(0)
     except (ValueError, KeyError, TypeError):
         emit(error='code')
+        sys.exit(1)
+    except Unreachable:
+        emit(error='local')
         sys.exit(1)
     except Exception:
         emit(error='connection')

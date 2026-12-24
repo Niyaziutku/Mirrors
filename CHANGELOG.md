@@ -1,5 +1,16 @@
 # Mirrors
 
+## v1.6.1 · Linux
+- Arkadaşla Oyna’da lobi · Takma ad, profil resmi, kimlerin içeride olduğu, At, Banla ve Admin yap. Play with a friend has a lobby with nicknames, pictures, kick, ban and admins.
+- Ban köprü kapanana kadar sürer, kod işe yaramaz. A ban lasts until the bridge closes, even with the code.
+- Mirrors kapanır veya çökerse köprü ve modemdeki port hemen kapanır, oyun kapanırsa iki dakika sonra. The bridge and router port close with Mirrors, after a crash, and two minutes after the game closes.
+- Güvenlik duvarı izni pencereden kaldırılabilir. Firewall permission can be removed in the window.
+- Steam’deki Linux oyunları port listesinde görünür. Liste boşsa ne yapılacağı yazar. Native Steam games appear in the port list, and an empty list explains what to do.
+- Yalnızca aynı ağda çalışan kodlar için doğru hata mesajı. Clear message for codes that only work on the same network.
+- Kaynaklardan bir kez yüklenen Steam ve Heroic oyunları kendiliğinden güncellenir. Steam and Heroic titles refresh by themselves once loaded.
+- Ayarları kaydetmek çeviri izni ve seçimlerini silmez. Saving settings keeps translation choices.
+- Eski davet kodları çalışmaz, herkes güncellemeli. Older invite codes do not work. Everyone needs this version.
+
 ## v1.6.0 · Linux
 - Diyalog 2 · Oyunu sağ tıklayıp çevir. Bing, Google, Yandex, Reverso ve kendi anahtarınla DeepL, 14 dil. Eksikse Diyalog (27 MB) ve Crow Translate kendiliğinden kurulur. Translate a game from its right-click menu with five engines and 14 languages. Missing parts install themselves.
 - Çevrimdışı modeller kaldırıldı. Güncelleme Diyalog 1.x dosyalarını siler, çevrilmiş kopyalar kalır. Offline models are gone. The update deletes Diyalog 1.x and keeps translated copies.

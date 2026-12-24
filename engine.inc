@@ -157,7 +157,8 @@ void cancelWorker(QProcess *p) {
         }
     };
     signalSession(SIGTERM);
-    QTimer::singleShot(1800, p, [signalSession]{ signalSession(SIGKILL); });
+    auto grace = p->property("grace").toInt();
+    QTimer::singleShot(grace ? grace : 1800, p, [signalSession]{ signalSession(SIGKILL); });
 }
 QProcess *worker(int timeoutMs) {
     auto p = new QProcess(this);

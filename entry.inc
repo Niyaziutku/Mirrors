@@ -66,8 +66,15 @@ int main(int argc, char **argv) {
 #ifdef MIRRORS_TEST
 #include "qa.inc"
 #endif
-        } else
+        } else {
             openFiles(paths);
+            auto look = [&h, last = std::make_shared<QElapsedTimer>()](auto state) {
+                if (state != Qt::ApplicationActive || h.testing || (last->isValid() && last->elapsed() < 20000)) return;
+                last->start();
+                h.followClients();
+            };
+            QObject::connect(&app, &QGuiApplication::applicationStateChanged, &h, look);
+        }
         if (!h.testing && paths.isEmpty() && h.couch["start"].toBool()) h.enterTV();
 #ifdef MIRRORS_TEST
         if (qEnvironmentVariableIsSet("MIRRORS_FIXTURE") && !paths.isEmpty()) {

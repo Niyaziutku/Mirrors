@@ -14,7 +14,7 @@ Linux için Proton oyun başlatıcısı. Bir Windows EXE’si aç, Mirrors ona a
 - **Emülatörler.** NES’ten Switch’e 17 sistemin oyun klasörleri, kurulu emülatörünle açılır. [Desteklenen sistemler](docs/linux-systems.md)
 - **Tam ekran modu.** Klavye veya kumandayla gezinme, temalar ve sesler.
 - **Oyun çevirisi.** İsteğe bağlı [Diyalog eklentisiyle](#oyun-çevirisi). İki dili seç, Çevir’e bas.
-- **Arkadaşla Oyna.** Doğrudan köprü. Biri oyunu açar, tek kod gönderir, diğeri katılır. Sunucu ve hesap yok. [Nasıl çalışır](docs/friends.md#türkçe)
+- **Arkadaşla Oyna.** Doğrudan köprü. Takma adını ve resmini seç, tek kod gönder, lobiyi yönet: at, banla, admin yap. Sunucu ve hesap yok. [Nasıl çalışır](docs/friends.md#türkçe)
 
 Arayüz Türkçe, İngilizce, Japonca ve Rusça kullanılabilir.
 
@@ -35,7 +35,7 @@ sudo pacman -Syu --needed qt6-base qt6-svg qt6-wayland kglobalaccel kglobalaccel
 **2. Mirrors’ı kur.**
 
 ```bash
-curl -fL https://github.com/Niyaziutku/Mirrors/releases/download/v1.6.0/Mirrors-1.6.0-CachyOS-x86_64.tar.gz | tar xz && bash Mirrors-1.6.0-CachyOS-x86_64/install.sh --no-default
+curl -fL https://github.com/Niyaziutku/Mirrors/releases/download/v1.6.1/Mirrors-1.6.1-CachyOS-x86_64.tar.gz | tar xz && bash Mirrors-1.6.1-CachyOS-x86_64/install.sh --no-default
 ```
 
 Uygulama menüsünden Mirrors’ı aç veya `~/.Mirrors/bin/mirrors` çalıştır. EXE’lere çift tıklayınca Mirrors açılsın istersen `--no-default` kısmını çıkar.
@@ -90,10 +90,13 @@ Mirrors ilk seferde Diyalog’u (27 MB) indirir, [Crow Translate](https://apps.k
 
 ## Arkadaşla Oyna
 
+![Oyunu açan, admin ve misafirle lobi](docs/lobby.png)
+
 1. Oyunu açan kişi oyunda dünyasını ağa açar. Sonra **Arkadaşla Oyna → Oyunu ben açıyorum** seçer, oyunu listeden işaretler ve kodu gönderir.
 2. Arkadaşı **Arkadaşıma katılıyorum** seçer, kodu yapıştırır ve Mirrors’ın gösterdiği adrese oyundan girer.
+3. Lobide herkes görünür. Oyunu açan istediğini atar, banlar veya admin yapar. Ban, köprü kapanana kadar sürer.
 
-İki tarafta da Mirrors 1.6 veya üstü gerekir. Modemde UPnP yoksa veya internet sağlayıcın ortak adres veriyorsa yalnızca aynı ağda ya da ortak VPN’de çalışır. [Ayrıntılar](docs/friends.md#türkçe)
+Herkeste Mirrors 1.6.1 veya üstü gerekir. Modemde UPnP yoksa veya internet sağlayıcın ortak adres veriyorsa yalnızca aynı ağda ya da ortak VPN’de çalışır. [Ayrıntılar](docs/friends.md#türkçe)
 
 ## Bilmekte fayda var
 

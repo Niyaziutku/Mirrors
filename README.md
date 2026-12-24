@@ -14,7 +14,7 @@ A Proton game launcher for Linux. Open a Windows EXE and Mirrors gives it its ow
 - **Emulators.** Folders for 17 systems, from NES to Switch, open in the emulator you have installed. [Supported systems](docs/linux-systems.md)
 - **Fullscreen mode** for keyboard or controller, with themes and sounds.
 - **Game translation** with the optional [Diyalog plugin](#translate-a-game). Pick two languages, press Translate.
-- **Play with a friend** through a direct bridge. One player hosts, sends one code, the other joins. No server and no account. [How it works](docs/friends.md)
+- **Play with a friend** through a direct bridge. Pick a nickname and picture, send one code and manage the lobby: kick, ban or make someone admin. No server and no account. [How it works](docs/friends.md)
 
 The interface is available in English, Turkish, Japanese and Russian.
 
@@ -35,7 +35,7 @@ sudo pacman -Syu --needed qt6-base qt6-svg qt6-wayland kglobalaccel kglobalaccel
 **2. Install Mirrors.**
 
 ```bash
-curl -fL https://github.com/Niyaziutku/Mirrors/releases/download/v1.6.0/Mirrors-1.6.0-CachyOS-x86_64.tar.gz | tar xz && bash Mirrors-1.6.0-CachyOS-x86_64/install.sh --no-default
+curl -fL https://github.com/Niyaziutku/Mirrors/releases/download/v1.6.1/Mirrors-1.6.1-CachyOS-x86_64.tar.gz | tar xz && bash Mirrors-1.6.1-CachyOS-x86_64/install.sh --no-default
 ```
 
 Open Mirrors from the application menu, or run `~/.Mirrors/bin/mirrors`. Leave out `--no-default` if double-clicking an EXE should open Mirrors.
@@ -90,10 +90,13 @@ Translation needs an internet connection, and the game text is sent to public Mo
 
 ## Play with a friend
 
+![Lobby with the host, an admin and a guest](docs/lobby-en.png)
+
 1. The host opens the world to LAN in the game, then chooses **Play with a friend → I am hosting**, picks the game and sends the code.
 2. The friend chooses **I am joining a friend**, pastes the code and joins the address Mirrors shows.
+3. The lobby lists everyone. The host can kick, ban and promote. A ban lasts until the bridge closes.
 
-Both players need Mirrors 1.6 or newer. If the router has no UPnP or your provider shares one address between customers, it works only on the same network or a shared VPN. [Details](docs/friends.md)
+Everyone needs Mirrors 1.6.1 or newer. If the router has no UPnP or your provider shares one address between customers, it works only on the same network or a shared VPN. [Details](docs/friends.md)
 
 ## Good to know
 
