@@ -1,6 +1,7 @@
 QTimer::singleShot(380, &h, [&h] {
     #include "tests/hidden.inc"
     #include "tests/sources.inc"
+    #include "tests/steam-ui.inc"
     #include "tests/profile-ui.inc"
     auto shot = [&h](Str name) {
         qApp->processEvents();

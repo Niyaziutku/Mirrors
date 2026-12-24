@@ -10,13 +10,16 @@ Linux için Proton oyun başlatıcısı. Bir Windows EXE’si aç, Mirrors ona a
 
 - **Uğraşsız Proton.** GE-Proton, UMU-Proton, CachyOS ve Valve Experimental sürümlerini Ayarlar’dan indir, her oyun için ayrı sürüm seç. Eski sürümler korunur.
 - **Oyun başına ayrı veya ortak prefix.** Bir kartı başka bir prefixe bırakarak oyunu mod yöneticisi ve araçlarıyla birlikte çalıştır.
-- **Tek kütüphane.** Yerel EXE’ler ile kurulu Steam, GOG ve Epic oyunların bir arada. Son ikisi Heroic üzerinden gelir.
+- **Tek kütüphane.** **Yenile** düğmesi Steam, Heroic (Epic, GOG, Amazon) ve Lutris’teki kurulu oyunları ve Wine prefixlerindeki programları bulur. Kapaklar kendiliğinden gelir.
+- **Steam prefixleri de burada.** Bir Steam oyununu diğerinin üstüne bırak, onun prefixinde açılsın. [Nasıl çalışır](docs/guide.tr.md#steam-prefixleri)
 - **Emülatörler.** NES’ten Switch’e 17 sistemin oyun klasörleri, kurulu emülatörünle açılır. [Desteklenen sistemler](docs/linux-systems.md)
 - **Tam ekran modu.** Klavye veya kumandayla gezinme, temalar ve sesler.
 - **Oyun çevirisi.** İsteğe bağlı [Diyalog eklentisiyle](#oyun-çevirisi). İki dili seç, Çevir’e bas.
 - **Arkadaşla Oyna.** Doğrudan köprü. Takma adını ve resmini seç, tek kod gönder, lobiyi yönet: at, banla, admin yap. Sunucu ve hesap yok. [Nasıl çalışır](docs/friends.md#türkçe)
 
 Arayüz Türkçe, İngilizce, Japonca ve Rusça kullanılabilir.
+
+![Aynı prefixi kullanan iki Steam oyunu](docs/steam-prefix.png)
 
 ![Drift temasıyla tam ekran kütüphane](docs/fullscreen.png)
 
@@ -35,7 +38,7 @@ sudo pacman -Syu --needed qt6-base qt6-svg qt6-wayland kglobalaccel kglobalaccel
 **2. Mirrors’ı kur.**
 
 ```bash
-curl -fL https://github.com/Niyaziutku/Mirrors/releases/download/v1.6.1/Mirrors-1.6.1-CachyOS-x86_64.tar.gz | tar xz && bash Mirrors-1.6.1-CachyOS-x86_64/install.sh --no-default
+curl -fL https://github.com/Niyaziutku/Mirrors/releases/download/v1.7.0/Mirrors-1.7.0-CachyOS-x86_64.tar.gz | tar xz && bash Mirrors-1.7.0-CachyOS-x86_64/install.sh --no-default
 ```
 
 Uygulama menüsünden Mirrors’ı aç veya `~/.Mirrors/bin/mirrors` çalıştır. EXE’lere çift tıklayınca Mirrors açılsın istersen `--no-default` kısmını çıkar.

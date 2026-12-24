@@ -1,5 +1,6 @@
 int main(int argc, char **argv) {
     umask(0077);
+    SDL_SetHint(SDL_HINT_NO_SIGNAL_HANDLERS, "1"); // otherwise SDL swallows the logout signal
     QApplication app(argc, argv);
     app.setApplicationName("mirrors");
     app.setApplicationVersion(MIRRORS_VERSION);
@@ -74,6 +75,7 @@ int main(int argc, char **argv) {
                 h.followClients();
             };
             QObject::connect(&app, &QGuiApplication::applicationStateChanged, &h, look);
+            QTimer::singleShot(1500, &h, [&h] { if (!h.testing) h.nextCover(); });
         }
         if (!h.testing && paths.isEmpty() && h.couch["start"].toBool()) h.enterTV();
 #ifdef MIRRORS_TEST

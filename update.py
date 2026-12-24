@@ -54,7 +54,7 @@ def deploy(root, binary):
             staged = backup/'bin'
             shutil.copytree(current, staged)
             shutil.copy2(binary, staged/'mirrors')
-            for name in ('worker.py','emu_install.py','friend.py','plugin.py','mirrors.svg'):
+            for name in ('worker.py','clients.py','emu_install.py','friend.py','plugin.py','mirrors.svg'):
                 shutil.copy2(SOURCE/name, staged/name)
             themes.mkdir(exist_ok=True)
             for name in ('Drift','Pop'):

@@ -70,11 +70,11 @@ void applyStyle(){
   QComboBox::down-arrow{image:url("%3");width:12px;height:12px;}
   QCheckBox{spacing:9px;min-height:24px}
   QCheckBox:disabled{color:#727987;}
-  QCheckBox::indicator{width:16px;height:16px;border:1px solid #545f70;border-radius:4px;background:#222831;}
+  QCheckBox::indicator,QListWidget::indicator{width:16px;height:16px;border:1px solid #545f70;border-radius:4px;background:#222831;}
   QCheckBox::indicator:hover,QCheckBox:focus::indicator{border-color:%1;}
-  QCheckBox::indicator:checked{background:%1;border-color:%1;image:url("%4");}
-  QCheckBox::indicator:disabled{background:#23272d;border-color:#373e49;}
-  QCheckBox::indicator:checked:disabled{background:#545f70;}
+  QCheckBox::indicator:checked,QListWidget::indicator:checked{background:%1;border-color:%1;image:url("%4");}
+  QCheckBox::indicator:disabled,QListWidget::indicator:disabled{background:#23272d;border-color:#373e49;}
+  QCheckBox::indicator:checked:disabled,QListWidget::indicator:checked:disabled{background:#545f70;}
   QProgressBar{border:1px solid #3a4751;text-align:center;border-radius:5px;background:#25303b;}
   QProgressBar::chunk {background:#357968;border-radius:5px;}
   )CSS")
@@ -243,6 +243,9 @@ void build() {
     count = label("", "count");
     n->addWidget(count);
     n->addStretch();
+    auto again = button(t("↻  Yenile", "↻  Refresh"), [this] { scanLaunchers(true); }, "bare");
+    again->setToolTip(t("Steam, Heroic, Lutris ve Wine oyunlarını yeniden tara", "Scan Steam, Heroic, Lutris and Wine again"));
+    n->addWidget(again);
     n->addWidget(button(t("＋  Boş prefix", "＋  Empty prefix"), [this] { newBox(); }, "bare"));
     auto order = new QComboBox;
     order->addItems(
@@ -568,6 +571,7 @@ void refresh() {
         if (match)
             shown << b.id;
     }
+    countShared();
     if(!trash && !hiddenView)for(auto id:sources.keys())
         if(matches(id) && searchKey(sourceName(id)).contains(needle)) shown<<id;
     libraryBtn->setChecked(pages->currentIndex()==0 && !trash && !hiddenView);
@@ -582,6 +586,10 @@ void refresh() {
         (flag("pad", true) && pad ? padFamily(SDL_GetGamepadID(pad)) + t(" bağlı", " connected") : opt("hot", "Meta+Alt+M")));
     std::sort(shown.begin(), shown.end(), [&](auto a, auto b) {
         if (sources.contains(a) != sources.contains(b)) return boxes.contains(a);
+        if (sources.contains(a)) {
+            if (sharedPrefix(a) != sharedPrefix(b)) return sharedPrefix(a);
+            if (sharedPrefix(a) && steamPrefix(a) != steamPrefix(b)) return steamPrefix(a) < steamPrefix(b);
+        }
         if (sortBy == 0 && recent[a] != recent[b])
             return recent[a] > recent[b];
         if (sortBy == 2 && usage[a] != usage[b])
@@ -605,21 +613,15 @@ void refresh() {
             v->addWidget(button(
                              t("＋  EXE seç", "＋  Choose EXE"), [this] { chooseFile(); }, "primary"),
                          0, Qt::AlignHCenter);
+            v->addWidget(button(t("Steam, Heroic ve Lutris oyunlarımı bul", "Find my Steam, Heroic and Lutris games"),
+                                [this] { scanLaunchers(true); }), 0, Qt::AlignHCenter);
         }
         v->addStretch();
     }
-    QHBoxLayout *row = nullptr;
-    int column = 0;
+    QStringList external;
     for (const auto &b : shown) {
         if (sources.contains(b)) {
-            if (column++ % cols == 0) {
-                if (row) row->addStretch();
-                row = line();
-                row->setSpacing(18);
-                v->addLayout(row);
-            }
-            externalTile(row, b);
-            anchors[b] = tiles.last();
+            external << b;
             continue;
         }
         auto ids = members(b);
@@ -649,7 +651,10 @@ void refresh() {
             refresh();
         });
         auto receive = [this,b](Str id) {
-            QTimer::singleShot(0, this, [this,id,b]{move(id,b);});
+            QTimer::singleShot(0, this, [this,id,b]{
+                if (sources.contains(id)) note(t("Steam oyununu başka bir Steam oyununun üstüne bırak.","Drop a Steam game onto another Steam game."));
+                else move(id,b);
+            });
         };
         auto addFiles = [this,b](QStringList paths) {
             for (auto &f : paths) add(f,b,false);
@@ -680,7 +685,7 @@ void refresh() {
                 tile->current = selected == b && picked(b) == id;
                 tile->subtitle = timeLabel(games[id].seconds);
                 if (tile->active) tile->badge = t("●  Çalışıyor","●  Running");
-                tile->art = scaledArt(coverFile(id), {400,300});
+                tile->art = artFor(id);
                 tile->pick = [this,b,id]{ setFocus(); selected=b; chosen[b]=id; refresh(); };
                 tile->action = [this,b,id]{
                     selected=b;
@@ -698,7 +703,7 @@ void refresh() {
         }
         if (selected == b) v->addWidget(details(b));
     }
-    if (row) row->addStretch();
+    showSources(v, external);
     if (!shown.isEmpty())
         v->addStretch();
     scroll->setWidget(page);

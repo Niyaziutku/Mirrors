@@ -110,12 +110,11 @@ void discoverClients() {
 }
 // Titles installed or removed in Steam and Heroic appear by themselves once the user has loaded them.
 void followClients() {
-    bool wanted = false;
-    for (auto v : sources) wanted |= QStringList{"Steam", "Epic", "GOG"}.contains(v.toObject()["source"].toString());
-    if (!wanted) return;
+    if (!hasClients()) return;
     auto before = sources;
     discoverClients();
     if (sources != before) commit();
+    scanLaunchers(false);
 }
 bool dispatch(Str program, QStringList args) {
     QProcess proc;
@@ -131,11 +130,11 @@ bool delegate(const J &item) {
     auto args = clientArgs(provider, item["target"].toString());
     if (args.isEmpty())
         return false;
-    bool steam = provider == "Steam";
-    Str exe = steam ? "steam" : "heroic";
+    Str exe = provider == "Steam" ? "steam" : provider == "Lutris" ? "lutris" : "heroic";
     if (item["flatpak"].toBool()) {
         exe = "flatpak";
-        args = QStringList{"run", steam ? "com.valvesoftware.Steam" : "com.heroicgameslauncher.hgl"} + args;
+        args = QStringList{"run", provider == "Steam" ? "com.valvesoftware.Steam" : provider == "Lutris" ? "net.lutris.Lutris"
+                                                                : "com.heroicgameslauncher.hgl"} + args;
     }
     return available(exe) && dispatch(toolPath(exe), args);
 }
@@ -157,6 +156,11 @@ void playTitle(Str id) {
                     "Check the game file, core and launch options."));
         return;
     }
+    if (provider == "Wine") {
+        if (launchWine(row)) note(t("Başlatılıyor  ·  ", "Launching  ·  ") + sourceName(id));
+        else error(t("Dosya bulunamadı veya wine kurulu değil.", "File missing or wine is not installed."));
+        return;
+    }
     if (!delegate(row))
         error(t("İstemci bulunamadı veya oyun kimliği geçersiz. İstemcide oturum açıp listeyi yenile.",
                 "Client missing or invalid game ID. Sign in through the client and refresh."));
@@ -175,7 +179,7 @@ void sourcePanel() {
     auto populate = [&] {
         QStringList counts;
         list->clear();
-        QStringList providers{"Steam", "GOG", "Epic"};
+        QStringList providers = clientNames();
         for (const auto &a:adapters()) providers<<a.system;
         int offline=0;
         for (auto provider:providers) {
@@ -189,6 +193,7 @@ void sourcePanel() {
                 row->setData(Qt::UserRole, it.key());
             }
             if(adapter(provider)) {offline+=n;continue;}
+            if (!n && !QStringList{"Steam", "GOG", "Epic"}.contains(provider)) continue;
             auto status = n ? Str::number(n) : t("Kurulum bulunamadı", "No installation detected");
             auto tools = detectedTools.value(provider);
             counts << provider + "   ·   " + status +
@@ -203,9 +208,8 @@ void sourcePanel() {
     populate();
     auto bar = line();
     bar->addWidget(button(t("Yerel oyunları yenile", "Refresh local games"), [&] {
-        discoverClients();
-        commit();
         populate();
+        scanLaunchers(true, [guard = QPointer<QDialog>(&d), &populate] { if (guard) populate(); });
     }));
     bar->addWidget(button(t("Emülatörler", "Emulators"), [&] {
         emulatorPanel(&d);

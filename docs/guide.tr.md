@@ -26,7 +26,7 @@ CachyOS ve KDE Plasma 6 için bağımsız Proton kütüphanesi. C++20, Qt 6, KDE
 - **Kaldır** her zaman kütüphane kaydını kaldırır. Dosya kutusu seçilirse uygun oyun klasörü veya belirtilen EXE masaüstü çöpüne taşınır. Harici klasör seçeneğinde gösterilen yolu dikkatle kontrol et. Bazı sistem ve paylaşılan dizinler korunur. Prefix kutusu kalıcı silme için ayrıca onay ister. Bu işlem içindeki kayıtları da siler. Başka kayıt varsa prefix silinemez.
 - Kullanılmayan prefixler **Çöp** altında durur. Dosyaları diskte yer kaplamaya devam eder. Geri yükledikten sonra + EXE ile tekrar bağlayabilirsin. Boş prefixte EXE çalıştırana kadar Windows dosyaları oluşmaz.
 - **Ayarlar → Proton** menüsünden sürüm listesini yenileyip indirme yapabilirsin. İndirilen sürümü seçip kaydetmek yeni prefixlerin varsayılanını değiştirir. Eski prefixler için ayrı olarak **Prefix ayarları** kullan. Sürüm değişikliği öncesi önemli kayıtlarını yedekle.
-- **Düzenle** ile adı, EXE konumunu, kapağı ve oyun kısayolunu değiştir. Otomatik kapak araması varsayılan olarak kapalıdır. Etkinleştirildiğinde oyun adı Steam mağazasına gönderilir. Oturum açılmaz. Tam eşleşme yoksa yerel görsel seçilebilir.
+- **Düzenle** ile adı, EXE konumunu, kapağı ve oyun kısayolunu değiştir. Eksik kapaklar oyun adıyla, `Launcher.exe` gibi dosyalarda klasör adıyla Steam mağazasında aranır. Steam oyunları diskteki hazır görseli kullanır. Adların gönderilmesini istemiyorsan Ayarlar’dan kapat. Oturum açılmaz. Tam eşleşme yoksa yerel görsel seçilebilir.
 - Meta+Alt+M, Mirrors çalıştığı sürece kütüphaneyi gösterir veya gizler. Pencereyi gizlemek oyunu durdurmaz. X veya tepsi menüsünden çıkış, açık oturumlar varsa kapatma onayı ister. Oyunu önceden kaydet. Kumandada yön tuşları veya sol çubuk, A başlatma, B geri, X grupta geçiş ve Start ayarları açar.
 
 ### Filtreler ve Çöp
@@ -56,13 +56,30 @@ Prefix başlığına veya bir karta sağ tıklayıp **Prefixi gizle** seç. Ayn�
 
 ## Başlatma seçenekleri
 
-**Sağ tık → Başlatma seçenekleri** veya **Düzenle → Başlatma seçenekleri** seç. Ortak prefixte önce istediğin EXE’yi seç. **Uygula** formu doldurur, **Kaydet** seçili EXE’yi günceller. İsteğe bağlı ad alanını doldurursan aynı ayarları başka kartlarda seçebilirsin. Aynı adlı şablonun üstüne yazmak onay ister. Daha önce uygulanan kopyalar değişmez.
+**Sağ tık → Başlatma seçenekleri** seç ve Steam’deki gibi tek satır yaz: önce değişkenler, sonra araçlar, `%command%` ve oyunun argümanları.
 
-- Varsayılan tüm ek seçenekleri temizler. Oyun DXVK’de FPS gösterir. Eski oyun WineD3D/OpenGL kullanır. Uygulama DXVK üzerinden 30 FPS sınırı ister. DXVK kullanmayan programlarda gösterge ve sınır etkisizdir.
-- **Prefix ayarları → Başlatma seçenekleri** ile iki pencereyi de kaydet. Özel ayarı olmayan EXE’ler bağlı oldukları prefixin güncel ayarlarını kullanır. EXE’ye özel ayarlar tüm varsayılanların yerini alır. **Prefix ayarlarını kullan** ile geri dön. Önceden kaydedilmiş dolu profiller bağımsız kalır. Şablonlar bağımlılık kurmaz, Windows dosyalarını klonlamaz ve Proton sürümünü değiştirmez.
-- Satır başına bir argüman yaz. Örneğin ilk satıra `-profile`, ikinciye `Player One` yaz. Boş satırlar atlanır. Tırnak, `%command%`, `$HOME` ve kabuk karakterleri olduğu gibi aktarılır. Çalışma dizinini boş bırakırsan EXE’nin klasörü kullanılır. Şablonda mutlak bir dizin varsa başka oyuna uyguladıktan sonra kontrol et.
-- Ortamda her satıra tek bir `AD=değer` yaz. İzinli adlar `GAME_*`, `APP_*` (büyük harf, rakam ve alt çizgi), `DXVK_HUD`, `DXVK_FRAME_RATE`, `DXVK_LOG_LEVEL`, `DXVK_STATE_CACHE`, `VKD3D_DEBUG`, `WINEDEBUG`, `SDL_AUDIODRIVER`, `SDL_VIDEODRIVER`, `LANG`, `LC_ALL`, `TZ`, `MESA_VK_WSI_PRESENT_MODE` ve `vblank_mode`. Örneğin `DXVK_HUD=fps`. Değerler library.json içinde düz metindir. Parola veya anahtar girme.
-- **Proton ve araçlar** WineD3D, FSync kapatma ve Proton günlüğü seçeneklerini sunar. Destek Proton sürümüne bağlıdır. Gamescope, GameMode ve MangoHud sırasıyla `/usr/bin/gamescope --`, `/usr/bin/gamemoderun` ve `/usr/bin/mangohud` ile UMU’yu sarar. Eksik seçili araç veya geçersiz dizin başlatmayı durdurur. Araç algılama yalnızca çalıştırılabilir dosyayı doğrular. Steam ayarları değişmez.
+```text
+DXVK_HUD=fps gamemoderun %command% -windowed "Player One"
+```
+
+- `%command%` yoksa satır oyunun argümanı sayılır. Hata varsa yazarken satırın altında açıklanır.
+- Hazır ayar seçince form hemen dolar. Ad verirsen aynı ayarı başka kartta da seçebilirsin.
+- Tırnaklar kabuktaki gibi çalışır, `$HOME` açılır, ama kabuk çalışmaz. `;`, `|`, `&` ve `$( )` tırnak dışında kabul edilmez.
+- `WINEDLLOVERRIDES` ve `PROTON_*` dahil çoğu değişken yazılabilir. `WINEPREFIX`, `PROTONPATH`, `PATH` gibi Mirrors’ın yönettikleri değiştirilemez. Bu düz metin dosyasına gizli bilgi yazma.
+- Kutular WineD3D, FSync kapatma, Proton günlüğü, Gamescope, GameMode ve MangoHud ekler. Kurulu olmayan araç işaretlenemez.
+- **Prefix ayarları → Başlatma seçenekleri** prefixin varsayılanıdır. Kendi ayarı olmayan EXE’ler onu izler, olanlar tümünün yerine kendininkini kullanır. **Prefix ayarlarını kullan** ile geri dön.
+- Steam oyunlarında aynı düğme, Steam’de kayıtlı başlatma seçeneklerini açar.
+
+## Steam prefixleri
+
+Her Steam kartı oyunun hangi Proton prefixini kullandığını gösterir. A oyununu B’nin prefixinde çalıştırmak için A’yı B’nin üstüne bırak veya A’yı seçip **Prefix değiştir** de. Aynı prefixi kullanan oyunlar birlikte listelenir. **Prefix değiştir → Kendi prefixi** geri alır.
+
+- Mirrors, A’nın Steam başlatma seçeneklerine `STEAM_COMPAT_DATA_PATH="…/compatdata/<B>" %command%` ekler. Satırın kalanı korunur.
+- Steam bu ayarı yalnızca açılırken okur. Steam açıksa Mirrors onu kapatır, kaydeder ve yeniden açar. Bir Steam oyunu çalışırken bunu yapmaz.
+- Hiçbir prefix taşınmaz veya silinmez. A artık B’nin prefixindeki kayıtları görür, eski kayıtları kendi prefixinde bekler.
+- B en az bir kez Proton ile açılmış olmalı. Steam’de iki oyuna aynı Proton sürümünü seç. Linux sürümü çalışan oyunlar etkilenmez.
+- Steam dosyasının önceki hali yanında `localconfig.vdf.mirrors` adıyla durur. En son kullanılan Steam hesabı değiştirilir.
+- Steam oyunları ile Mirrors prefixleri sürükleyerek karıştırılamaz.
 
 ## Tam ekran
 
@@ -72,7 +89,7 @@ Prefix başlığına veya bir karta sağ tıklayıp **Prefixi gizle** seç. Ayn�
 
 ## Mağazalar
 
-**Kaynaklar → Yerel oyunları yenile** ile Steam’in yerel kurulu oyun manifestlerini ve Heroic’in GOG ve Epic kurulum listelerini tara. Kaynak listesi ve tam ekran kütüphane bu kayıtları kullanır. Çevrimiçi hesap eşitlemesi yoktur. Her yenileme görünür istemci kayıtlarını yeniler. Bağlı olmayan diskleri tekrar bağlayıp listeyi yenile. Başlatma Steam veya Heroic’e devredilir. Giriş gerekiyorsa ilgili istemciyi aç. Yerel ve Flatpak standart konumları desteklenir. Bulunan runner klasörleri adaydır. Oyun başına etkin sürüm doğrulanamadığında bilinmiyor olarak gösterilir. Bu kayıtlar için prefix yönetimi ve durdurma istemciye aittir.
+**Kütüphane → Yenile** veya **Kaynaklar → Yerel oyunları yenile** Steam, Heroic (Epic, GOG, Amazon ve elle eklediklerin) ve Lutris’teki kurulu oyunları okur. Yerel ve Flatpak standart konumlarına bakılır. `~/.wine`, `~/.local/share/wineprefixes` ve `~/Games` prefixlerindeki programlar bir kez listede sorulur ve bulundukları prefixte Wine ile açılır. Diğer oyunlar kendi istemcisiyle başlar. Giriş, güncelleme ve durdurma için o istemciyi kullan. Bağlı olmayan diskleri takıp yeniden yenile. Bottles desteklenmez. Hesap eşitlemesi yoktur.
 
 ## Emülatörler
 

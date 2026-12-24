@@ -28,20 +28,8 @@ void editGame(Str id) {
     l->addWidget(key);
     auto art = line();
     art->addWidget(button(t("Kapak bul", "Find cover"), [&] { fetchCover(id, false, name->text()); }));
-    art->addWidget(button(t("Görsel seç", "From file"), [&] {
-        auto p = QFileDialog::getOpenFileName(&d, "Mirrors", {}, "Images (*.png *.jpg *.jpeg *.webp)");
-        if (!p.isEmpty()) {
-            auto img = scaledArt(p, {480, 600});
-            if (!img.isNull()) {
-                img.save(coverFile(id), "JPG", 90);
-                refresh();
-            }
-        }
-    }));
-    art->addWidget(button(t("Kapağı kaldır", "Clear cover"), [&] {
-        QFile::remove(coverFile(id));
-        refresh();
-    }));
+    art->addWidget(button(t("Görsel seç", "From file"), [&] { pickCover(id); }));
+    art->addWidget(button(t("Kapağı kaldır", "Clear cover"), [&] { clearCover(id); }));
     l->addLayout(art);
     auto hint = label(t("Kapak araması yalnızca oyun adını Steam mağazasına gönderir.",
                         "Cover lookup sends only the title to the Steam store."),

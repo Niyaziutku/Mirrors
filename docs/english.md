@@ -10,7 +10,7 @@ Mirrors is a standalone Proton launcher for CachyOS x86-64 and KDE Plasma 6. Ope
 
 ## Install from source
 
-This builds **v1.6.1**. The [prebuilt release](../README.md#install) needs no compiler.
+This builds **v1.7.0**. The [prebuilt release](../README.md#install) needs no compiler.
 
 Use a Plasma 6 session with systemd user services, the CachyOS and multilib repositories, and Vulkan drivers for your GPU including 32-bit support where needed. The first command also updates your system. Review the package transaction before accepting it.
 
@@ -18,7 +18,7 @@ Use a Plasma 6 session with systemd user services, the CachyOS and multilib repo
 sudo pacman -Syu --needed base-devel git cmake ninja qt6-base qt6-svg qt6-wayland \
   kglobalaccel kglobalacceld kservice sdl3 python umu-launcher proton-cachyos-slr \
   libarchive rsync desktop-file-utils xdg-utils xorg-xwayland bubblewrap lib32-gcc-libs
-git clone --depth 1 --branch v1.6.1 https://github.com/Niyaziutku/Mirrors.git
+git clone --depth 1 --branch v1.7.0 https://github.com/Niyaziutku/Mirrors.git
 cd Mirrors
 bash install.sh --no-default
 ~/.Mirrors/bin/mirrors
@@ -33,7 +33,7 @@ If Mirrors is already installed, the installer updates it and keeps your library
 - Drop a game onto the window to add it without launching. Open a setup EXE to run it, install to C: and select the installed application afterwards. Use **+ EXE** if discovery misses it.
 - Drag one card onto another prefix header to share a prefix. External EXEs stay in place. A dedicated application folder inside a prefix can move, but registry entries and scattered saves do not merge. **Stop** affects every active program in that prefix.
 - Open **Settings → Proton** to pick the default for new prefixes. Existing cards have their own prefix settings. Import installed Valve Stable, Hotfix or Experimental copies, fetch Experimental through anonymous SteamCMD, or browse GE-Proton, UMU-Proton and CachyOS builds. Valve Proton 9.0 needs a local copy. UMU-Proton 9.0 is a community build.
-- Use **Meta+Alt+M** while Mirrors is running to toggle the library. Game shortcuts, accent colors and SDL 3 controller navigation are available. Automatic Steam cover lookup is off by default and sends the game title when enabled.
+- Use **Meta+Alt+M** while Mirrors is running to toggle the library. Game shortcuts, accent colors and SDL 3 controller navigation are available. Missing covers are looked up in the Steam store by game title, or by folder name for files such as `Launcher.exe`. Steam games use the picture Steam already keeps on disk. Turn this off in Settings if titles should not be sent.
 
 ### Filters and trash
 
@@ -59,11 +59,24 @@ Build with a C++20 compiler, CMake 3.22+, Ninja, Qt 6 Widgets/Network/SVG, KF6 G
 
 ## Launch profiles
 
-Right-click a card → **Launch options**. Select an EXE first on shared cards. Choose a template and **Apply** to fill the form, then **Save**. Enter an optional name to reuse it on another card. Replacing a named template needs confirmation. Copies already applied remain independent. Use **Prefix settings → Launch options** and save both dialogs. Every EXE without a personal override inherits the current prefix settings. An EXE profile replaces the whole set. **Use prefix defaults** restores inheritance. Existing nonempty profiles stay independent. Templates install no dependencies and clone no files.
+Right-click a card → **Launch options**. Write one line as in Steam: variables, then tools, `%command%` and the game’s arguments. For example `DXVK_HUD=fps gamemoderun %command% -windowed "Player One"`. Without `%command%` the line is read as game arguments. A problem is explained under the line while you type. Picking a template fills the form at once. Enter an optional name to reuse the setup on another card.
 
-Default clears extra options. Game requests a DXVK FPS counter, Legacy game uses WineD3D and Application requests a 30 FPS DXVK cap. DXVK settings only affect DXVK applications. Each nonempty argument line becomes one literal argument, including spaces. No shell, quoting or Steam placeholder expansion. The working directory defaults to the EXE directory. Check any copied absolute path. Enter one NAME=value per line using the [supported names](guide.tr.md#başlatma-seçenekleri), e.g. `GAME_MODE=practice`. Do not store secrets in this plaintext file.
+Quotes work as in a shell and `$HOME` is expanded, but no shell runs: `;`, `|`, `&` and `$( )` are refused outside quotes. Most variables are accepted, including `WINEDLLOVERRIDES` and `PROTON_*`. Names that Mirrors sets itself, such as `WINEPREFIX`, `PROTONPATH` and `PATH`, are not. Do not store secrets in this plaintext file. The working directory defaults to the EXE directory.
 
-**Proton and tools** offers WineD3D, disabling FSync and Proton logs. Checked wrappers run in the order Gamescope → GameMode → MangoHud → UMU. A missing executable under `/usr/bin` or invalid directory blocks launch. Presence does not guarantee driver or session compatibility. Steam settings stay untouched.
+Use **Prefix settings → Launch options** for a prefix default. An EXE without its own options follows it, and an EXE with its own options replaces the whole set. **Use prefix defaults** goes back.
+
+The check boxes switch to WineD3D, disable FSync, write a Proton log or add Gamescope, GameMode and MangoHud. They run in the order Gamescope → tools on your line → GameMode → MangoHud → UMU. Tools that are not installed cannot be ticked. Steam games have their own window that edits the launch options stored in Steam.
+
+## Steam prefixes
+
+Each Steam card shows which Proton prefix the game uses. To run game A in the prefix of game B, drop A onto B, or select A and choose **Change prefix**. Games that share a prefix are listed together. **Change prefix → Its own prefix** undoes it.
+
+- Mirrors adds `STEAM_COMPAT_DATA_PATH="…/compatdata/<B>" %command%` to A’s launch options in Steam and keeps the rest of the line.
+- Steam only reads this setting at startup. If Steam is open, Mirrors closes it, saves and opens it again. It never does this while a Steam game is running.
+- No prefix is moved or deleted. A sees the saves in B’s prefix, and its earlier saves wait in its own.
+- B must have been started with Proton once. Pick the same Proton version for both games in Steam. Native Linux games are not affected.
+- The previous Steam file is kept next to the original as `localconfig.vdf.mirrors`. The most recently used Steam account is changed.
+- Steam games and Mirrors prefixes cannot be mixed by dragging.
 
 ## Fullscreen
 
@@ -73,7 +86,7 @@ Use F11 or controller Back to enter. Move with arrows, D-pad or left stick. A / 
 
 ## Local clients
 
-**Sources → Refresh local games** replaces the local client index using installed Steam manifests and Heroic’s GOG and Epic lists. Native and Flatpak default locations are checked. Reconnect removable drives and refresh to restore missing titles. Launches delegate to [Steam](https://help.steampowered.com/en/faqs/view/0188-6BB7-D467-08E1) or [Heroic’s launch protocol](https://github.com/Heroic-Games-Launcher/HeroicGamesLauncher/blob/main/src/backend/shortcuts/shortcuts/shortcuts.ts). Use the client for login, stopping games and runner management. Runner folders are candidates only. Per-game selection is unknown. No account sync.
+**Library → Refresh** or **Sources → Refresh local games** reads the installed games of Steam, Heroic (Epic, GOG, Amazon and games you added yourself) and Lutris. Native and Flatpak default locations are checked. Programs found in `~/.wine`, `~/.local/share/wineprefixes` and `~/Games` prefixes are offered once in a list, and open with Wine in the prefix they are in. Other games start through their own launcher: use it for login, updates and stopping. Reconnect removable drives and refresh to restore missing titles. Bottles is not supported. No account sync.
 
 ## Emulators
 

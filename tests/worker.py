@@ -15,7 +15,16 @@ def search(url):
 w.fetch = search
 assert set(w.candidates("İzmir.  Oyun-1")) == {"1","2"} and terms == ["izmir oyun 1"]
 assert w.normalize("Été") == w.normalize("ÉTÉ") and w.normalize("ゲーム")
-print("PASS Unicode cover query, collisions and non-app exclusion")
+for raw, wanted in {"ProjectZomboid64.exe": "Project Zomboid", "Hollow Knight v1.5.78": "Hollow Knight", "Third Crisis Neon Nights": "Third Crisis Neon Nights",
+                    "Bills-Must-Be-Paid-AnkerGames": "Bills Must Be Paid", "Ooo PC Game 1-0": "Ooo", "Portal 2": "Portal 2", "Left4Dead2": "Left 4Dead 2",
+                    "[GOG] Some_Game (x64)": "Some Game", "7 Days To Die": "7 Days To Die", "Moon.Sweepers": "Moon Sweepers", "DOOM64": "DOOM64"}.items():
+    assert w.tidy(raw) == wanted, (raw, w.tidy(raw))
+shop = {"Hollow Knight": 367520, "Hollow Knight: Silksong": 1030300, "Portal 2": 620, "Portal": 400}
+w.fetch = lambda url: json.dumps({"items": [{"id": i, "name": n} for n, i in shop.items()]})
+assert list(w.lookup("Hollow Knight v1.5")[0]) == ["367520"] and list(w.lookup("Portal 2")[0]) == ["620"]
+assert list(w.lookup("Holow Knight")[0]) == ["367520"] and list(w.lookup("Game", "Portal 2 (GOG)")[0]) == ["620"]
+assert w.lookup("Entirely Different")[0] == {} and w.lookup("setup") == ({}, {}) and w.lookup("Port 9")[0] == {}
+print("PASS Unicode cover query, file name cleanup, closest title, folder name, collisions and non-app exclusion")
 
 import tempfile
 import hashlib

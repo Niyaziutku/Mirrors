@@ -116,7 +116,7 @@ void paintLounge(QPainter &p) {
         clip.addRoundedRect(img, skin.radius * .7, skin.radius * .7);
         p.save();
         p.setClipPath(clip);
-        auto cover = sources.contains(id) ? QPixmap{} : scaledArt(coverFile(id), img.size());
+        auto cover = category(id) == "emu" ? QPixmap{} : scaledArt(artPath(id), img.size());
         if (!cover.isNull()) {
             auto crop = QRect(QPoint(), img.size());
             crop.moveCenter(cover.rect().center());

@@ -92,9 +92,20 @@ static void cartridge(QPainter &p, int v, QPixmap art = {}, bool selected = fals
         landscape(p, v);
     else {
         p.setRenderHint(QPainter::SmoothPixmapTransform);
-        auto pix = art.scaled(400, 300, Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation);
-        p.drawPixmap(QRect(0, 0, 200, 150), pix,
-                     QRect((pix.width() - 400) / 2, (pix.height() - 300) / 2, 400, 300));
+        // Show the whole cover. A soft, dark copy of it fills the space beside a tall or wide one.
+        auto cover = [&](QPixmap pix) {
+            auto size = pix.size().scaled(200, 150, Qt::KeepAspectRatioByExpanding);
+            p.drawPixmap(QRect((200 - size.width()) / 2, (150 - size.height()) / 2, size.width(), size.height()), pix);
+        };
+        qreal shape = qreal(art.width()) / art.height();
+        if (shape > 1.2 && shape < 1.55) cover(art);
+        else {
+            cover(art.scaled(10, 10, Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation)
+                      .scaled(200, 200, Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation));
+            p.fillRect(0, 0, 200, 150, QColor(12, 15, 21, 120));
+            auto size = art.size().scaled(200, 150, Qt::KeepAspectRatio);
+            p.drawPixmap(QRect((200 - size.width()) / 2, (150 - size.height()) / 2, size.width(), size.height()), art);
+        }
     }
     p.restore();
     for (auto x : {12, 219}) {
@@ -171,7 +182,7 @@ class PrefixHeader : public QPushButton {
 class Tile : public QWidget {
   public:
     Str b, id, title, subtitle, badge, origin;
-    bool delegated=false;
+    bool delegated=false, movable=false;
     QPixmap art;
     bool current = false, hover = false, active = false, dragging = false;
     QPoint start;
@@ -246,7 +257,7 @@ class Tile : public QWidget {
             pick();
     }
     void mouseMoveEvent(QMouseEvent *e) override {
-        if (delegated || id.isEmpty() || !(e->buttons() & Qt::LeftButton) ||
+        if ((delegated && !movable) || id.isEmpty() || !(e->buttons() & Qt::LeftButton) ||
             (e->pos() - start).manhattanLength() < QApplication::startDragDistance())
             return;
         auto drag = new QDrag(this);

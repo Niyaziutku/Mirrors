@@ -139,18 +139,13 @@ if (qEnvironmentVariableIsSet("MIRRORS_FIXTURE")) {
                     qFatal("Missing saved profile");
                 menu->setCurrentIndex(5);
             }
-            for (auto btn : d->findChildren<QPushButton *>())
-                if (btn->text() == "Apply")
-                    btn->click();
             if (!d->findChild<QCheckBox *>("wined3d")->isChecked())
                 qFatal("Apply");
             if (create) {
                 d->findChild<QLineEdit *>("profileName")->setText("My profile");
                 d->findChild<QLineEdit *>("cwd")->setText(root + "/test dir");
-                d->findChild<QPlainTextEdit *>("args")->setPlainText(
-                    "-a\nPlayer One\n$HOME\n$(touch BAD)\n; touch BAD\n%command%");
-                d->findChild<QPlainTextEdit *>("env")->setPlainText(
-                    "GAME_TEST=one=two three\nDXVK_HUD=fps");
+                d->findChild<QLineEdit *>("launchLine")->setText(
+                    "GAME_TEST=one='two three' DXVK_HUD=fps %command% -a \"Player One\" '$HOME' '$(touch BAD)' '; touch BAD' '%command%'");
                 d->findChild<QCheckBox *>("noFsync")->setChecked(true);
             }
             d->findChild<QPushButton *>("primary")->click();
@@ -180,8 +175,7 @@ if (qEnvironmentVariableIsSet("MIRRORS_FIXTURE")) {
         auto d = QApplication::activeModalWidget();
         QTimer::singleShot(20, &h, [&] {
             auto options = QApplication::activeModalWidget();
-            options->findChild<QPlainTextEdit *>("args")->setPlainText("-prefix test");
-            options->findChild<QPlainTextEdit *>("env")->setPlainText("GAME_TEST=prefix");
+            options->findChild<QLineEdit *>("launchLine")->setText("GAME_TEST=prefix %command% '-prefix test'");
             options->findChild<QPushButton *>("primary")->click();
         });
         d->findChild<QPushButton *>("prefixLaunch")->click();
@@ -198,6 +192,31 @@ if (qEnvironmentVariableIsSet("MIRRORS_FIXTURE")) {
     for (auto dir : {"relative", "/no/such/mirrors-test-directory"})
         if (h.makePlan(J{{"cwd", dir}}, plan).isEmpty())
             qFatal("Bad cwd");
+    J parsed;
+    for (auto bad : {"a; b", "a | b", "$(id)", "`id`", "'open", "%command% %command%", "gamemoderun -x", "A=1 mangohud"})
+        if (Hub::readLine(bad, parsed).isEmpty()) qFatal("Unsafe line %s", bad);
+    if (!Hub::readLine("env WINEDLLOVERRIDES=\"d3d11=n,b\" A=1 A=$HOME/x gamescope -W 1280 -- %command% ~/y a\\ b '' -w", parsed).isEmpty() ||
+        parsed["env"] != "WINEDLLOVERRIDES=d3d11=n,b\nA=" + QDir::homePath() + "/x" ||
+        parsed["wrap"] != "gamescope\n-W\n1280\n--" || parsed["args"] != QDir::homePath() + "/y\na b\n-w" ||
+        !h.makePlan(parsed, plan).isEmpty() || plan.vars["WINEDLLOVERRIDES"] != "winemenubuilder.exe=d;d3d11=n,b" ||
+        plan.wrappers != QStringList{h.toolPath("gamescope"), "-W", "1280", "--"}) qFatal("Steam line");
+    J again;
+    if (!Hub::readLine(Hub::writeLine(parsed), again).isEmpty() || again != parsed) qFatal("Line round trip");
+    if (!Hub::readLine("-windowed -w 1280", parsed).isEmpty() || parsed["args"] != "-windowed\n-w\n1280") qFatal("Plain arguments");
+    if (h.makePlan(J{{"wrap", "no-such-tool"}}, plan).isEmpty()) qFatal("Missing typed tool");
+    // An untouched form keeps following its prefix. A cleared one is an override.
+    auto keep = h.games[third].launchOptions;
+    for (bool clear : {false, true}) {
+        QTimer::singleShot(30, &h, [clear] {
+            auto d = QApplication::activeModalWidget();
+            if (clear) d->findChild<QLineEdit *>("launchLine")->clear();
+            d->findChild<QPushButton *>("primary")->click();
+        });
+        h.launchEditor(third);
+        if (clear ? !Hub::compact(h.effectiveOptions(h.games[third])).isEmpty() : !h.games[third].launchOptions.isEmpty())
+            qFatal("Inheritance");
+    }
+    h.games[third].launchOptions = keep;
     if (h.makePlan(J{{"gamemoderun", true}}, plan).isEmpty())
         qFatal("Missing wrapper");
     if (!h.makePlan(J{{"gamescope", true}, {"mangohud", true}}, plan).isEmpty() ||

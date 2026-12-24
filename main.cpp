@@ -325,7 +325,7 @@ class Hub : public QWidget {
             auto entry = it.value().toObject();
             auto platform = entry["source"].toString(), target = entry["target"].toString();
             if (it.key() != sourceKey(platform, target) ||
-                (clientArgs(platform, target).isEmpty() &&
+                (clientArgs(platform, target).isEmpty() && !(platform == "Wine" && validWine(entry)) &&
                  (!QFileInfo(target).isAbsolute() || !romType(platform, target))))
                 throw std::runtime_error("Invalid source record");
         }
@@ -348,6 +348,8 @@ class Hub : public QWidget {
             Game g{o["id"].toString(),  o["name"].toString(),     o["file"].toString(), o["box"].toString(),
                    o["hot"].toString(), o["seconds"].toInteger(), o["last"].toInteger()};
             g.launchOptions = readOptions(o.value("launch"));
+            // Older versions stored an untouched form as an override.
+            if (compact(g.launchOptions).isEmpty() && boxes.value(g.box).defaults.isEmpty()) g.launchOptions = {};
             if (!validId(g.id) || games.contains(g.id) || !boxes.contains(g.box) ||
                 !QFileInfo(g.file).isAbsolute() || !g.file.endsWith(".exe", Qt::CaseInsensitive) ||
                 g.file.contains(QChar::Null))
@@ -431,6 +433,7 @@ class Hub : public QWidget {
             }
     }
 #include "sources.inc"
+#include "launchers.inc"
 #include "adapters.inc"
 #include "emulators.inc"
 #include "controls.inc"

@@ -1,17 +1,24 @@
 void fetchCover(Str id, bool automatic = false, Str name = {}, Str appId = {}) {
-    if (loadingCovers.contains(id) || !games.contains(id))
+    if (!games.contains(id) && !sources.contains(id)) return;
+    if (loadingCovers.contains(id)) {
+        if (!automatic) note(t("Kapak zaten aranıyor.", "Already looking for this cover."));
         return;
-    if (name.isEmpty()) name = games[id].name;
+    }
+    if (name.isEmpty()) name = sourceName(id);
+    if (appId.isEmpty() && !steamId(id).isEmpty()) appId = steamId(id);
+    auto file = games.contains(id) ? games[id].file : category(id) == "Wine" ? sources[id].toObject()["target"].toString() : Str();
+    // "Game.exe" says nothing, its folder usually does.
+    auto hint = file.isEmpty() ? Str() : QFileInfo(QFileInfo(file).absolutePath()).fileName();
     loadingCovers.insert(id);
-    auto p = worker(45000);
+    if (!automatic) note(t("Kapak aranıyor…", "Looking for a cover…"));
+    auto p = worker(60000);
     connect(p, &QProcess::finished, this, [=, this](int code) {
         auto bytes = p->readAllStandardOutput();
         loadingCovers.remove(id);
-        p->deleteLater();
-        if (closing || p->property("cancelled").toBool() || !games.contains(id))
+        if (closing || p->property("cancelled").toBool() || (!games.contains(id) && !sources.contains(id)))
             return;
-        if (!code && bytes.startsWith('{') && appId.isEmpty()) {
-            if (automatic) return;
+        if (automatic) QTimer::singleShot(700, this, [this] { nextCover(); });
+        if (!code && bytes.startsWith('{')) {
             auto choices = QJsonDocument::fromJson(bytes).object();
             QStringList labels;
             for (auto key : choices.keys())
@@ -25,9 +32,15 @@ void fetchCover(Str id, bool automatic = false, Str name = {}, Str appId = {}) {
         }
         auto art = QImage::fromData(bytes);
         if (code || art.isNull()) {
-            if (!automatic)
-                note(t("Tam eşleşme yok. Yerel görsel seçebilirsin.",
-                       "No exact match. Choose a local cover."));
+            if (!automatic) {
+                note(t("Kapak bulunamadı. Adı düzelt veya yerel görsel seç.",
+                       "No cover found. Correct the title or choose a local picture."));
+            } else if (code == 3) { // searched, but the store has nothing under this title
+                auto missed = settings["coverMiss"].toObject();
+                missed[id] = name;
+                settings["coverMiss"] = missed;
+                save();
+            } else coversPaused.start(); // offline, try again later
             return;
         }
         art.scaled(650, 900, Qt::KeepAspectRatio, Qt::SmoothTransformation).save(coverFile(id), "JPG", 91);
@@ -35,9 +48,11 @@ void fetchCover(Str id, bool automatic = false, Str name = {}, Str appId = {}) {
         if (!automatic)
             note(t("Kapak kaydedildi.", "Cover saved."));
     });
+    p->setStandardErrorFile(QProcess::nullDevice());
     p->start("/usr/bin/python3",
-             {"-I", root + "/bin/worker.py", "cover", name, appId});
+             {"-IB", root + "/bin/worker.py", "cover", automatic ? "auto" : "pick", name, appId, hint});
 }
+QElapsedTimer coversPaused;
 bool acceptKey(QKeySequence key, Str previous) {
     if (key.isEmpty() || key == QKeySequence(previous) || testing)
         return true;
@@ -211,8 +226,8 @@ void settingsPanel() {
     gl->addWidget(wii);
 
     auto covers =
-        check(t("Yeni oyunların kapaklarını otomatik bul", "Automatically find covers for new games"),
-              flag("covers"));
+        check(t("Eksik kapakları otomatik bul", "Find missing covers automatically"),
+              flag("covers", true));
     gl->addWidget(covers);
     covers->setToolTip(t("Oyun adı Steam’e gönderilir.", "Sends the title to Steam."));
     gl->addStretch();

@@ -135,8 +135,7 @@ Str add(Str path, Str b = {}, bool play = true) {
     query.clear();
     search->clear();
     commit();
-    if (flag("covers"))
-        fetchCover(id, true);
+    nextCover();
     if (play) {
         launch(id);
     }

@@ -1,5 +1,14 @@
 # Mirrors
 
+## v1.7.0 · Linux
+- Steam oyununu başka bir Steam oyununun üstüne bırak, onun prefixinde açılsın. Aynı prefixi kullananlar birlikte listelenir, tek tıkla geri alınır. Drop a Steam game onto another to run it in that prefix. Games sharing a prefix are listed together.
+- Kütüphanede Yenile düğmesi · Steam, Epic, GOG, Amazon, Lutris ve Wine prefixlerindeki programlar. Refresh button in the library for Steam, Epic, GOG, Amazon, Lutris and programs in Wine prefixes.
+- Steam oyunları gerçek kapaklarıyla görünür, seçince altında işlemleri açılır. Steam games show their real covers and actions.
+- Kapak arama düzeldi · Dosya adını temizler, gerekirse klasör adını dener ve varsayılan olarak açıktır. Oyun adı Steam mağazasına gönderilir, Ayarlar’dan kapatılabilir. Cover search cleans file names, tries the folder name and is on by default. It sends the title to the Steam store and can be turned off.
+- Başlatma seçenekleri artık Steam’deki gibi tek satır. Hatalar yazarken açıklanır, WINEDLLOVERRIDES ve PROTON_* kabul edilir. Launch options are one line as in Steam, with errors explained while typing.
+- Boş kaydedilen seçenekler artık prefix ayarlarını engellemez. Saving empty options no longer blocks the prefix settings.
+- Oturum kapatılırken Mirrors beklemeden kapanır. Mirrors no longer delays logging out.
+
 ## v1.6.1 · Linux
 - Arkadaşla Oyna’da lobi · Takma ad, profil resmi, kimlerin içeride olduğu, At, Banla ve Admin yap. Play with a friend has a lobby with nicknames, pictures, kick, ban and admins.
 - Ban köprü kapanana kadar sürer, kod işe yaramaz. A ban lasts until the bridge closes, even with the code.

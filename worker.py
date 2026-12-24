@@ -1,7 +1,9 @@
 """Short-lived I/O jobs. Never installs system packages or runs a shell."""
 from pathlib import Path
+from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 from urllib.parse import urlencode, urlsplit
+import difflib
 import unicodedata
 import signal
 import hashlib, json, os, re, shutil, subprocess, sys, tempfile
@@ -29,42 +31,120 @@ def normalize(text):
     return words(text).replace(' ', '')
 
 
+GENERIC = {'setup', 'launcher', 'installer', 'game', 'start', 'uninstall', 'play', 'main', 'app', 'bin', 'win64',
+           'win32', 'x64', 'x86', 'build', 'windows', 'binaries', 'nw', 'release', 'shipping', 'client'}
+NOISE = re.compile(r'(?i)\b(?:v(?:er(?:sion)?)?\s?\d[\w.]*|\d+(?:\.\d+)+\w*|\d+-\d+|build\s?\d+|early access|demo|pc game|pc|gog|steam'
+                   r'|repack|ankergames|win(?:dows)?\s?(?:32|64)?|x64|x86|64|32|bit|shipping|setup|launcher|launch|final|en'
+                   r'|definitive edition|deluxe edition|complete edition|goty|game of the year edition)\b')
+
+
+def tidy(name):
+    """Turn a file or folder name into something a store search understands."""
+    text = re.sub(r'\[[^\]]*\]|\([^)]*\)', ' ', name)
+    text = re.sub(r'(?i)\.exe$', '', text)
+    text = NOISE.sub(' ', text) if usable(NOISE.sub(' ', text)) else text
+    if ' ' not in text.strip():
+        text = re.sub(r'(?<=[a-z])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])|(?<=[a-z])(?=\d)', ' ', text)
+    text = re.sub(r'[_+]|(?<!\d)\.|\.(?!\d)|\s-|-(?=[A-Za-z])', ' ', text)
+    clean = ' '.join(NOISE.sub(' ', text).split()).strip(' -.')
+    return clean if len(normalize(clean)) >= 2 else ' '.join(text.split())
+
+
+def store(term):
+    query = urlencode(dict(term=term[:90], l='english', cc='US'))
+    results = json.loads(fetch('https://store.steampowered.com/api/storesearch/?'+query))
+    found = {}
+    for item in results.get('items', []):
+        ident = str(item.get('id', ''))
+        if item.get('type', 'app') == 'app' and re.fullmatch('[1-9][0-9]{0,11}', ident):
+            found[ident] = item
+    return found
+
+
+def usable(name):
+    key = normalize(name)
+    return len(key) >= 2 and key not in GENERIC
+
+
 def candidates(name):
     key = normalize(name)
-    if len(key) < 2 or key in ('setup','launcher','installer','game','start','uninstall'):
+    if not usable(name):
         return {}
     found = {}
     for term in dict.fromkeys((words(name), key)):
-        query = urlencode(dict(term=term[:90], l='english', cc='US'))
-        results = json.loads(fetch('https://store.steampowered.com/api/storesearch/?'+query))
-        for item in results.get('items', []):
-            ident = str(item.get('id', ''))
-            if (item.get('type','app') == 'app' and re.fullmatch('[1-9][0-9]{0,11}', ident)
-                    and normalize(item.get('name','')) == key):
-                found[ident] = item
+        found = {i: item for i, item in store(term).items() if normalize(item.get('name', '')) == key}
         if found:
             break
     return found
 
 
-def cover(name, selected=''):
-    found = candidates(name)
-    if not selected and len(found) > 1:
-        tell(json.dumps({key: item['name'][:120] for key,item in found.items()}))
-        return
-    ident = selected or next(iter(found))
-    item = found[ident]
-    for url in [f'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/{ident}/library_600x900.jpg',
-                f'https://cdn.akamai.steamstatic.com/steam/apps/{ident}/library_600x900.jpg',
-                item.get('tiny_image','')]:
+def similar(name, item):
+    a, b = normalize(name), normalize(item.get('name', ''))
+    if len(a) >= 6 and b.startswith(a):  # "Hollow Knight" and "Hollow Knight: Voidheart Edition"
+        return 0.9
+    return difflib.SequenceMatcher(None, a, b).ratio()
+
+
+def lookup(name, hint=''):
+    """Exact titles first, then the closest title. Returns matches, best first, and everything the store offered."""
+    names = [n for n in dict.fromkeys((name, tidy(name), tidy(hint))) if usable(n)]
+    for n in names:
+        if found := candidates(n):
+            return found, found
+    offered = {}
+    for n in names:
+        results = store(words(n))
+        offered |= results
+        best = max(results, key=lambda i: similar(n, results[i]), default=None)
+        if best and similar(n, results[best]) >= 0.86:
+            return {best: results[best]}, offered
+    return {}, offered
+
+
+class Missing(ValueError):
+    """The store answered, but has nothing suitable."""
+
+
+def picture(ident, item):
+    urls = [f'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/{ident}/library_600x900.jpg',
+            f'https://cdn.akamai.steamstatic.com/steam/apps/{ident}/library_600x900.jpg']
+    def header():
+        # Newer games keep their pictures under unpredictable names.
+        details = json.loads(fetch(f'https://store.steampowered.com/api/appdetails?appids={ident}&filters=basic&l=english'))
+        return (details.get(ident) or {}).get('data', {}).get('header_image', '')
+    for source in [*urls, header, item.get('tiny_image', '')]:
         try:
-            if not (urlsplit(url).hostname or '').endswith(('.steamstatic.com','.akamaihd.net')):continue
-            data=fetch(url,8000000)
-            if data.startswith((b'\xff\xd8',b'\x89PNG',b'RIFF')):
-                sys.stdout.buffer.write(data)
-                return
-        except OSError: pass
-    raise ValueError('No cover')
+            url = source() if callable(source) else source
+            if not (urlsplit(url).hostname or '').endswith(('.steamstatic.com', '.akamaihd.net')):
+                continue
+            data = fetch(url, 8000000)
+            if data.startswith((b'\xff\xd8', b'\x89PNG', b'RIFF')):
+                return data
+        except (OSError, ValueError, AttributeError) as e:
+            if isinstance(e, OSError) and not isinstance(e, HTTPError):
+                raise  # offline
+    raise Missing('No cover')
+
+
+def cover(mode, name, selected='', hint=''):
+    """auto: the best match or nothing. pick: a list when the title is not certain."""
+    if selected:
+        if not re.fullmatch('[1-9][0-9]{0,11}', selected):
+            raise ValueError('ID')
+        found = {selected: {}}
+    else:
+        found, offered = lookup(name, hint)
+        if mode == 'pick' and (len(found) != 1 or normalize(next(iter(found.values())).get('name', '')) != normalize(name)):
+            choices = found | offered
+            if not choices:
+                raise Missing('No match')
+            tell(json.dumps({key: str(item.get('name', ''))[:120] for key, item in list(choices.items())[:12]}))
+            return
+        if not found:
+            raise Missing('No match')
+    ident = next(iter(found))
+    sys.stdout.buffer.write(picture(ident, found[ident]))
+
 
 # A local Valve tool is snapshotted, never run or edited in its source tree.
 def valve_key(folder):
@@ -346,4 +426,6 @@ if __name__=='__main__':
     os.umask(0o077)
     if sys.argv[1]=='catalog':catalog()
     elif sys.argv[1]=='install':install(json.loads(sys.argv[2]))
-    elif sys.argv[1]=='cover':cover(*sys.argv[2:])
+    elif sys.argv[1]=='cover':
+        try:cover(*sys.argv[2:])
+        except Missing:sys.exit(3)

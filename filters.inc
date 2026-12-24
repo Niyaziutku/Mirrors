@@ -16,7 +16,7 @@ Str badgeText(Str id) const {
     auto cat=category(id);
     if(cat=="local")return "▣ EXE";
     if(cat=="emu") return "◆ "+sources[id].toObject()["source"].toString();
-    return (cat=="Steam"?"◉ ":cat=="Epic"?"▼ ":"◫ ")+cat;
+    return (cat=="Steam"?"◉ ":cat=="Epic"?"▼ ":cat=="Wine"?"▣ ":"◫ ")+cat;
 }
 // Build from library membership, independent of the current search and selection.
 void syncFilters() {
@@ -26,7 +26,7 @@ void syncFilters() {
     for (auto it=sources.constBegin();it!=sources.constEnd();++it)
         present.insert(category(it.key()));
     QStringList next{"all"};
-    for (const auto &id:QStringList{"local","Steam","Epic","GOG","emu"})
+    for (const auto &id:QStringList{"local"}+clientNames()+QStringList{"emu"})
         if (present.contains(id)) next<<id;
     if (next.size()==2) next.removeLast();
     if (!next.contains(couch["filter"].toString("all"))) couch["filter"]="all";
@@ -89,27 +89,4 @@ void cycleFilter(int step) {
     if (filterIds.size()<2 || (!tv && (trash || hiddenView || pages->currentIndex()!=0))) return;
     int size=filterIds.size();
     changeFilter((filterIds.indexOf(filterId())+size+step)%size);
-}
-void externalTile(QHBoxLayout *row,Str key) {
-    auto tile=new Tile;
-    tile->b=key;
-    tile->id=key;
-    tile->title=sourceName(key);
-    tile->subtitle=sources.value(key).toObject()["source"].toString();
-    tile->origin=badgeText(key);
-    tile->setAccessibleName(tile->title+" · "+filterLabel(category(key))+" · "+tile->subtitle);
-    tile->setToolTip(tile->accessibleName());
-    tile->setAcceptDrops(false);
-    tile->current=selected==key;
-    tile->delegated=true;
-    tile->action=[this,key]{playTitle(key);};
-    tile->pick=[this,key]{
-        setFocus();selected=key;
-        for(auto widget:tiles){
-            auto card=static_cast<Tile *>(widget);
-            card->current=card->b==selected;card->update();
-        }
-    };
-    row->addWidget(tile);
-    tiles<<tile;
 }
