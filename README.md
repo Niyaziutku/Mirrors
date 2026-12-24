@@ -13,8 +13,8 @@ A Proton game launcher for Linux. Open a Windows EXE and Mirrors gives it its ow
 - **One library.** Local EXE files next to your installed Steam, GOG and Epic games. The last two come from Heroic.
 - **Emulators.** Folders for 17 systems, from NES to Switch, open in the emulator you have installed. [Supported systems](docs/linux-systems.md)
 - **Fullscreen mode** for keyboard or controller, with themes and sounds.
-- **Game translation** through the optional [Diyalog plugin](#translate-a-game), offline or with an online service.
-- **Play with a friend** over a private network in Minecraft Java, with experimental Luanti support. [How it works](docs/friends.md)
+- **Game translation** with the optional [Diyalog plugin](#translate-a-game). Pick two languages, press Translate.
+- **Play with a friend** through a direct bridge. One player hosts, sends one code, the other joins. No server and no account. [How it works](docs/friends.md)
 
 The interface is available in English, Turkish, Japanese and Russian.
 
@@ -35,7 +35,7 @@ sudo pacman -Syu --needed qt6-base qt6-svg qt6-wayland kglobalaccel kglobalaccel
 **2. Install Mirrors.**
 
 ```bash
-curl -fL https://github.com/Niyaziutku/Mirrors/releases/download/v1.5.3/Mirrors-1.5.3-CachyOS-x86_64.tar.gz | tar xz && bash Mirrors-1.5.3-CachyOS-x86_64/install.sh --no-default
+curl -fL https://github.com/Niyaziutku/Mirrors/releases/download/v1.6.0/Mirrors-1.6.0-CachyOS-x86_64.tar.gz | tar xz && bash Mirrors-1.6.0-CachyOS-x86_64/install.sh --no-default
 ```
 
 Open Mirrors from the application menu, or run `~/.Mirrors/bin/mirrors`. Leave out `--no-default` if double-clicking an EXE should open Mirrors.
@@ -76,11 +76,24 @@ Later, `git pull` and `bash install.sh` in the same folder build and install the
 
 ## Translate a game
 
-Open **Plugins → Diyalog → Download**. The first download is about 932 MB and includes the offline models for English, Turkish, Japanese and Russian.
+Right-click a local game and choose **Translate game**. Pick the two languages and press **Translate**.
 
-Then right-click a local game and choose **Settings → Translation → Translate game**. Mirrors translates a copy and leaves the original game files alone. The copy appears as its own card and can be undone. It shares the prefix with the original, so back up your saves first.
+![Translate window with languages and engine](docs/translate-en.png)
 
-Diyalog reads supported text from Unity, Ren’Py, RPG Maker MV/MZ and Godot games. Encrypted games are excluded and results vary by game. Google Cloud Translation, DeepL and Crow are available as opt-in online services. [Formats, services and phrase lists](docs/english.md#translation)
+The first time, Mirrors downloads Diyalog (27 MB) and installs [Crow Translate](https://apps.kde.org/crowtranslate/) if it is missing. Your system asks for your password for that package. There are no language packs or models to download.
+
+- **14 languages:** English, Turkish, German, French, Spanish, Italian, Portuguese, Dutch, Polish, Russian, Ukrainian, Japanese, Korean and Chinese.
+- **Engines:** Bing, Google, Yandex and Reverso work without an account. DeepL needs your own API key.
+- **Your game stays as it is.** Mirrors translates a copy with its own card. You can pause, resume and undo.
+
+Translation needs an internet connection, and the game text is sent to public Mozhi servers and the engine you pick. The copy shares its prefix with the original, so back up your saves first. Diyalog reads supported text from Unity, Ren’Py, RPG Maker MV/MZ and Godot games. Encrypted games are excluded and results vary by game. [Formats, engines and phrase lists](docs/english.md#translation)
+
+## Play with a friend
+
+1. The host opens the world to LAN in the game, then chooses **Play with a friend → I am hosting**, picks the game and sends the code.
+2. The friend chooses **I am joining a friend**, pastes the code and joins the address Mirrors shows.
+
+Both players need Mirrors 1.6 or newer. If the router has no UPnP or your provider shares one address between customers, it works only on the same network or a shared VPN. [Details](docs/friends.md)
 
 ## Good to know
 

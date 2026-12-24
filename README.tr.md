@@ -13,8 +13,8 @@ Linux için Proton oyun başlatıcısı. Bir Windows EXE’si aç, Mirrors ona a
 - **Tek kütüphane.** Yerel EXE’ler ile kurulu Steam, GOG ve Epic oyunların bir arada. Son ikisi Heroic üzerinden gelir.
 - **Emülatörler.** NES’ten Switch’e 17 sistemin oyun klasörleri, kurulu emülatörünle açılır. [Desteklenen sistemler](docs/linux-systems.md)
 - **Tam ekran modu.** Klavye veya kumandayla gezinme, temalar ve sesler.
-- **Oyun çevirisi.** İsteğe bağlı [Diyalog eklentisiyle](#oyun-çevirisi) çevrimdışı ya da çevrim içi.
-- **Arkadaşla Oyna.** Özel ağ üzerinden Minecraft Java ve deneysel Luanti desteği. [Nasıl çalışır](docs/friends.md#türkçe)
+- **Oyun çevirisi.** İsteğe bağlı [Diyalog eklentisiyle](#oyun-çevirisi). İki dili seç, Çevir’e bas.
+- **Arkadaşla Oyna.** Doğrudan köprü. Biri oyunu açar, tek kod gönderir, diğeri katılır. Sunucu ve hesap yok. [Nasıl çalışır](docs/friends.md#türkçe)
 
 Arayüz Türkçe, İngilizce, Japonca ve Rusça kullanılabilir.
 
@@ -35,7 +35,7 @@ sudo pacman -Syu --needed qt6-base qt6-svg qt6-wayland kglobalaccel kglobalaccel
 **2. Mirrors’ı kur.**
 
 ```bash
-curl -fL https://github.com/Niyaziutku/Mirrors/releases/download/v1.5.3/Mirrors-1.5.3-CachyOS-x86_64.tar.gz | tar xz && bash Mirrors-1.5.3-CachyOS-x86_64/install.sh --no-default
+curl -fL https://github.com/Niyaziutku/Mirrors/releases/download/v1.6.0/Mirrors-1.6.0-CachyOS-x86_64.tar.gz | tar xz && bash Mirrors-1.6.0-CachyOS-x86_64/install.sh --no-default
 ```
 
 Uygulama menüsünden Mirrors’ı aç veya `~/.Mirrors/bin/mirrors` çalıştır. EXE’lere çift tıklayınca Mirrors açılsın istersen `--no-default` kısmını çıkar.
@@ -76,11 +76,24 @@ Sonraki güncellemelerde aynı klasörde `git pull` ve `bash install.sh` yeterli
 
 ## Oyun çevirisi
 
-**Eklentiler → Diyalog → İndir** yolunu izle. İlk indirme yaklaşık 932 MB’tır ve İngilizce, Türkçe, Japonca, Rusça çevrimdışı modelleri içerir.
+Yerel bir oyuna sağ tıklayıp **Oyunu çevir** seç. İki dili belirle ve **Çevir**’e bas.
 
-Sonra yerel bir oyuna sağ tıklayıp **Ayarlar → Çeviri → Oyunu çevir** seç. Mirrors oyunun bir kopyasını çevirir, asıl oyun dosyalarına dokunmaz. Kopya ayrı bir kart olur ve geri alınabilir. Asıl oyunla aynı prefixi kullandığı için önce kayıtlarını yedekle.
+![Dil ve motor seçimiyle çeviri penceresi](docs/translate.png)
 
-Diyalog; Unity, Ren’Py, RPG Maker MV/MZ ve Godot oyunlarındaki desteklenen metinleri okur. Şifreli oyunlar çevrilmez, sonuç oyuna göre değişir. İstersen onay vererek Google Cloud Translation, DeepL veya Crow kullanabilirsin. [Biçimler, hizmetler ve oyun sözlüğü](docs/guide.tr.md#çeviri)
+Mirrors ilk seferde Diyalog’u (27 MB) indirir, [Crow Translate](https://apps.kde.org/crowtranslate/) yoksa onu da kurar. Bu paket için sistem parolanı sorar. Ayrıca indirilecek dil paketi veya model yoktur.
+
+- **14 dil:** Türkçe, İngilizce, Almanca, Fransızca, İspanyolca, İtalyanca, Portekizce, Felemenkçe, Lehçe, Rusça, Ukraynaca, Japonca, Korece ve Çince.
+- **Motorlar:** Bing, Google, Yandex ve Reverso hesap istemez. DeepL için kendi API anahtarın gerekir.
+- **Oyunun olduğu gibi kalır.** Mirrors ayrı bir kartla bir kopyayı çevirir. Duraklatabilir, sürdürebilir ve geri alabilirsin.
+
+Çeviri internet ister. Oyun metni herkese açık Mozhi sunucularına ve seçtiğin motora gider. Kopya asıl oyunla aynı prefixi kullandığı için önce kayıtlarını yedekle. Diyalog; Unity, Ren’Py, RPG Maker MV/MZ ve Godot oyunlarındaki desteklenen metinleri okur. Şifreli oyunlar çevrilmez, sonuç oyuna göre değişir. [Biçimler, motorlar ve oyun sözlüğü](docs/guide.tr.md#çeviri)
+
+## Arkadaşla Oyna
+
+1. Oyunu açan kişi oyunda dünyasını ağa açar. Sonra **Arkadaşla Oyna → Oyunu ben açıyorum** seçer, oyunu listeden işaretler ve kodu gönderir.
+2. Arkadaşı **Arkadaşıma katılıyorum** seçer, kodu yapıştırır ve Mirrors’ın gösterdiği adrese oyundan girer.
+
+İki tarafta da Mirrors 1.6 veya üstü gerekir. Modemde UPnP yoksa veya internet sağlayıcın ortak adres veriyorsa yalnızca aynı ağda ya da ortak VPN’de çalışır. [Ayrıntılar](docs/friends.md#türkçe)
 
 ## Bilmekte fayda var
 

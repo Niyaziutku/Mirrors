@@ -8,12 +8,16 @@ Str undoKey(Str file) const {
     static const QRegularExpression valid("^translation-[a-f0-9]{14}$");
     auto manifest=root+"/state/diyalog/undo/"+key+"/manifest.json";
     return valid.match(key).hasMatch() && folder==root+"/games/"+key &&
-        canonical(folder)==folder && canonical(manifest)==manifest && !patchVersion().isEmpty()?key:Str();
+        canonical(folder)==folder && canonical(manifest)==manifest?key:Str();
 }
 void undoTranslation(Str id) {
     auto game=games.value(id);
     auto key=undoKey(game.file);
     if (key.isEmpty() || busy(game.box) || closing || !workers.isEmpty()) return;
+    if (diyalogVersion().isEmpty()) {
+        error(t("Önce Eklentiler bölümünden Diyalog’u kur.","Install Diyalog under Plugins first."));
+        return;
+    }
     auto action=t("Çeviriyi geri al","Undo translation");
     if (!confirm(action,t("Yalnızca çevrilen kopyanın dosyaları geri yüklenecek.",
                           "Restore the translated copy’s original files?"),action)) return;
@@ -33,7 +37,7 @@ void undoTranslation(Str id) {
     connect(proc,&QProcess::errorOccurred,&loop,[&](auto error){
         if(error==QProcess::FailedToStart) loop.quit();
     });
-    proc->start(diyalogDir()+"/runtime/bin/python3.13",{"-IBS",translationEntry(),"--undo",key});
+    proc->start(diyalogDir()+"/runtime/bin/python3.13",{"-IBS",diyalogDir()+"/main.pyc","--undo",key});
     dialog.show();
     loop.exec();
     dialog.hide();
@@ -45,7 +49,7 @@ void undoTranslation(Str id) {
     }
     if (games.contains(id) && games[id].file==game.file) {
         auto title=game.name;
-        title.remove(QRegularExpression(" · (TR|EN|JA|RU)$"));
+        title.remove(QRegularExpression(" · (TR|EN|DE|FR|ES|IT|PT|NL|PL|RU|UK|JA|KO|ZH)$"));
         games[id].name=title+t(" · Kopya"," · Copy");
         if (boxes[game.box].name==game.name && std::count_if(games.cbegin(),games.cend(),[&](const auto &g){ return g.box==game.box; })==1) boxes[game.box].name=games[id].name;
         commit();
@@ -69,7 +73,7 @@ static bool verifiedCopy(const J &report,Str source,Str dest,Str pair) {
     return b.atEnd();
 }
 void editPhrases(const Str &source,const Str &pair,QWidget *parent) {
-    if(!QRegularExpression("^(en|ja|ru|tr)_(en|ja|ru|tr)$").match(pair).hasMatch()) return;
+    if(!QRegularExpression("^[a-z]{2}_[a-z]{2}$").match(pair).hasMatch()) return;
     auto dir=root+"/state/diyalog/phrases";
     auto path=dir+"/"+QFileInfo(translationJob(source)).fileName()+"-"+pair+".txt";
     auto failure=[this]{error(t("Sözlük dosyası açılamadı.","Cannot open phrase list."));};
@@ -133,7 +137,6 @@ void translateGame(Str id) {
     for(auto proc:workers)
         if (proc->property("translating").toString()==source) return;
     auto job=translationJob(source);
-    bool enhanced=!patchVersion().isEmpty() && formatsReady();
     auto base=root+"/games";
     if (canonical(base)!=base || canonical(source)!=source || !QFileInfo(source).isFile() ||
         inside(base,QFileInfo(source).absolutePath()) || QFileInfo(source).absolutePath()==base) {
@@ -141,118 +144,116 @@ void translateGame(Str id) {
         return;
     }
     QDialog d(this);
-    d.setMinimumWidth(520);
-    d.setWindowTitle(t("Diyalog ile çevir","Translate with Diyalog"));
-    auto l=vbox(&d);
-    auto noteText=label(QFileInfo(source).completeBaseName(),"muted");
-    noteText->setTextFormat(Qt::PlainText);
-    noteText->setObjectName("translationStatus");
-    noteText->setWordWrap(true);
-    l->addWidget(noteText);
+    d.setMinimumWidth(500);
+    d.setWindowTitle(t("Oyunu çevir","Translate game"));
+    auto l=vbox(&d,24);
+    auto name=label(games[id].name,"h2");
+    name->setWordWrap(true);
+    l->addWidget(name);
+
     auto from=new QComboBox;
     auto to=new QComboBox;
     from->setObjectName("sourceLanguage");
     to->setObjectName("targetLanguage");
-    for (auto box:{from,to}) {
-        box->addItem("English","en");
-        box->addItem("Türkçe","tr");
-        box->addItem("Русский","ru");
-        box->addItem("日本語","ja");
-    }
-    to->setCurrentIndex(uiLanguage==2 ? 3 : uiLanguage==3 ? 2 : 1);
-    auto mode=new QComboBox;
-    mode->addItem(t("Hızlı","Fast"),"fast");
-    mode->addItem(t("Kalite","Quality"),"quality");
-    mode->setAccessibleName(t("Çeviri kalitesi","Translation quality"));
+    from->setAccessibleName(t("Oyunun dili","Game language"));
+    to->setAccessibleName(t("Çevrilecek dil","Translate to"));
+    static const QList<QPair<Str,Str>> languages={{"English","en"},{"Türkçe","tr"},{"Deutsch","de"},{"Français","fr"},
+        {"Español","es"},{"Italiano","it"},{"Português","pt"},{"Nederlands","nl"},{"Polski","pl"},{"Русский","ru"},
+        {"Українська","uk"},{"日本語","ja"},{"한국어","ko"},{"中文","zh"}};
+    for (auto box:{from,to}) for (const auto &[title,code]:languages) box->addItem(title,code);
+    auto choose=[](QComboBox *box,Str value,Str fallback){
+        auto i=box->findData(value);
+        box->setCurrentIndex(i<0?box->findData(fallback):i);
+    };
+    auto last=settings["translation"].toObject();
+    choose(from,last["from"].toString(),"en");
+    choose(to,last["to"].toString(),uiLanguage==2?"ja":uiLanguage==3?"ru":uiLanguage==1?"en":"tr");
+    if (from->currentIndex()==to->currentIndex()) choose(to,"tr","tr");
     auto lang=line();
-    lang->addWidget(label(t("Kaynak","From")));
-    lang->addWidget(from);
-    lang->addWidget(label(t("Hedef","To")));
-    lang->addWidget(to);
-    lang->addWidget(mode);
+    lang->addWidget(from,1);
+    lang->addWidget(label("→","muted"));
+    lang->addWidget(to,1);
     l->addLayout(lang);
-    const bool supported = enhanced && QVersionNumber::fromString(patchVersion())>=QVersionNumber(1,3,0);
-    auto provider=new QComboBox;
-    provider->setObjectName("translationProvider");
-    provider->addItem(t("Diyalog · Çevrimdışı","Diyalog · Offline"),"offline");
-    provider->addItem("Google Cloud Translation","google");
-    provider->addItem("DeepL API Free","deepl-free");
-    provider->addItem("DeepL API Pro","deepl-pro");
-    provider->addItem("Crow · Mozhi · Google","crow-google");
-    provider->addItem("Crow · Mozhi · DeepL","crow-deepl");
-    provider->addItem("Crow · Mozhi · Bing","crow-bing");
-    provider->setVisible(supported);
-    auto serviceRow=line();
-    serviceRow->addWidget(provider,1);
-    auto listBtn=button(t("Oyun sözlüğü","Game phrase list"),[&]{
-        editPhrases(source,from->currentData().toString()+"_"+to->currentData().toString(),&d);
-    });
-    listBtn->setObjectName("phraseList");
-    serviceRow->addWidget(listBtn);
-    l->addLayout(serviceRow);
-    const bool hasList=supported && QVersionNumber::fromString(patchVersion())>=QVersionNumber(1,4,0);
-    auto online=new QWidget;
-    auto opts=vbox(online);
-    opts->setContentsMargins(0,0,0,0);
+
+    auto engineRow=line();
+    engineRow->addWidget(label(t("Motor","Engine")));
+    auto engine=new QComboBox;
+    engine->setObjectName("translationProvider");
+    engine->addItem(t("Bing · Önerilen","Bing · Recommended"),"bing");
+    engine->addItem("Google","google");
+    engine->addItem("Yandex","yandex");
+    engine->addItem("Reverso","reverso");
+    engine->addItem(t("DeepL · Kendi anahtarın","DeepL · Your own key"),"deepl");
+    choose(engine,last["engine"].toString(),"bing");
+    engineRow->addWidget(engine,1);
+    l->addLayout(engineRow);
+    auto deepl=new QWidget;
+    auto keyRow=new QHBoxLayout(deepl);
+    keyRow->setContentsMargins(0,0,0,0);
     auto apiKey=new QLineEdit;
     apiKey->setObjectName("translationKey");
     apiKey->setEchoMode(QLineEdit::Password);
     apiKey->setMaxLength(256);
     apiKey->setPlaceholderText(t("API anahtarı · Kaydedilmez","API key · Never saved"));
-    opts->addWidget(apiKey);
-    auto limit=new QSpinBox;
-    limit->setRange(1,10000000);
-    limit->setValue(25000);
-    auto budget=line();
-    budget->addWidget(label(t("Bu çalıştırmada en fazla karakter","Character limit per run")));
-    budget->addWidget(limit);
-    opts->addLayout(budget);
-    auto consent=new QCheckBox(t("Metinler seçilen hizmete gönderilsin. Ücret doğabilir.",
-                                  "Send text to the selected service. Charges may apply."));
-    consent->setObjectName("allowNetwork");
-    opts->addWidget(consent);
-    auto help=button(t("Kurulum ve erişim","Setup and access"),[=]{
-        auto name=provider->currentData().toString();
-        QDesktopServices::openUrl(QUrl(name=="google"?"https://cloud.google.com/translate/docs/setup":
-            name.startsWith("deepl")?"https://developers.deepl.com/docs/getting-started/auth":
-            "https://apps.kde.org/crowtranslate/"));
-    },"bare");
-    opts->addWidget(help);
-    l->addWidget(online);
-    auto refreshProvider=[=]{
-        auto name=provider->currentData().toString();
-        bool remote=name!="offline", crow=name.startsWith("crow-");
-        apiKey->clear();
-        consent->setChecked(false);
-        apiKey->setVisible(!crow);
-        mode->setVisible(!remote);
-        listBtn->setVisible(hasList && !remote);
-        online->setVisible(remote);
-        if(crow && !QFileInfo("/usr/bin/crow").isExecutable())
-            noteText->setText(t("Crow Translate kurulu değil.","Crow Translate is not installed."));
-        else noteText->setText(QFileInfo(source).completeBaseName());
-    };
-    connect(provider,&QComboBox::currentIndexChanged,&d,refreshProvider);
-    refreshProvider();
-    J result;
-    auto dest=base+"/translation-"+uid();
+    keyRow->addWidget(apiKey,1);
+    keyRow->addWidget(button(t("Anahtar al","Get a key"),[]{
+        QDesktopServices::openUrl(QUrl("https://www.deepl.com/pro-api"));
+    },"bare"));
+    l->addWidget(deepl);
+    auto showKey=[=]{ deepl->setVisible(engine->currentData()=="deepl"); };
+    connect(engine,&QComboBox::currentIndexChanged,&d,showKey);
+    showKey();
 
-    auto start=button(t("Kopyayı çevir","Translate copy"),[]{},"primary");
-    auto discard=button(t("İlerlemeyi sil","Discard progress"),[]{},"danger");
+    auto noteText=label("","muted");
+    noteText->setObjectName("translationStatus");
+    noteText->setWordWrap(true);
+    noteText->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    l->addWidget(noteText);
+    auto progress=new QProgressBar;
+    progress->setObjectName("translationProgress");
+    progress->hide();
+    l->addWidget(progress);
+    noteText->setText(diyalogVersion().isEmpty() || !crowReady()
+        ? t("İlk çeviride Diyalog ve Crow Translate otomatik kurulur.","Diyalog and Crow Translate are installed on first use.")
+        : t("Oyunun bir kopyası çevrilir. Asıl dosyalar değişmez.","Translates a copy. The original files stay unchanged."));
+
+    J result;
+    bool running=false;
+    auto dest=base+"/translation-"+uid();
+    auto start=button(t("Çevir","Translate"),[]{},"primary");
+    auto play=button(t("Oyna","Play"),[] {},"primary");
+    play->setObjectName("launchCopy");
+    play->hide();
+    auto discard=button(t("Baştan başla","Start over"),[]{},"bare");
     discard->setObjectName("discardProgress");
+    auto listBtn=button(t("Oyun sözlüğü","Game phrase list"),[&]{
+        editPhrases(source,from->currentData().toString()+"_"+to->currentData().toString(),&d);
+    },"bare");
+    listBtn->setObjectName("phraseList");
+    auto close=button(t("Kapat","Close"),[&]{d.reject();});
+    auto actions=line();
+    actions->addWidget(listBtn);
+    actions->addWidget(discard);
+    actions->addStretch();
+    actions->addWidget(close);
+    actions->addWidget(start);
+    actions->addWidget(play);
+    l->addLayout(actions);
+
     QFile saved(job+"/job.json");
-    bool resume=enhanced && canonical(job)==job && canonical(saved.fileName())==saved.fileName()
-        && saved.open(QIODevice::ReadOnly);
+    bool resume=canonical(job)==job && canonical(saved.fileName())==saved.fileName() && saved.open(QIODevice::ReadOnly);
     if (resume) {
         auto data=QJsonDocument::fromJson(saved.read(512)).object();
-        auto selectedProvider=data["provider"].toString("offline");
-        provider->setCurrentIndex(provider->findData(selectedProvider));
         auto pair=data["pair"].toString().split('_');
-        from->setCurrentIndex(from->findData(pair.value(0)));
-        to->setCurrentIndex(to->findData(pair.value(1)));
-        mode->setCurrentIndex(mode->findData(data["mode"].toString()));
-        for(auto box:{from,to,mode,provider}) box->setEnabled(false);
-        start->setText(t("Devam et","Resume"));
+        resume=engine->findData(data["provider"].toString())>=0 && from->findData(pair.value(0))>=0 && to->findData(pair.value(1))>=0;
+        if (resume) {
+            choose(engine,data["provider"].toString(),"bing");
+            choose(from,pair[0],"en");
+            choose(to,pair[1],"tr");
+            for(auto box:{from,to,engine}) box->setEnabled(false);
+            start->setText(t("Devam et","Resume"));
+            noteText->setText(t("Yarım kalan çeviri kaldığı yerden sürer.","Continues the unfinished translation."));
+        }
         saved.close();
     }
     discard->setVisible(resume);
@@ -264,83 +265,70 @@ void translateGame(Str id) {
             return;
         }
         discard->hide();
-        start->setText(t("Kopyayı çevir","Translate copy"));
-        for(auto box:{from,to,mode,provider}) box->setEnabled(true);
-        provider->setCurrentIndex(0);
-        from->setCurrentIndex(0);to->setCurrentIndex(1);mode->setCurrentIndex(0);
+        start->setText(t("Çevir","Translate"));
+        for(auto box:{from,to,engine}) box->setEnabled(true);
     });
-    auto progress=new QProgressBar;
-    progress->setObjectName("translationProgress");
-    progress->setRange(0,0);
-    progress->hide();
-    l->addWidget(progress);
-    l->addWidget(start);
-    l->addWidget(discard);
-    auto play=button(t("Kopyayı oyna","Play copy"),[] {});
-    play->setObjectName("launchCopy");
-    play->setAutoDefault(false);
-    play->hide();
-    l->addWidget(play);
-    auto close=button(t("Kapat","Close"),[&]{d.reject();});
-    l->addWidget(close);
     connect(play,&QPushButton::clicked,&d,[&]{if (!result.isEmpty()) d.accept();});
-    connect(start,&QPushButton::clicked,&d,[&]{
-        if (!translationReady() || from->currentData().toString()==to->currentData().toString() ||
-            !games.contains(id) || busy(games[id].box) || games[id].file!=source || QFileInfo::exists(dest)) {
-            noteText->setText(t("Eklentiyi, oyunu ve dil çiftini kontrol et.","Check plugin, game and languages."));
-            return;
-        }
-        auto name=provider->currentData().toString();
-        bool remote=name!="offline";
-        bool crow=name.startsWith("crow-");
-        if (provider->currentIndex()<0 || from->currentIndex()<0 || to->currentIndex()<0 || mode->currentIndex()<0 ||
-            (remote && (!supported || !consent->isChecked() ||
-            (crow?!QFileInfo("/usr/bin/crow").isExecutable():apiKey->text().trimmed().size()<8)))) {
-            noteText->setText(t("Hizmeti, erişimi ve onay kutusunu kontrol et.","Check provider, access and consent."));
+
+    auto working=[&](bool on){
+        running=on;
+        for(auto box:{from,to,engine}) box->setEnabled(!on);
+        for(auto b:{listBtn,start}) b->setVisible(!on);
+        discard->hide();
+        deepl->setEnabled(!on);
+        close->setText(on?t("Duraklat","Pause"):t("Kapat","Close"));
+    };
+    auto stopped=[&](Str reason){
+        progress->hide();
+        working(false);
+        start->setText(QFileInfo::exists(job+"/job.json")?t("Devam et","Resume"):t("Tekrar dene","Try again"));
+        noteText->setText(reason);
+    };
+    auto translate=[&]{
+        if (!games.contains(id) || busy(games[id].box) || games[id].file!=source || QFileInfo::exists(dest) || diyalogVersion().isEmpty()) {
+            stopped(t("Oyun açıkken çeviri başlatılamaz.","Close the game before translating."));
             return;
         }
         auto pair=from->currentData().toString()+"_"+to->currentData().toString();
-        start->hide();
-        listBtn->setEnabled(false);
-        discard->hide();
-        progress->show();
-        close->setText(enhanced?t("Duraklat ve kapat","Pause and close"):t("İptal et","Cancel"));
-        for(auto box:{from,to,mode,provider}) box->setEnabled(false);
-        noteText->setText(t("Kopya çevriliyor…","Translating a copy…"));
         auto stage=QSharedPointer<QTemporaryDir>::create(base+"/.work-XXXXXX");
         if (!stage->isValid()) {
-            progress->hide();
-            noteText->setText(t("Yetersiz disk alanı.","Insufficient disk space."));
-            close->setText(t("Kapat","Close"));
+            stopped(t("Yetersiz disk alanı.","Insufficient disk space."));
             return;
         }
+        progress->setRange(0,0);
+        progress->show();
+        noteText->setText(t("Kopya hazırlanıyor…","Preparing a copy…"));
         auto proc=worker(86400000);
         proc->setProperty("translating",source);
-        if(remote) {
-            online->setEnabled(false);
-            connect(proc,&QProcess::started,&d,[=]{
-                J options{{"provider",name},{"limit",limit->value()},{"consent",true},
-                          {"key",crow?Str():apiKey->text().trimmed()}};
-                proc->write(QJsonDocument(options).toJson(QJsonDocument::Compact)+"\n");
-                proc->closeWriteChannel();
-                apiKey->clear();
-            });
-        }
+        J options{{"engine",engine->currentData().toString()},{"consent",true},
+                  {"key",engine->currentData()=="deepl"?apiKey->text().trimmed():Str()}};
+        connect(proc,&QProcess::started,&d,[=]{
+            proc->write(QJsonDocument(options).toJson(QJsonDocument::Compact)+"\n");
+            proc->closeWriteChannel();
+        });
         // Keep staging alive through cancellation and clean only this job's private directory.
         connect(proc,&QObject::destroyed,this,[stage]{});
         auto processEnv=QProcessEnvironment::systemEnvironment();
         processEnv.insert("MIRRORS_STAGE",stage->path());
         proc->setProcessEnvironment(processEnv);
         proc->setStandardErrorFile(QProcess::nullDevice());
-        auto read=[proc,noteText]{
+        auto read=[proc,noteText,progress]{
             while(proc->canReadLine()) {
                 auto msg=QJsonDocument::fromJson(proc->readLine()).object();
-                if (msg["version"]!=1 || msg["event"]=="error" || proc->property("report").isValid()) {
+                if (msg["version"]!=2 || msg["event"]=="error" || proc->property("report").isValid()) {
                     proc->setProperty("failed",true);
                     if (msg["event"]=="error") proc->setProperty("reason",msg["message"].toString().simplified().left(320));
                 } else if (msg["event"]=="progress") {
                     auto text=msg["message"].toString().simplified().left(280);
-                    if (!text.isEmpty()) noteText->setText(text);
+                    static const QRegularExpression step("^(.+) • ([0-9]+)/([0-9]+) • ([0-9]+)$");
+                    auto m=step.match(text);
+                    if (text=="retry") noteText->setText(t("Çeviri hizmeti yanıt vermedi. Yeniden deneniyor…",
+                                                           "The translation service did not answer. Retrying…"));
+                    else if (m.hasMatch()) {
+                        progress->setRange(0,m.captured(3).toInt());
+                        progress->setValue(m.captured(2).toInt()-1);
+                        noteText->setText(t("%1 · %2 metin çevrildi","%1 · %2 texts translated").arg(m.captured(1),m.captured(4)));
+                    } else if (!text.isEmpty()) noteText->setText(text);
                 } else if (msg["event"]=="done") {
                     proc->setProperty("report",msg["report"].toObject());
                 }
@@ -348,34 +336,36 @@ void translateGame(Str id) {
         };
         connect(proc,&QProcess::readyReadStandardOutput,&d,read);
         connect(&d,&QDialog::finished,proc,[this,proc]{cancelWorker(proc);});
-        connect(proc,&QProcess::errorOccurred,&d,[=](auto reason){
-            if(reason!=QProcess::FailedToStart) return;
-            progress->hide();
-            close->setText(t("Kapat","Close"));
-            noteText->setText(t("Diyalog açılamadı.","Cannot start Diyalog."));
+        connect(proc,&QProcess::errorOccurred,&d,[&](auto reason){
+            if(reason==QProcess::FailedToStart) stopped(t("Diyalog açılamadı.","Cannot start Diyalog."));
         });
         connect(proc,&QProcess::finished,&d,[&,proc,read,pair](int rc,QProcess::ExitStatus status){
             read();
-            progress->hide();
-            close->setText(t("Kapat","Close"));
             if (rc || proc->property("failed").toBool() || status!=QProcess::NormalExit || proc->property("cancelled").toBool() ||
                 !verifiedCopy(proc->property("report").toJsonObject(),source,dest,pair)) {
                 auto reason=proc->property("reason").toString();
-                if (reason=="provider:limit")
-                    reason=t("Karakter sınırına ulaşıldı. Devam et ile sürdürebilirsin.","Character limit reached. Use Resume to continue.");
-                else if (reason=="provider:key" || reason=="provider:quota")
-                    reason=t("API anahtarını ve kotanı kontrol et.","Check API key and quota.");
+                if (reason=="provider:key" || reason=="provider:quota")
+                    reason=t("DeepL anahtarını ve kotanı kontrol et.","Check your DeepL key and quota.");
                 else if (reason=="provider:crow")
-                    reason=t("Crow ve Mozhi ayarlarını kontrol et.","Check Crow and Mozhi settings.");
+                    reason=t("Crow Translate eksik.","Crow Translate is missing.");
                 else if (reason.startsWith("provider:"))
-                    reason=t("Çeviri durdu. Hizmeti ve oyun dosyalarını kontrol et.","Translation stopped. Check the service and game files.");
-                if (reason.contains("No editable"))
+                    reason=t("Çeviri hizmeti yanıt vermiyor. Biraz sonra devam et veya baştan başlayıp başka motor seç.",
+                             "The translation service is not responding. Resume later, or start over with another engine.");
+                else if (reason.contains("No editable"))
                     reason=reason.section(" • ",0,0)+" · "+t("Çevrilebilir metin bulunamadı.","No editable text found.");
-                noteText->setText(!reason.isEmpty()?reason:t("Kopya doğrulanamadı.","Copy verification failed."));
+                else if (reason.startsWith("job:")) reason.clear();
+                stopped(!reason.isEmpty()?reason:t("Çeviri tamamlanamadı.","Translation could not be completed."));
+                discard->setVisible(QFileInfo::exists(job+"/job.json"));
+                if (discard->isVisible()) for(auto box:{from,to,engine}) box->setEnabled(false);
                 return;
             }
             result=proc->property("report").toJsonObject();
-            noteText->setText(t("%1 değişti · %2 atlandı", "%1 changed · %2 skipped")
+            working(false);
+            for(auto box:{from,to,engine}) box->setEnabled(false);
+            start->hide();
+            listBtn->hide();
+            deepl->hide();
+            noteText->setText(t("Hazır · %1 metin çevrildi, %2 atlandı", "Ready · %1 texts translated, %2 skipped")
                               .arg(result["changed"].toInt()).arg(result["skipped"].toInt()));
             progress->setRange(0,100);
             progress->setValue(100);
@@ -383,13 +373,40 @@ void translateGame(Str id) {
             play->show();
             close->setFocus();
         });
-        auto entry=translationEntry();
         proc->setWorkingDirectory(diyalogDir());
-        proc->start(diyalogDir()+"/runtime/bin/python3.13",{"-IBS",entry,"--cli-v1","--input",source,"--source",from->currentData().toString(),
-                    "--target",to->currentData().toString(),"--mode",mode->currentData().toString(),"--output",dest,remote?"--online":"--offline"});
+        proc->start(diyalogDir()+"/runtime/bin/python3.13",{"-IBS",diyalogDir()+"/main.pyc","--translate","--input",source,
+                    "--source",from->currentData().toString(),"--target",to->currentData().toString(),"--output",dest});
+    };
+    connect(start,&QPushButton::clicked,&d,[&]{
+        if (running) return;
+        if (from->currentIndex()==to->currentIndex()) {
+            noteText->setText(t("İki farklı dil seç.","Choose two different languages."));
+            return;
+        }
+        if (engine->currentData()=="deepl" && apiKey->text().trimmed().size()<8) {
+            noteText->setText(t("DeepL için API anahtarını gir.","Enter your DeepL API key."));
+            return;
+        }
+        if (!settings["translationConsent"].toBool()) {
+            if (!confirm(t("İnternet üzerinden çeviri","Online translation"),
+                t("Oyundaki metinler, seçtiğin çeviri hizmetine ve Crow’un kullandığı Mozhi sunucularına gönderilir. Oyun dosyaları gönderilmez.",
+                  "Game text is sent to the selected translation service and the Mozhi servers used by Crow. Game files are not sent."),
+                t("Kabul et ve çevir","Agree and translate"))) return;
+            settings["translationConsent"]=true;
+        }
+        settings["translation"]=J{{"from",from->currentData().toString()},{"to",to->currentData().toString()},
+                                  {"engine",engine->currentData().toString()}};
+        commit();
+        working(true);
+        if (!diyalogVersion().isEmpty() && (crowReady() || engine->currentData()=="deepl")) { translate(); return; }
+        setupDiyalog(&d,noteText,progress,false,[&](bool ok){
+            if (ok) { translate(); return; }
+            auto reason=noteText->text();
+            stopped(reason);
+        });
     });
     bool playNow=d.exec()==QDialog::Accepted;
-    if (closing || !games.contains(id) || result.isEmpty() || (!playNow && !enhanced)) return;
+    if (closing || !games.contains(id) || result.isEmpty()) return;
     auto path=dest+"/"+QFileInfo(source).fileName();
     if (!verifiedCopy(result,source,dest,from->currentData().toString()+"_"+to->currentData().toString())) return;
     auto copy=add(path,games.value(id).box,false);

@@ -100,25 +100,31 @@ Arama harf büyüklüğü, noktalama ve boşluk farklarını yok sayar. Elle kap
 
 ## Çeviri
 
-1. Mirrors 1.4 veya daha eski bir sürüm kullanıyorsan önce uygulamayı yukarıdaki adımlarla bir kez güncelle. Oyunları kapat. Sol menüde **Eklentiler → Diyalog → İndir** ilk kurulumda yaklaşık 932 MB indirir ve Mirrors yeniden başlar. 2,5 GB boş alan ayır.
-2. Sonraki uyumlu sürümler için **Eklentiler** açıldığında GitHub denetlenir. **Güncelle** yalnızca sen basınca indirir. Diyalog 1.1–1.4.0 üzerinden 1.4.1’e geçiş yaklaşık 57 KB tutar. 1.0'dan geçiş ayrıca yaklaşık 30 MB gerektirir. Mirrors boyutu ve SHA-256 değerini doğrular, yeni eklentiyi sınar ve başarılı olursa etkinleştirir. Kurulu modeller tekrar indirilmez.
-3. Yerel EXE kartına sağ tıkla → **Ayarlar → Çeviri → Oyunu çevir**. Türkçe, İngilizce, Japonca ve Rusça arasından seçim yap. Çevrimdışı modda İngilizce dışındaki iki dil için İngilizce ara dildir. Hızlı ve Kaliteli aynı çevrimdışı modelleri kullanır. Kısa yanıtlarda önceki replikten yararlanılır. Özellikle İngilizceden Türkçeye bazı uzatmalar düzeltilir. Örneğin “Yessss!” → “Evet!”. Sahne sırasının bozuk olduğu oyunlarda bağlam hataları olabilir.
-4. **Kopyayı çevir** için oyuna özel bir klasör, tam kopya ve değişen dosyaların yedeği kadar alan gerekir. **Duraklat ve kapat** işleminden veya yeniden başlatmadan sonra aynı kartta **Devam et** seç. Dosyalar tekrar taranır. Tamamlanan bloklar yerel önbellekten okunur, son yarım blok tekrarlanabilir. Bekleyen işi kaldırmak için **İlerlemeyi sil** seçeneğini onayla.
-5. Biten kopya `~/.Mirrors/games/translation-*` altında ayrı klasörde kalır. Yeni kart özgün oyunla aynı prefixi kullanır. Oyun yalnızca sen başlatınca açılır. Çeviri özgün oyun dosyalarına dokunmaz. Oynarken kayıtlar, kayıt defteri ve ayarlar ortak olabilir. Önce kayıtlarını yedekle. Eski kartların prefixi değişmez. Oyun kapalıyken yeni kartta **Çeviriyi geri al** değişen dosyaları geri yükler ve çevirinin eklediği dosyaları kaldırır. Sonradan değiştirilmiş hedef dosyalar varsa işlem durur. Kopya ve ilgisiz kayıtlar kalır. Eski yedeksiz çevirilerde geri alma yoktur.
+1. Yerel EXE kartına sağ tıkla → **Oyunu çevir** ya da kartı seçip **Çevir**’e bas. Oyunun dilini, çevrilecek dili ve motoru seç. Mirrors seçimini hatırlar.
+2. **Çevir**’e bas. Eksikse Mirrors Diyalog’u (27 MB) indirir ve parolanı girdikten sonra `crow-translate` paketini kurar. İkisini önceden **Eklentiler** bölümünden de kurabilirsin.
+3. İlk çeviride oyun metninin internet hizmetlerine gönderilmesi için izin istenir.
+4. Oyunun tam kopyası çevrilir. Oyuna özel bir klasör ve kopya kadar boş alan gerekir. **Duraklat** dedikten veya bilgisayarı yeniden başlattıktan sonra **Devam et** seç. Biten sahneler tekrar gönderilmez. **Baştan başla** yarım kalan işi siler.
+5. Yeni kart asıl oyunla aynı prefixi kullanır. Dosyaları `~/.Mirrors/games/translation-*` altındadır. Asıl oyun dosyaları değişmez, ama kayıtlar, kayıt defteri ve ayarlar ortak olabilir. Önce kayıtlarını yedekle. Oyun kapalıyken yeni karttaki **Çeviriyi geri al** dosyaları eski hâline getirir. Dosyalar sonradan değiştirilmişse işlem durur.
 
-Yarım işler `~/.Mirrors/state/diyalog/pending`, kopya başına yedekler `~/.Mirrors/state/diyalog/undo` altında tutulur. Eklenti klasörlerini ve yedekleri sakla.
+Mirrors 1.6’ya güncelleme, Diyalog 1.x’i ve çevrimdışı modellerini siler. Daha önce çevrilmiş kopyalar çalışır ve geri alınabilir. Yarım kalmış 1.x işleri sürdürülemez, bu yüzden silinir. Oyun sözlükleri kalır.
+
+Diyalog güncellemeleri **Eklentiler** bölümünde görünür. Mirrors boyutu ve SHA-256 değerini doğrular, yeni sürümü sınadıktan sonra etkinleştirir.
+
+### Motorlar
+
+| Motor | Gereken | Not |
+|---|---|---|
+| Bing | Crow Translate | Varsayılan. İngilizce → Türkçe örneklerimizde en doğal sonuç |
+| Google, Yandex, Reverso | Crow Translate | Hesap istemez |
+| DeepL | Kendi [API anahtarın](https://developers.deepl.com/docs/getting-started/auth) | Doğrudan DeepL’e gider. Mirrors anahtarı kaydetmez. Kullanım DeepL kotandan düşer |
+
+Çevrimdışı çeviri yoktur. Crow Translate metni herkese açık [Mozhi](https://codeberg.org/aryak/mozhi) sunucularına, onlar da motora iletir. Metin sunucu kayıtlarında görünebilir. Yalnızca paylaşabileceğin metinleri çevir. Oyun dosyaları yüklenmez. Bir sunucu yanıt vermezse Diyalog diğerini dener. Herkese açık sunucular yavaşlayabilir veya uzun oyunları sınırlayabilir. Böyle olursa duraklatıp sonra devam et.
+
+Diyalog, oyunun cümle ortasında böldüğü satırları birleştirir, değişkenleri ve renk kodlarını korur. Yanıt bunları bozarsa özgün satırı bırakır. Makine çevirisi yine de hata yapabilir.
 
 ### Oyun sözlüğü
 
-Mirrors 1.5 ve Diyalog 1.4 ile kaynak ve hedef dili seç, **Diyalog · Çevrimdışı → Oyun sözlüğü** bölümünü aç. Her satıra `New Game = Yeni macera` gibi bir karşılık yazıp kaydet. Aynı EXE ve dil çiftinde tam eşleşen metinler için model yerine bu karşılık kullanılır. Büyük harf ve noktalama önemlidir. Etiket, değişken ve komut ekleme. Silmek için satırı kaldırıp yeniden kaydet. Düzenleme sonraki çeviride veya devam ederken uygulanır. Biten kopyalar değişmez. Listeler bilgisayarda `~/.Mirrors/state/diyalog/phrases` altında saklanır. Dosya başına sınır 64 KiB.
-
-### Çeviri hizmetleri
-
-Mirrors 1.4 ve Diyalog 1.3 gerekir. **Diyalog · Çevrimdışı** varsayılandır. Hızlı mod son iki, Kalite son üç repliğe kadar bağlam kullanabilir. İngilizce → Türkçe deyim, argo ve kısa yanıtlarda doğrudan karşılıklar eklendi. Argo sansürlenmez. Model ve hizmet çıktıları yine hatalı veya yumuşatılmış olabilir.
-
-- [Google Cloud Translation Basic](https://cloud.google.com/translate/docs/reference/rest/v2/translate) için [API erişimini aç](https://cloud.google.com/translate/docs/setup). [DeepL](https://developers.deepl.com/docs/getting-started/auth) için anahtarına göre Free veya Pro seç. Kişisel API anahtarını her çalıştırmada gir. Mirrors anahtarı kaydetmez. DeepL önceki üç replikten en fazla 480 karakter bağlam da alabilir.
-- [Crow Translate](https://apps.kde.org/crowtranslate/) için **Kurulum ve erişim** sayfasından Linux paketini edin. `/usr/bin/crow` ve çalışan bir Mozhi hizmeti gerekir. Crow 4.1 ile yerel test yapıldı. Google, DeepL veya Bing seçimi Crow üzerinden Mozhi'ye gider. Mozhi isteğinin adresinde metin bulunabilir. Sunucu kayıtlarını göz önünde bulundur.
-- Çevrimiçi çalıştırmada ve devam ederken gönderimi ayrıca onayla. Yalnızca paylaşma hakkın olan metinleri kullan. Dosyalar yüklenmez. Hizmet ücretli olabilir. Varsayılan 25.000 karakter sınırı bu çalıştırmada gönderilen metin ve bağlam içindir, fatura sınırı değildir. Sınırda işlem durur. Aynı karttan **Devam et** seç. Sağlayıcıyı değiştirmek için bekleyen ilerlemeyi sil. Bağlantı kesilince başka hizmete otomatik geçiş yapılmaz.
+Çeviri penceresinde **Oyun sözlüğü**’nü aç. Her satıra `New Game = Yeni macera` gibi tek bir karşılık yaz. O EXE ve dil çiftinde tam eşleşen metinler için motorun çevirisi yerine bu kullanılır. Büyük harf ve noktalama önemlidir. Etiket ve değişken ekleme. Değişiklikler yeni ve sürdürülen işlerde geçerlidir. Listeler `~/.Mirrors/state/diyalog/phrases` altında, dosya başına en çok 64 KiB olarak saklanır.
 
 ### Oyun motorları
 
@@ -129,8 +135,8 @@ Mirrors 1.4 ve Diyalog 1.3 gerekir. **Diyalog · Çevrimdışı** varsayılandı
 | Ren’Py | Basit .rpy diyalogları ve seçenekler. .rpyc ve standart .rpa içinde okunabilen RPC2 konuşmaları ve basit menüler için kopyaya yerel metin filtresi eklenir. 8.3.7 ile sınandı. Özel betikler ve ekranlar kapsam dışı. |
 | RPG Maker MV/MZ | Açık data JSON veya ZIP biçimli package.nw içindeki terimler, seçenekler ve olay metinleri. EXE içine gömülü paketler desteklenmez. |
 
-Sadece güvendiğin oyunları kullan. Şifreli içerik açılmaz. Bağlantılı dosya içeren klasörler reddedilir. Motorun algılanması tüm metinlerin çevrileceğini garanti etmez. Yazı tipi, çeviri kalitesi ve oyun içi görünüm oyuna göre değişir. P2P ve çeviri ayrı çalışır.
+Sadece güvendiğin oyunları kullan. Şifreli içerik açılmaz. Bağlantılı dosya içeren klasörler reddedilir. Motorun algılanması tüm metinlerin çevrileceğini garanti etmez. Yazı tipi, çeviri kalitesi ve oyun içi görünüm oyuna göre değişir.
 
-`~/.Mirrors/plugins/diyalog-1.0` çalışma ortamını ve [Argos modellerini](https://github.com/argosopentech/argos-translate/issues/533), `diyalog-1.1` ise yeni biçimleri içerir. Unity desteği [UnityPy](https://github.com/K0lb3/UnityPy) ve [TypeTreeGeneratorAPI](https://pypi.org/project/TypeTreeGeneratorAPI/0.0.10/) kullanır. Ren’Py filtresi [motorun diyalog işlevine](https://www.renpy.org/doc/html/config.html#var-config.say_menu_text_filters) bağlıdır.
+Diyalog `~/.Mirrors/plugins/diyalog-2.0.0` klasöründedir. Unity desteği [UnityPy](https://github.com/K0lb3/UnityPy) ve [TypeTreeGeneratorAPI](https://pypi.org/project/TypeTreeGeneratorAPI/0.0.10/) kullanır. Ren’Py filtresi [motorun diyalog işlevine](https://www.renpy.org/doc/html/config.html#var-config.say_menu_text_filters) bağlıdır.
 
-[Arkadaşla Oyna ve ağ sınırları](friends.md)
+[Arkadaşla Oyna](friends.md)

@@ -2,6 +2,7 @@
 import ctypes
 import os
 from pathlib import Path
+import runpy
 import shutil
 import subprocess
 import sys
@@ -23,6 +24,14 @@ def clear_stale(lock):
         running = False
     if not running:
         lock.unlink()
+
+
+def remove_old_plugins(root):
+    """Diyalog 1.x and its offline models do not work with this version."""
+    try:
+        runpy.run_path(str(SOURCE/'plugin.py'))['clean'](root)
+    except OSError as e:
+        print('Old Diyalog files could not be removed:', e.strerror, file=sys.stderr)
 
 
 def deploy(root, binary):
@@ -59,6 +68,7 @@ def deploy(root, binary):
             if lib.renameat2(-100, bytes(staged), -100, bytes(current), 2):
                 err = ctypes.get_errno()
                 raise OSError(err, os.strerror(err))
+            remove_old_plugins(root)
             return backup
         finally:
             Path(lock.name).unlink()

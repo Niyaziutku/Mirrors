@@ -1,5 +1,11 @@
 # Mirrors
 
+## v1.6.0 · Linux
+- Diyalog 2 · Oyunu sağ tıklayıp çevir. Bing, Google, Yandex, Reverso ve kendi anahtarınla DeepL, 14 dil. Eksikse Diyalog (27 MB) ve Crow Translate kendiliğinden kurulur. Translate a game from its right-click menu with five engines and 14 languages. Missing parts install themselves.
+- Çevrimdışı modeller kaldırıldı. Güncelleme Diyalog 1.x dosyalarını siler, çevrilmiş kopyalar kalır. Offline models are gone. The update deletes Diyalog 1.x and keeps translated copies.
+- Bölünmüş cümleler birlikte çevrilir, değişkenler ve renk kodları korunur. Wrapped sentences are translated as one, variables and colour codes are preserved.
+- Arkadaşla Oyna baştan yazıldı · Tek kod, TCP ve UDP, birden çok arkadaş, sunucusuz köprü. Eski kodlar çalışmaz. Play with a friend is now a direct bridge with one code for any single-port game. Older codes do not work.
+
 ## v1.5.3 · Linux
 - Tek kurulum komutu. Kurucu hazır programı kullanır, mevcut kurulumu günceller, eksik paketleri listeler ve yarım kalan ilk kurulumu temizler. One install command that also updates, lists missing packages and removes a failed first installation.
 - Çökmeden kalan kilit güncellemeyi engellemez. A lock left by a crash no longer blocks updates.

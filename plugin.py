@@ -1,4 +1,4 @@
-"""Install the pinned, optional Diyalog runtime in the Mirrors user directory."""
+"""Install the optional Diyalog plugin and Crow Translate, and remove outdated Diyalog files."""
 import hashlib
 import json
 import re
@@ -15,15 +15,14 @@ import urllib.parse
 import urllib.request
 import zipfile
 
-VERSION = '1.0'
-URL = 'https://github.com/Niyaziutku/Mirrors/releases/download/v1.1.0/Diyalog-1.0-linux-x86_64.zip'
-SHA256 = '75f818d36661ce63f8b0a18b03eac3e1936fa7c06d5d038fd7bc03e7e732795f'
-SIZE = 902683189
-FORMATS_URL = 'https://github.com/Niyaziutku/Mirrors/releases/download/v1.2.0/Diyalog-1.1-formats-linux-x86_64.zip'
-FORMATS_SIZE = 29713961
-FORMATS_SHA256 = 'ca06449561916a7a0b89d25991c4109a1142635be6653f1052259a767bd813d1'
-LIMIT = 1400 * 1024**2
+REPO = 'Niyaziutku/Mirrors'
+# version, release tag, size, SHA-256. Newer packages come from this repository's stable releases.
+MINIMUM = ('2.0.0', 'v1.6.0', 27217842, 'e5f0925011bef7c01a5d3ca62cecc4970a08fa816e86cc50e3c025eea9a579ab')
+LIMIT = 256 * 1024**2
+MAX_PACKAGE = 128 * 1024**2
 PYTHON = 'runtime/bin/python3.13'
+CROW = Path('/usr/bin/crow')
+VERSION_RE = r'[1-9][0-9]{0,3}\.(?:0|[1-9][0-9]{0,3})\.(?:0|[1-9][0-9]{0,3})'
 
 
 class ReleaseRedirect(urllib.request.HTTPRedirectHandler):
@@ -40,7 +39,93 @@ def progress(value):
     print(value, flush=True)
 
 
-def unpack(archive, dest, formats=False):
+def number(version):
+    if not re.fullmatch(VERSION_RE, version):
+        raise ValueError('invalid version')
+    return tuple(map(int, version.split('.')))
+
+
+def package_url(version, tag):
+    number(version)
+    if not re.fullmatch(r'(?:diyalog-)?v'+VERSION_RE, tag):
+        raise ValueError('invalid release tag')
+    return f'https://github.com/{REPO}/releases/download/{tag}/Diyalog-{version}-linux-x86_64.zip'
+
+
+def select(releases):
+    """Newest compatible 2.x package. A later major version needs a newer Mirrors."""
+    best = MINIMUM
+    for release in releases:
+        tag = release.get('tag_name', '')
+        if release.get('draft') or release.get('prerelease') or not re.fullmatch(r'(?:diyalog-)?v'+VERSION_RE, tag):
+            continue
+        for asset in release.get('assets', []):
+            match = re.fullmatch(r'Diyalog-('+VERSION_RE+r')-linux-x86_64\.zip', asset.get('name', ''))
+            if not match or number(match[1])[0] != number(MINIMUM[0])[0] or number(match[1]) <= number(best[0]):
+                continue
+            url = package_url(match[1], tag)
+            digest = asset.get('digest') or ''
+            size = asset.get('size')
+            if (asset.get('state') == 'uploaded' and asset.get('browser_download_url') == url and
+                    type(size) is int and 0 < size <= MAX_PACKAGE and re.fullmatch('sha256:[a-f0-9]{64}', digest)):
+                best = match[1], tag, size, digest[7:]
+    return best
+
+
+def latest():
+    url = f'https://api.github.com/repos/{REPO}/releases?per_page=30'
+    with urllib.request.build_opener(ReleaseRedirect()).open(url, timeout=10) as response:
+        data = response.read(2*1024**2+1)
+        if len(data) > 2*1024**2:
+            raise ValueError('release index too large')
+        return select(json.loads(data))
+
+
+def current(root):
+    """Installed 2.x version, or None."""
+    pointer = root/'plugins/diyalog-current'
+    if pointer.is_symlink() or not pointer.is_file():
+        return None
+    version = pointer.read_text().strip()
+    if not re.fullmatch(VERSION_RE, version) or number(version)[0] < 2:
+        return None
+    folder = root/'plugins'/('diyalog-'+version)
+    for name in ('installed', 'main.pyc', PYTHON):
+        if (folder/name).resolve() != folder/name or not (folder/name).is_file():
+            return None
+    return version
+
+
+def clean(root):
+    """Remove Diyalog versions that are no longer in use, including the old offline models."""
+    folder = root/'plugins'
+    if folder.is_symlink() or not folder.is_dir() or folder.resolve() != folder:
+        return
+    active = current(root)
+    for p in folder.iterdir():
+        if p.is_symlink():
+            continue
+        old = re.fullmatch(r'diyalog-(1\.[01]|'+VERSION_RE+')', p.name)
+        if p.is_dir() and ((old and old[1] != active) or re.fullmatch(r'\.(?:install|patch)-\w+', p.name)):
+            shutil.rmtree(p)
+    if not active:
+        (folder/'diyalog-current').unlink(missing_ok=True)
+    # Jobs started with a removed engine cannot resume. Undo records and phrase lists stay.
+    pending = root/'state/diyalog/pending'
+    if pending.is_dir() and pending.resolve() == pending:
+        for job in pending.iterdir():
+            info = job/'job.json'
+            if job.is_symlink() or not re.fullmatch('[a-f0-9]{64}', job.name) or info.is_symlink():
+                continue
+            try:
+                outdated = json.loads(info.read_text()).get('mode') != 'scene'
+            except (OSError, ValueError, AttributeError):
+                outdated = True
+            if outdated:
+                shutil.rmtree(job)
+
+
+def unpack(archive, dest):
     dest.mkdir(mode=0o700)
     size = 0
     with zipfile.ZipFile(archive) as z:
@@ -50,206 +135,105 @@ def unpack(archive, dest, formats=False):
             name = item.filename
             path = PurePosixPath(name)
             size += item.file_size
-            if (size > (128*1024**2 if formats else LIMIT) or item.is_dir() or name != item.orig_filename or
+            if (size > LIMIT or item.is_dir() or name != item.orig_filename or
                     not name or path.is_absolute() or '..' in path.parts or
                     ':' in name or '\\' in name or path.as_posix() != name or
                     stat.S_IFMT(item.external_attr >> 16) not in (0, stat.S_IFREG)):
                 raise ValueError('unsafe file')
-            target = dest / path
+            target = dest/path
             target.parent.mkdir(parents=True, exist_ok=True)
             with z.open(item) as source, target.open('xb') as out:
                 shutil.copyfileobj(source, out, 1024**2)
-    if not formats:
-        (dest / PYTHON).chmod(0o700)
-    if not (dest / 'main.pyc').is_file():
+    (dest/PYTHON).chmod(0o700)
+    if not (dest/'main.pyc').is_file():
         raise ValueError('missing entry point')
 
 
-def install(root, source=None, *, formats=False, notify=progress):
-    size, url, sha = (FORMATS_SIZE, FORMATS_URL, FORMATS_SHA256) if formats else (SIZE, URL, SHA256)
+def install(root, package, source=None, notify=progress):
+    version, tag, size, sha = package
+    url = package_url(version, tag)
     if platform.system() != 'Linux' or platform.machine() != 'x86_64':
         raise ValueError('unsupported platform')
-    folder = root / 'plugins'
+    folder = root/'plugins'
     if folder.is_symlink() or folder.resolve() != folder:
         raise ValueError('invalid plugin directory')
     folder.mkdir(exist_ok=True, mode=0o700)
-    base = folder / ('diyalog-' + VERSION)
-    target = folder / 'diyalog-1.1' if formats else base
-    if formats:
-        for p in (base / 'installed', base / PYTHON):
-            if not p.is_file() or p.resolve() != p:
-                raise ValueError('missing runtime')
-        if (base / 'installed').read_text() != SHA256:
-            raise ValueError('runtime version')
-    if target.exists() or target.is_symlink():
-        raise FileExistsError('already installed')
-    if shutil.disk_usage(folder).free < size + (128*1024**2 if formats else LIMIT):
+    active = current(root)
+    if active and number(version) <= number(active):
+        raise ValueError('already installed')
+    if shutil.disk_usage(folder).free < size+LIMIT:
         raise OSError('insufficient space')
+    target = folder/('diyalog-'+version)
+    if target.is_symlink():
+        raise FileExistsError('invalid plugin path')
     with tempfile.TemporaryDirectory(dir=folder, prefix='.install-') as tmp:
-        path = Path(tmp) / 'plugin.zip'
+        path = Path(tmp)/'plugin.zip'
         digest = hashlib.sha256()
         total = 0
         if source is None:
             source = urllib.request.build_opener(ReleaseRedirect()).open(url, timeout=30)
         with source, path.open('xb') as out:
-            while chunk := source.read(1024**2):
+            while chunk := source.read(256*1024):
                 total += len(chunk)
                 if total > size:
                     raise ValueError('package too large')
                 out.write(chunk)
                 digest.update(chunk)
-                notify(total * 85 // size)
+                notify(total*85//size)
         if total != size or digest.hexdigest() != sha:
             raise ValueError('invalid package')
-        stage = Path(tmp) / 'stage'
         notify(88)
-        unpack(path, stage, formats)
-        notify(97)
-        subprocess.run([(base if formats else stage)/PYTHON, '-IBS', stage/'main.pyc', '--check'],
+        stage = Path(tmp)/'stage'
+        unpack(path, stage)
+        subprocess.run([stage/PYTHON, '-IBS', stage/'main.pyc', '--check'],
                        cwd=stage, timeout=60, check=True, stdout=subprocess.DEVNULL)
-        (stage / 'installed').write_text(sha, encoding='ascii')
-        stage.rename(target)
-        notify(100)
-
-
-# API 1 uses the immutable 1.0 interpreter/models and the 1.1 format dependencies.
-# Only stable release assets in this repository may supply patch code.
-REPO = 'Niyaziutku/Mirrors'
-MINIMUM = ('1.4.1', 'v1.5.3', 57704, '45afd3d2e9f21fa70a25a2a43a9d8aa4d52aa247b4ff3a0eb013f5e0d7b7e84a')
-VERSION_RE = r'[1-9][0-9]{0,3}\.(?:0|[1-9][0-9]{0,3})\.(?:0|[1-9][0-9]{0,3})'
-
-
-def number(version):
-    if not re.fullmatch(VERSION_RE,version):
-        raise ValueError('invalid version')
-    return tuple(map(int,version.split('.')))
-
-
-def patch_url(version, tag):
-    number(version)
-    if not re.fullmatch(r'(?:diyalog-)?v'+VERSION_RE,tag):
-        raise ValueError('invalid release tag')
-    return f'https://github.com/{REPO}/releases/download/{tag}/Diyalog-{version}-api1-linux-x86_64.zip'
-
-
-def select_patch(releases):
-    best=MINIMUM
-    for release in releases:
-        tag=release.get('tag_name','')
-        if release.get('draft') or release.get('prerelease') or not re.fullmatch(r'(?:diyalog-)?v'+VERSION_RE,tag):
-            continue
-        for asset in release.get('assets',[]):
-            match=re.fullmatch(r'Diyalog-('+VERSION_RE+r')-api1-linux-x86_64\.zip',asset.get('name',''))
-            if not match or number(match[1])<=number(best[0]):
-                continue
-            url=patch_url(match[1],tag)
-            digest=asset.get('digest') or ''
-            size=asset.get('size')
-            if (asset.get('state')=='uploaded' and asset.get('browser_download_url')==url and
-                    type(size) is int and 0<size<=8*1024**2 and re.fullmatch('sha256:[a-f0-9]{64}',digest)):
-                best=match[1],tag,size,digest[7:]
-    return best
-
-
-def latest():
-    url=f'https://api.github.com/repos/{REPO}/releases?per_page=30'
-    with urllib.request.build_opener(ReleaseRedirect()).open(url,timeout=10) as response:
-        data=response.read(2*1024**2+1)
-        if len(data)>2*1024**2:
-            raise ValueError('release index too large')
-        return select_patch(json.loads(data))
-
-
-def current(folder):
-    pointer=folder/'diyalog-current'
-    if pointer.is_symlink():
-        raise ValueError('unsafe pointer')
-    if not pointer.exists():
-        return '1.1.0'
-    version=pointer.read_text().strip()
-    number(version)
-    return version
-
-
-def install_patch(root, package, source=None, notify=progress):
-    version,tag,size,sha=package
-    url=patch_url(version,tag)
-    folder=root/'plugins'
-    if folder.resolve()!=folder or number(version)<=number(current(folder)):
-        raise ValueError('invalid upgrade')
-    for v,h in [('1.0',SHA256),('1.1',FORMATS_SHA256)]:
-        marker=folder/('diyalog-'+v)/'installed'
-        if marker.resolve()!=marker or marker.read_text()!=h:
-            raise ValueError('missing prerequisite')
-    exe=folder/'diyalog-1.0'/PYTHON
-    if exe.resolve()!=exe:
-        raise ValueError('invalid runtime')
-    target=folder/('diyalog-'+version)
-    if target.is_symlink():
-        raise FileExistsError('invalid patch path')
-    with tempfile.TemporaryDirectory(dir=folder,prefix='.patch-') as temp:
-        tmp=Path(temp)
-        if source is None:
-            source=urllib.request.build_opener(ReleaseRedirect()).open(url,timeout=30)
-        with source:
-            data=source.read(size+1)
-        if not 0<size<=8*1024**2 or len(data)!=size or hashlib.sha256(data).hexdigest()!=sha:
-            raise ValueError('invalid patch')
-        notify(88)
-        archive=tmp/'update.zip'
-        archive.write_bytes(data)
-        stage=tmp/'stage'
-        with zipfile.ZipFile(archive) as z:
-            if not all(re.fullmatch('[a-z][a-z_0-9]{0,47}[.]pyc',n) for n in z.namelist()):
-                raise ValueError('unexpected patch file')
-        unpack(archive,stage,True)
-        subprocess.run([exe,'-IBS',stage/'main.pyc','--check'],check=True,cwd=stage,
-                       timeout=60,stdout=subprocess.DEVNULL)
-        (stage/'installed').write_text(sha)
-        pointer=tmp/'current'
+        (stage/'installed').write_text(sha, encoding='ascii')
+        pointer = Path(tmp)/'current'
         pointer.write_text(version)
-        # A power loss may leave a verified directory before the pointer is activated.
-        # Reuse it only when every byte still matches the freshly checked release.
-        resume=target.exists()
-        if resume:
-            if target.is_symlink() or not target.is_dir() or {p.name for p in target.iterdir()}!={p.name for p in stage.iterdir()}:
-                raise FileExistsError('patch directory conflict')
-            for src in stage.iterdir():
-                dst=target/src.name
-                if (dst.resolve()!=dst or not dst.is_file() or dst.stat().st_nlink!=1 or
-                        dst.stat().st_size!=src.stat().st_size or dst.read_bytes()!=src.read_bytes()):
-                    raise FileExistsError('patch contents differ')
-        else:
-            stage.rename(target)
+        if target.exists():
+            # Left behind before activation. The verified copy replaces it.
+            target.rename(Path(tmp)/'leftover')
+        stage.rename(target)
+        os.replace(pointer, folder/'diyalog-current')
+    clean(root)
+    notify(100)
+
+
+def install_crow():
+    """Ask the desktop for administrator approval once. Only this package is requested."""
+    if CROW.is_file():
+        return True
+    subprocess.run(['/usr/bin/pkexec', '/usr/bin/pacman', '-S', '--needed', '--noconfirm', 'crow-translate'],
+                   stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=1800)
+    return CROW.is_file()
+
+
+def main(root, args):
+    if args == ['--check-update']:
+        print(latest()[0])
+        return 0
+    if args not in ([], ['--update']):
+        raise ValueError('invalid arguments')
+    active = current(root)
+    if not active or args:
         try:
-            os.replace(pointer,folder/'diyalog-current')
-        except BaseException:
-            if not resume:
-                target.rename(stage)
-            raise
-        notify(100)
+            package = latest()
+        except (OSError, ValueError):
+            package = MINIMUM
+        if not active or number(package[0]) > number(active):
+            install(root, package)
+    if not CROW.is_file():
+        progress('crow')
+        if not install_crow():
+            return 3
+    return 0
 
 
 if __name__ == '__main__':
     os.umask(0o077)
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(130))
     try:
-        root = Path(__file__).resolve().parents[1]
-        if sys.argv[1:]==['--check-update']:
-            print(latest()[0])
-        elif len(sys.argv)==1:
-            fresh=not (root/'plugins'/('diyalog-'+VERSION)).exists()
-            if fresh:
-                install(root,notify=lambda n:progress(n*70//100))
-            if not (root/'plugins/diyalog-1.1').exists():
-                install(root,formats=True,notify=lambda n:progress((70+n*14//100) if fresh else n*84//100))
-            try:
-                package=latest()
-            except (OSError,ValueError):
-                package=MINIMUM
-            install_patch(root,package)
-        else:
-            raise ValueError('invalid arguments')
+        sys.exit(main(Path(__file__).resolve().parents[1], sys.argv[1:]))
     except Exception as exc:
-        print(type(exc).__name__,file=sys.stderr)
+        print(type(exc).__name__, file=sys.stderr)
         sys.exit(1)

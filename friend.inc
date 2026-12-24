@@ -1,4 +1,4 @@
-// One selected local game session. Pairing data travels over stdin/stdout, never argv or the library.
+// Mirrors bridge. One code links a friend to one game port. The code travels over stdin, never argv.
 QPointer<QDialog> friendWindow;
 void playTogether() {
     if (friendWindow) { friendWindow->show(); friendWindow->raise(); return; }
@@ -6,209 +6,246 @@ void playTogether() {
     friendWindow=d;
     d->setAttribute(Qt::WA_DeleteOnClose);
     d->setWindowTitle(t("Arkadaşla Oyna","Play with a friend"));
-    d->setMinimumWidth(520);
-    auto l=vbox(d);
-    l->addWidget(label(t("Oyun profili   ·   LAN   ·   TLS 1.3","Game profile   ·   LAN   ·   TLS 1.3"),"h3"));
-    auto game=new QComboBox;
-    game->setObjectName("gameProfile");
-    game->addItem(t("Oyun seç…","Select game…"),"");
-    game->addItem("Minecraft Java   ·   TCP","java");
-    game->addItem(t("Luanti   ·   UDP   ·   Deneysel","Luanti   ·   UDP   ·   Experimental"),"luanti");
-    l->addWidget(game);
-    auto method=new QComboBox;
-    method->setObjectName("inviteMode");
-    method->addItem(t("Tek davet · Ev sahibi onaylar","Single invite · Host approval"),"single");
-    method->addItem(t("İki kod · Önceden eşleştir","Two codes · Pair first"),"paired");
-    l->addWidget(method);
-    l->addWidget(label(t("Daveti gizli tut · 10 dk","Keep invite private · 10 min"),"muted"));
-    auto role=new QComboBox;
-    role->addItems({t("Katıl","Join"),t("Dünyamı paylaş","Host my world")});
-    l->addWidget(role);
-    auto duration=new QComboBox;
-    duration->setObjectName("playMinutes");
-    for(int minutes:{15,30,60,120})
-        duration->addItem(t("Oturum sınırı · %1 dk","Session limit · %1 min").arg(minutes),minutes);
-    duration->setCurrentIndex(3);
-    l->addWidget(duration);
-    auto ip=new QComboBox;
-    ip->setObjectName("lanInterface");
-    ip->addItem(t("Kendi LAN IPv4 adresin","Your LAN IPv4 address"),"");
-    for(const auto &iface:QNetworkInterface::allInterfaces()) {
-        if(!iface.flags().testFlag(QNetworkInterface::IsUp) || iface.flags().testFlag(QNetworkInterface::IsLoopBack)) continue;
-        for(const auto &entry:iface.addressEntries()) {
-            auto a=entry.ip();
-            if(a.protocol()==QAbstractSocket::IPv4Protocol &&
-               (a.isInSubnet(QHostAddress("10.0.0.0"),8) || a.isInSubnet(QHostAddress("172.16.0.0"),12) ||
-                a.isInSubnet(QHostAddress("192.168.0.0"),16)))
-                ip->addItem(iface.humanReadableName()+" · "+a.toString(),a.toString());
-        }
-    }
-    if(ip->count()==2) ip->setCurrentIndex(1);
-    ip->addItem("127.0.0.1 · "+t("Yerel test","Local test"),"127.0.0.1");
-    auto port=new QLineEdit;
-    port->setPlaceholderText(t("Seçilen oyunun yerel portu","Selected game’s local port"));
-    port->setValidator(new QIntValidator(1024,65535,port));
-    for (QWidget *f:QList<QWidget*>{ip,port}) {
-        l->addWidget(f);
-        f->hide();
-        connect(role,&QComboBox::currentIndexChanged,f,[f](int i){f->setVisible(i==1);});
-    }
-    auto input=new QLineEdit;
-    input->setMaxLength(4096);
-    input->setPlaceholderText(t("Arkadaşından gelen kod","Code from your friend"));
-    l->addWidget(input);
-    auto status=label(t("İki kişi de aynı oyunu seçmeli.","Both players must select the same game."),"muted");
-
-    status->setWordWrap(true);
-    l->addWidget(status);
-    auto clock=label("","muted");
-    auto timer=new QTimer(d);
-    timer->setInterval(1000);
-    l->addWidget(clock);
-    auto output=new QLineEdit;
-    output->setReadOnly(true);
-    l->addWidget(output);
-    auto copy=button(t("Kodu kopyala","Copy code"),[output]{ output->selectAll(); output->copy(); });
-    copy->setEnabled(false);
-    connect(output,&QLineEdit::textChanged,copy,[=](const Str &text){copy->setEnabled(!text.isEmpty());});
-    auto start=button(t("Oturumu başlat","Start session"),[]{},"primary");
-    auto configure=[=]{
-        bool single=method->currentIndex()==0;
-        bool host=role->currentIndex()==1;
-        start->setEnabled(game->currentIndex()>0);
-        input->setVisible(!(single && host));
-        input->setEnabled(host || single);
-        input->clear();
-        start->setText(host ? t("Davet oluştur","Create invite")
-                            : single ? t("Katılma isteği gönder","Request to join") : t("Kod oluştur","Generate code"));
-        if (single)
-            status->setText(host ? t("Kendi LAN adresini ve yalnızca oyun portunu gir.","Enter your LAN address and only the game port.")
-                                 : t("Ev sahibinden gelen daveti yapıştır.","Paste the invitation from the host."));
-        else
-            status->setText(host ? t("Katılımcının eşleşme kodunu gir.","Enter the guest pairing code.")
-                                 : t("Önce kodunu ev sahibine gönder.","Send your code to the host first."));
+    d->setMinimumWidth(500);
+    auto l=vbox(d,24);
+    l->addWidget(label(t("Arkadaşla Oyna","Play with a friend"),"h2"));
+    auto pages=new QStackedWidget;
+    l->addWidget(pages);
+    auto page=[=]{
+        auto w=new QWidget;
+        pages->addWidget(w);
+        return vbox(w,0);
     };
-    for(auto field:{role,method,game})
-        connect(field,&QComboBox::currentIndexChanged,d,configure);
-    configure();
-    auto approve=button(t("Sayılar aynı · İzin ver","Numbers match · Allow"),[]{});
-    approve->setObjectName("approveGuest");
-    approve->setAutoDefault(false);
-    approve->hide();
-    auto join=button(t("Daveti kabul et","Accept invitation"),[]{});
-    join->hide();
-    auto row=line();
-    row->addWidget(copy);
-    row->addWidget(start);
-    row->addWidget(join);
-    row->addWidget(approve);
-    row->addWidget(button(t("Kapat","Close"),[d]{d->close();}));
-    l->addLayout(row);
-    connect(timer,&QTimer::timeout,d,[=]{
-        auto left=qMax<qint64>(0,clock->property("end").toLongLong()-QDateTime::currentSecsSinceEpoch());
-        clock->setText((clock->property("playing").toBool()?t("Yerel sınır","Local limit"):t("Eşleşme","Pairing"))
-                +"  ·  "+QTime(0,0).addSecs(int(left)).toString("hh:mm:ss"));
-    });
-    connect(start,&QPushButton::clicked,d,[=,this]{
-        bool host=role->currentIndex()==1;
-        bool single=method->currentIndex()==0;
-        if (host && (!port->hasAcceptableInput() || ip->currentData().toString().isEmpty())) {
-            status->setText(t("LAN adresini ve oyun portunu kontrol et.","Check your LAN address and game port."));
-            return;
-        }
-        if ((single!=host) && !input->text().trimmed().startsWith("mirrors1.")) {
-            status->setText(t("Geçerli bir kod gir.","Enter a valid code."));
-            return;
-        }
-        method->setEnabled(false);
-        duration->setEnabled(false);
-        copy->show();
-        auto deadline=QDateTime::currentSecsSinceEpoch()+600;
-        clock->setProperty("end",deadline);
-        clock->setProperty("playing",false);
-        timer->start();
-        status->setText(t("Bağlantı hazırlanıyor…","Preparing session…"));
-        auto proc=worker(7900000);
-        auto config=J{{"mode",method->currentData().toString()},{"profile",game->currentData().toString()},{"role",host?"host":"guest"},{"ip",ip->currentData().toString()},{"minutes",duration->currentData().toInt()},
-                      {"game",port->text().toInt()},{"peer",input->text().trimmed()}};
-        game->setEnabled(false);
-        role->setEnabled(false);
-        start->hide();
-        ip->setEnabled(false);
-        port->setEnabled(false);
-        input->clear();
-        input->setEnabled(!host && !single);
-        connect(approve,&QPushButton::clicked,proc,[=]{
-            if (!host || !single || !approve->isVisible()) return;
-            proc->write(QJsonDocument(J{{"approve",approve->property("digits").toString()}})
-                        .toJson(QJsonDocument::Compact)+"\n");
-            approve->hide();
+    auto text=[](Str s,Str name={}){
+        auto w=label(s,"muted");
+        w->setWordWrap(true);
+        w->setTextInteractionFlags(Qt::TextSelectableByMouse);
+        if(!name.isEmpty()) w->setObjectName(name);
+        return w;
+    };
+
+    // Choose a side
+    auto home=page();
+    auto hostBtn=button(t("Oyunu ben açıyorum","I am hosting"),[=]{pages->setCurrentIndex(1);},"primary");
+    hostBtn->setObjectName("bridgeHost");
+    auto joinBtn=button(t("Arkadaşıma katılıyorum","I am joining a friend"),[=]{pages->setCurrentIndex(2);});
+    joinBtn->setObjectName("bridgeJoin");
+    for(auto b:{hostBtn,joinBtn}) { b->setMinimumHeight(44); home->addWidget(b); }
+
+    // Host
+    auto host=page();
+    host->addWidget(text(t("Oyunda dünyanı ağa aç, sonra listeden oyunu seç.","Open your world to LAN in the game, then pick the game here.")));
+    auto game=new QComboBox;
+    game->setObjectName("bridgeGame");
+    game->setEditable(true);
+    game->setInsertPolicy(QComboBox::NoInsert);
+    game->lineEdit()->setPlaceholderText(t("Oyun portu, örneğin 25565","Game port, for example 25565"));
+    auto scan=[=,this]{
+        auto p=worker(8000);
+        connect(d,&QDialog::finished,p,[this,p]{cancelWorker(p);});
+        connect(p,&QProcess::finished,d,[=]{
+            auto typed=game->currentIndex()<0?game->currentText():Str();
+            game->clear();
+            for(const auto &v:QJsonDocument::fromJson(p->readAllStandardOutput()).array()) {
+                auto o=v.toObject();
+                game->addItem(o["name"].toString()+" · "+Str::number(o["port"].toInt()),o["port"].toInt());
+            }
+            if(!typed.isEmpty() || !game->count()) { game->setCurrentIndex(-1); game->setEditText(typed); }
         });
+        p->setStandardErrorFile(QProcess::nullDevice());
+        p->start("/usr/bin/python3",{"-IB",root+"/bin/friend.py","ports"});
+    };
+    auto pick=line();
+    pick->addWidget(game,1);
+    auto rescan=button(t("Yenile","Refresh"),scan);
+    pick->addWidget(rescan);
+    host->addLayout(pick);
+    auto invite=button(t("Davet kodu oluştur","Create invite code"),[]{},"primary");
+    invite->setObjectName("bridgeInvite");
+    host->addWidget(invite);
+    auto code=new QLineEdit;
+    code->setObjectName("bridgeCode");
+    code->setReadOnly(true);
+    auto copyCode=button(t("Kopyala","Copy"),[code]{QApplication::clipboard()->setText(code->text());});
+    auto codeBox=new QWidget;
+    auto codeRow=new QHBoxLayout(codeBox);
+    codeRow->setContentsMargins(0,0,0,0);
+    codeRow->addWidget(code,1);
+    codeRow->addWidget(copyCode);
+    codeBox->hide();
+    host->addWidget(codeBox);
+    auto hostStatus=text("","bridgeHostStatus");
+    host->addWidget(hostStatus);
+    auto wall=button(t("Güvenlik duvarında izin ver","Allow in firewall"),[]{});
+    wall->hide();
+    host->addWidget(wall);
+
+    // Join
+    auto join=page();
+    auto input=new QLineEdit;
+    input->setObjectName("bridgeInput");
+    input->setMaxLength(1100);
+    input->setPlaceholderText(t("Arkadaşının gönderdiği kodu yapıştır","Paste the code from your friend"));
+    join->addWidget(input);
+    auto connectBtn=button(t("Bağlan","Connect"),[]{},"primary");
+    connectBtn->setObjectName("bridgeConnect");
+    join->addWidget(connectBtn);
+    auto address=label("","h2");
+    address->setObjectName("bridgeAddress");
+    address->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    auto addressBox=new QWidget;
+    auto addressRow=new QHBoxLayout(addressBox);
+    addressRow->setContentsMargins(0,0,0,0);
+    addressRow->addWidget(address,1);
+    addressRow->addWidget(button(t("Kopyala","Copy"),[address]{QApplication::clipboard()->setText(address->text());}));
+    addressBox->hide();
+    join->addWidget(addressBox);
+    auto joinStatus=text("","bridgeJoinStatus");
+    join->addWidget(joinStatus);
+    // The stack does not follow wrapped text, so keep room for three lines.
+    for(auto w:{hostStatus,joinStatus}) { w->setMinimumHeight(62); w->setAlignment(Qt::AlignTop); }
+
+    auto foot=line();
+    auto back=button(t("Geri","Back"),[]{},"bare");
+    back->hide();
+    foot->addWidget(back);
+    foot->addStretch();
+    auto close=button(t("Kapat","Close"),[d]{d->close();});
+    foot->addWidget(close);
+    l->addLayout(foot);
+
+    auto session=std::make_shared<QPointer<QProcess>>();
+    auto reset=[=]{
+        codeBox->hide();
+        addressBox->hide();
+        wall->hide();
+        for(QWidget *w:QList<QWidget*>{game,rescan,input}) w->setEnabled(true);
+        invite->show();
+        connectBtn->show();
+        close->setText(t("Kapat","Close"));
+    };
+    connect(back,&QPushButton::clicked,d,[=,this]{
+        if(*session) cancelWorker(*session);
+        *session=nullptr;
+        reset();
+        hostStatus->clear();
+        joinStatus->clear();
+        pages->setCurrentIndex(0);
+    });
+    connect(pages,&QStackedWidget::currentChanged,d,[=](int i){
+        back->setVisible(i>0);
+        if(i==1) scan();
+        if(i==2) {
+            auto clip=QApplication::clipboard()->text().trimmed();
+            if(input->text().isEmpty() && clip.startsWith("mirrors2.") && clip.size()<1100) input->setText(clip);
+            input->setFocus();
+        }
+    });
+    auto run=[=,this](J config,QLabel *status,std::function<void(J)> message){
+        auto proc=worker(43200000);
+        *session=proc;
+        close->setText(t("Köprüyü kapat","Close bridge"));
         connect(d,&QDialog::finished,proc,[this,proc]{cancelWorker(proc);});
         connect(proc,&QProcess::started,d,[proc,config]{
             proc->write(QJsonDocument(config).toJson(QJsonDocument::Compact)+"\n");
         });
-        connect(join,&QPushButton::clicked,proc,[=]{
-            auto code=input->text().trimmed();
-            if (!code.startsWith("mirrors1.")) return;
-            proc->write(QJsonDocument(QJsonArray{code}).toJson(QJsonDocument::Compact).mid(1).chopped(1)+"\n");
-            join->hide();
-            input->clear();
-            input->setEnabled(false);
-        });
         connect(proc,&QProcess::readyReadStandardOutput,d,[=]{
-            while (proc->canReadLine()) {
+            while(*session==proc && proc->canReadLine()) {
                 auto msg=QJsonDocument::fromJson(proc->readLine()).object();
-                if(msg.contains("pair") || msg.contains("invite")) {
-                    output->setText(msg[host?"invite":"pair"].toString());
-                    join->setVisible(!host);
-                    status->setText(host ? t("Daveti arkadaşına gönder.","Send this invitation to your friend.")
-                                         : t("Kodu gönder. Gelen daveti üst alana yapıştır.","Share your code. Paste the invitation above."));
-                } else if(msg.contains("check")) {
-                    auto digits=msg["check"].toString();
-                    output->clear();
-                    copy->hide();
-                    approve->setProperty("digits",digits);
-                    approve->setVisible(host);
-                    status->setText((host
-                        ? t("Arkadaşınla %1 sayısını karşılaştır. Yalnız eşleşirse izin ver.",
-                            "Compare %1 with your friend. Allow only if it matches.")
-                        : t("Ev sahibiyle %1 sayısını karşılaştır. Eşleşmiyorsa kapat.",
-                            "Compare %1 with the host. Close if different.")).arg(digits));
-                } else if(msg.contains("approved")) {
-                    status->setText(t("Onaylandı. Oyuncu bekleniyor…","Approved. Waiting for player…"));
-                } else if(msg.contains("connect")) {
-                    copy->show();
-                    output->setText(msg["connect"].toString());
-                    status->setText(game->currentData()=="luanti"
-                        ? t("Luanti’de adres ve portu ayrı gir. LAN keşfi yok.","Enter address and port separately in Luanti. No LAN discovery.")
-                        : t("Oyunda Doğrudan Bağlan alanına bu adresi gir.","Enter this address in Direct Connection."));
-                } else if(msg.contains("active")) {
-                    clock->setProperty("end",QDateTime::currentSecsSinceEpoch()+duration->currentData().toInt()*60);
-                    clock->setProperty("playing",true);
-                    status->setText(t("Oyun bağlantısı etkin.","Game session active."));
-                    output->clear();
-                } else if (msg.contains("error")) proc->setProperty("failed",true);
+                if(msg.contains("error")) proc->setProperty("reason",msg["error"].toString());
+                else message(msg);
             }
         });
-        connect(proc,&QProcess::finished,d,[=](int rc){
-            timer->stop();
-            clock->clear();
-            for(auto field:{role,game,method,duration,ip}) field->setEnabled(true);
-            port->setEnabled(true);
-            start->show();
-            configure();
-            copy->show();
-            join->hide();
-            approve->hide();
-            output->clear();
-            status->setText(rc || proc->property("failed").toBool()
-                ? t("Bağlanamadı. Kodu, süreyi, LAN erişimini ve python-cryptography paketini kontrol et.",
-                    "Connection failed. Check code, expiry, LAN access and python-cryptography.")
-                : t("Oturum bitti.","Session ended."));
-        });
+        auto ended=[=]{
+            if(*session!=proc) return;
+            *session=nullptr;
+            reset();
+            auto reason=proc->property("reason").toString();
+            status->setText(reason=="code" ? t("Kod eksik veya hatalı. Yeniden kopyala.","The code is incomplete or wrong. Copy it again.")
+                : config["role"]=="host" ? t("Köprü açılamadı. Ağ bağlantını kontrol et.","Could not open the bridge. Check your network.")
+                : proc->property("joined").toBool() ? t("Arkadaşının köprüsü kapandı.","Your friend closed the bridge.")
+                : t("Arkadaşına ulaşılamadı. Köprüsü açık mı, güvenlik duvarında izin vermiş mi?",
+                    "Could not reach your friend. Is their bridge open and allowed in the firewall?"));
+        };
+        connect(proc,&QProcess::finished,d,ended);
+        connect(proc,&QProcess::errorOccurred,d,[=](auto e){if(e==QProcess::FailedToStart) ended();});
         proc->setStandardErrorFile(QProcess::nullDevice());
         proc->start("/usr/bin/python3",{"-IB",root+"/bin/friend.py"});
+    };
+    connect(invite,&QPushButton::clicked,d,[=,this]{
+        bool ok=false;
+        int port=game->currentIndex()>=0 && game->currentText()==game->itemText(game->currentIndex())
+            ? game->currentData().toInt() : game->currentText().trimmed().toInt(&ok);
+        if(port<1024 || port>65535) {
+            hostStatus->setText(t("Listeden oyunu seç veya oyunun gösterdiği portu yaz.","Pick the game or type the port it shows."));
+            return;
+        }
+        invite->hide();
+        game->setEnabled(false);
+        rescan->setEnabled(false);
+        hostStatus->setText(t("Köprü açılıyor…","Opening bridge…"));
+        J config{{"role","host"},{"port",port}};
+#ifdef MIRRORS_TEST
+        config["local"]=qEnvironmentVariableIsSet("MIRRORS_QA");
+#endif
+        run(config,hostStatus,[=,this](J msg){
+            if(msg.contains("invite")) {
+                code->setText(msg["invite"].toString());
+                code->setCursorPosition(0);
+                codeBox->show();
+                hostStatus->setText(msg["internet"].toBool()
+                    ? t("Kodu arkadaşına gönder. İnternetten veya aynı ağdan katılabilir. Bu pencere açık kalsın.",
+                        "Send the code to your friend. They can join over the internet or your network. Keep this window open.")
+                    : t("Kodu arkadaşına gönder. Şu an yalnızca aynı ağdan veya ortak VPN’den katılabilir. İnternet için modeminde UPnP’yi aç.",
+                        "Send the code to your friend. They can only join from the same network or a shared VPN. Enable UPnP on your router for the internet."));
+                wall->setVisible(msg["firewall"]=="ufw" && settings["bridgePort"].toInt()!=msg["port"].toInt());
+                wall->setProperty("port",msg["port"].toInt());
+            } else if(msg.contains("players")) {
+                auto n=msg["players"].toInt();
+                hostStatus->setText(n ? t("%1 arkadaş bağlı","%1 connected").arg(n) : t("Arkadaşın bekleniyor…","Waiting for your friend…"));
+                if(n) wall->hide();
+            } else if(msg.contains("closed"))
+                hostStatus->setText(t("Oyun bu portta yanıt vermiyor. Dünyan hâlâ açık mı?","The game does not answer on this port. Is your world still open?"));
+        });
     });
+    connect(wall,&QPushButton::clicked,d,[=,this]{
+        int port=wall->property("port").toInt();
+        if(!confirm(wall->text(),t("Mirrors köprüsü için %1/tcp portuna gelen bağlantılara kalıcı olarak izin verilecek. Yalnızca davet kodu olanlar oyuna ulaşabilir.",
+              "Incoming connections to port %1/tcp will be allowed permanently for the Mirrors bridge. Only people with an invite code can reach the game.").arg(port),
+              t("İzin ver","Allow"))) return;
+        auto p=worker(180000);
+        wall->setEnabled(false);
+        connect(p,&QProcess::finished,d,[=,this](int rc,QProcess::ExitStatus s){
+            wall->setEnabled(true);
+            if(rc || s!=QProcess::NormalExit) return;
+            wall->hide();
+            settings["bridgePort"]=port;
+            commit();
+        });
+        p->start("/usr/bin/pkexec",{"/usr/bin/ufw","allow",Str::number(port)+"/tcp","comment","Mirrors"});
+    });
+    auto go=[=]{
+        auto value=input->text().trimmed();
+        if(!value.startsWith("mirrors2.")) {
+            joinStatus->setText(value.startsWith("mirrors1.")
+                ? t("Bu eski bir kod. Arkadaşın da Mirrors’ı güncellemeli.","This is an old code. Your friend needs to update Mirrors.")
+                : t("mirrors2 ile başlayan kodu yapıştır.","Paste the code that starts with mirrors2."));
+            return;
+        }
+        connectBtn->hide();
+        input->setEnabled(false);
+        joinStatus->setText(t("Bağlanıyor…","Connecting…"));
+        run(J{{"role","guest"},{"code",value}},joinStatus,[=](J msg){
+            if(msg.contains("connect") || msg.contains("back")) {
+                if(*session) (*session)->setProperty("joined",true);
+                if(msg.contains("connect")) address->setText(msg["connect"].toString());
+                addressBox->show();
+                joinStatus->setText(t("Bağlandın. Oyunda bu adrese gir. Bu pencere açık kalsın.","Connected. Join this address in the game. Keep this window open."));
+            } else if(msg.contains("lost"))
+                joinStatus->setText(t("Bağlantı koptu. Yeniden deneniyor…","Connection lost. Retrying…"));
+        });
+    };
+    connect(connectBtn,&QPushButton::clicked,d,go);
+    connect(input,&QLineEdit::returnPressed,d,go);
     d->show();
 }

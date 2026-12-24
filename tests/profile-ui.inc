@@ -2,7 +2,7 @@
 if (qEnvironmentVariableIsSet("MIRRORS_FIXTURE")) {
     if (qEnvironmentVariableIsSet("MIRRORS_TRANSLATE")) {
         auto original=h.games.value("legacy");
-        if (!h.translationReady()) qFatal("Missing embedded plugin");
+        if (h.diyalogVersion()!="2.0.0") qFatal("Missing embedded plugin");
         bool decline=qEnvironmentVariableIsSet("MIRRORS_DECLINE");
         bool entered=false, sawProgress=false, finished=false;
         QTimer monitor;
@@ -11,14 +11,27 @@ if (qEnvironmentVariableIsSet("MIRRORS_FIXTURE")) {
             if (!d) return;
             auto bar=d->findChild<QProgressBar *>("translationProgress");
             auto label=d->findChild<QLabel *>("translationStatus");
+            if (entered && qobject_cast<QMessageBox *>(d)) return;
             if (!bar || !label) qFatal("Translation controls");
             if (!entered) {
                 entered=true;
                 auto from=d->findChild<QComboBox *>("sourceLanguage");
                 auto to=d->findChild<QComboBox *>("targetLanguage");
-                from->setCurrentIndex(from->findData("ja"));
+                from->setCurrentIndex(from->findData("en"));
                 to->setCurrentIndex(to->findData("tr"));
-                d->findChild<QPushButton *>("primary")->click();
+                auto engine=d->findChild<QComboBox *>("translationProvider");
+                if (auto shot=qEnvironmentVariable("MIRRORS_TRANSLATE_SHOT"); !shot.isEmpty()) d->grab().save(shot+(h.settings["lang"].toInt()?"-en.png":".png"));
+                from->setCurrentIndex(from->findData("ja"));
+                engine->setCurrentIndex(engine->findData("deepl"));
+                auto start=d->findChild<QPushButton *>("primary");
+                start->click();
+                if (bar->isVisible()) qFatal("Started without a key");
+                d->findChild<QLineEdit *>("translationKey")->setText("fixture-only:fx");
+                QTimer::singleShot(10,d,[]{
+                    auto box=qobject_cast<QMessageBox *>(QApplication::activeModalWidget());
+                    if (box) for(auto b:box->buttons()) if(box->buttonRole(b)==QMessageBox::AcceptRole) b->click();
+                });
+                start->click();
             }
             if (bar->isVisible() && bar->maximum()==0 && label->text()=="Fixture 2/3")
                 sawProgress=true;
@@ -36,7 +49,7 @@ if (qEnvironmentVariableIsSet("MIRRORS_FIXTURE")) {
             auto menu=qobject_cast<QMenu *>(QApplication::activePopupWidget());
             if (!menu) qFatal("Card context");
             auto rootMenu=menu;
-            for (auto part:{"Settings","Translation","Translate game"}) {
+            for (auto part:{t("Oyunu çevir","Translate game")}) {
                 if (!menu) qFatal("Missing submenu");
                 QAction *match=nullptr;
                 for (auto action:menu->actions()) if (action->text()==part) match=action;
@@ -50,7 +63,7 @@ if (qEnvironmentVariableIsSet("MIRRORS_FIXTURE")) {
         monitor.stop();
         if (!finished) qFatal("Translation did not finish");
         if (decline) {
-            if (!h.jobs.isEmpty() || h.games.size()!=1 || h.boxes.size()!=1) qFatal("Consent");
+            if (!h.jobs.isEmpty() || h.games.size()!=2 || h.boxes.size()!=1) qFatal("Copy kept without launch");
             h.close();
             return;
         }

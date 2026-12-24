@@ -60,37 +60,40 @@ print(json.dumps([sys.argv[1:], os.getcwd(), {k:os.getenv(k) for k in (
         assert exe.read_bytes()==b'' and not any((root/'prefixes/old').iterdir())
     print('PASS shared prefix hide, restart, search, filters, TV exclusion, restore and untouched files')
     library.write_text(json.dumps(original))
-    plugin=root/'plugins/diyalog-1.0'
+    plugin=root/'plugins/diyalog-2.0.0'
     (plugin/'runtime/bin').mkdir(parents=True)
     (plugin/'installed').touch()
+    (root/'plugins/diyalog-current').write_text('2.0.0')
     copy2(sys.executable, plugin/'runtime/bin/python3.13')
     launcher=plugin/'main.py'
     launcher.write_text("""#!/usr/bin/python3
 import json, shutil, sys, time
 from pathlib import Path
 args=sys.argv[1:]
-assert args[0]=='--cli-v1' and args[-1]=='--offline'
-opts=dict(zip(args[1:-1:2],args[2:-1:2]))
-assert opts['--source']=='ja' and opts['--target']=='tr' and opts['--mode']=='fast'
+assert args[0]=='--translate' and 'fixture-only' not in str(args)
+opts=dict(zip(args[1::2],args[2::2]))
+assert opts['--source']=='ja' and opts['--target']=='tr'
+assert json.loads(sys.stdin.readline())==dict(engine='deepl',consent=True,key='fixture-only:fx')
 src=Path(opts['--input'])
 dest=Path(opts['--output'])
-print(json.dumps(dict(version=1,event='progress',message='Fixture 2/3')),flush=True)
+print(json.dumps(dict(version=2,event='progress',message='Fixture 2/3')),flush=True)
 time.sleep(.25)
 dest.mkdir()
 shutil.copy2(src,dest/src.name)
-print(json.dumps(dict(version=1,event='done',report=dict(output=str(dest),source=str(src.parent),exe=src.name,pair='ja_tr',changed=2,skipped=1))))
+print(json.dumps(dict(version=2,event='done',report=dict(output=str(dest),source=str(src.parent),exe=src.name,pair='ja_tr',changed=2,skipped=1))))
 """)
     import py_compile
     py_compile.compile(str(launcher),str(plugin/'main.pyc'),doraise=True)
     run(MIRRORS_QA='1', MIRRORS_TRANSLATE='1', MIRRORS_DECLINE='1')
-    assert len(json.loads(library.read_text())['games'])==1
+    assert len(json.loads(library.read_text())['games'])==2
+    library.write_text(json.dumps(original))
     print('PASS card settings, language selection, live progress, no launch on dismiss')
     run(MIRRORS_QA='1', MIRRORS_TRANSLATE='1')
     translated=next(g for g in json.loads(library.read_text())['games'] if g['id']!='legacy')
     test_args,_,test_env=json.loads((root/('logs/'+translated['id']+'.log')).read_text())
     assert test_args==[translated['file']] and test_env['WINEPREFIX']==str(root/'prefixes/old')
     assert exe.read_bytes()==b'' and not any((root/'prefixes/old').iterdir())
-    print('PASS Diyalog v1 argv, launch consent, separate copy in original prefix, changed EXE rejected')
+    print('PASS Diyalog argv, key over stdin, launch consent, separate copy in original prefix, changed EXE rejected')
     # Restore the pre-profile fixture for UI migration and save/apply checks.
     library.write_text(json.dumps(original))
     run(MIRRORS_QA='1')

@@ -306,19 +306,13 @@ void context(Str b, Str id) {
                         [=, this] { reveal(QFileInfo(games.value(id).file).absolutePath()); });
             auto options = m.addAction(t("Başlatma seçenekleri", "Launch options"), [=, this] { launchEditor(id); });
             options->setEnabled(!jobs.contains(id));
-            if (translationReady()) {
-                auto prefs=m.addMenu(t("Ayarlar","Settings"));
-                auto language=prefs->addMenu(t("Çeviri","Translation"));
-                auto file=games[id].file;
-                auto undo=!undoKey(file).isEmpty();
-                auto title=undo?t("Çeviriyi geri al","Undo translation"):
-                    QFileInfo::exists(translationJob(file)+"/job.json")?t("Devam et","Resume"):
-                    t("Oyunu çevir","Translate game");
-                auto translate=language->addAction(title,[this,id,undo]{
+            auto file=games[id].file;
+            auto undo=!undoKey(file).isEmpty();
+            m.addAction(undo?t("Çeviriyi geri al","Undo translation"):
+                QFileInfo::exists(translationJob(file)+"/job.json")?t("Çeviriye devam et","Resume translation"):
+                t("Oyunu çevir","Translate game"),[this,id,undo]{
                     if(undo) undoTranslation(id); else translateGame(id);
-                });
-                translate->setEnabled(!busy(b));
-            }
+                })->setEnabled(!busy(b));
             m.addAction(t("Düzenle ve kapak", "Edit and artwork"), [=, this] { editGame(id); });
             m.addAction(t("Başka prefixe taşı", "Move to prefix"), [=, this] { chooseBox(id); });
         }
@@ -507,6 +501,11 @@ QWidget *details(Str b) {
         edit->setEnabled(!jobs.contains(id));
         row->addWidget(edit);
         row->addWidget(button(t("Taşı", "Move"), [=, this] { chooseBox(id); }));
+        if (undoKey(g.file).isEmpty()) {
+            auto tr = button(t("Çevir", "Translate"), [=, this] { translateGame(id); });
+            tr->setEnabled(!busy(b));
+            row->addWidget(tr);
+        }
     }
     row->addWidget(button(t("Prefix ayarları", "Prefix settings"), [this, b] { editBox(b); }));
     row->addWidget(button(t("＋ EXE", "＋ EXE"), [=, this] { chooseFile(b); }));

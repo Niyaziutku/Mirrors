@@ -162,20 +162,53 @@ QTimer::singleShot(380, &h, [&h] {
     shot("library");
     h.playTogether();
     if (!h.friendWindow || !h.friendWindow->isVisible()) qFatal("Friend dialog");
-    auto profiles=h.friendWindow->findChild<QComboBox *>("gameProfile");
-    if (!profiles || profiles->count()!=3 || !profiles->currentData().toString().isEmpty())
-        qFatal("Missing explicit game picker");
-    auto method=h.friendWindow->findChild<QComboBox *>("inviteMode");
-    if (!method || method->currentData()!="single" || method->count()!=2 ||
-        h.friendWindow->findChild<QPushButton *>("approveGuest")->isVisible())
-        qFatal("Invite method and confirmation gate");
-    auto duration=h.friendWindow->findChild<QComboBox *>("playMinutes");
-    auto lan=h.friendWindow->findChild<QComboBox *>("lanInterface");
-    if (!duration || duration->currentData()!=120 || duration->count()!=4 || !lan || lan->findData("127.0.0.1")<1)
-        qFatal("Session limit or address selector");
-    profiles->setCurrentIndex(2);
-    if (profiles->currentData()!="luanti") qFatal("Luanti selection");
-    h.friendWindow->close();
+    {
+        // Host and guest through the real widgets and the real bridge on loopback.
+        QTcpServer world;
+        if (!world.listen(QHostAddress::LocalHost)) qFatal("Fixture world");
+        auto wait=[](auto ready,const char *what){
+            QElapsedTimer time; time.start();
+            while(!ready()) {
+                if(time.elapsed()>12000) qFatal("Bridge timeout: %s",what);
+                QApplication::processEvents(QEventLoop::AllEvents,20);
+            }
+        };
+        auto host=h.friendWindow.data();
+        host->findChild<QPushButton *>("bridgeHost")->click();
+        auto invite=host->findChild<QPushButton *>("bridgeInvite");
+        host->findChild<QComboBox *>("bridgeGame")->setEditText("80");
+        invite->click();
+        if (invite->isHidden()) qFatal("Accepted a privileged port");
+        wait([&]{return h.workers.isEmpty();},"port scan");
+        host->findChild<QComboBox *>("bridgeGame")->setEditText(Str::number(world.serverPort()));
+        invite->click();
+        auto code=host->findChild<QLineEdit *>("bridgeCode");
+        wait([&]{return code->text().startsWith("mirrors2.");},"invite");
+        if (qEnvironmentVariableIsSet("MIRRORS_FRIEND_SHOT")) host->grab().save(root+"/friend.png");
+        h.friendWindow=nullptr;
+        h.playTogether();
+        auto guest=h.friendWindow.data();
+        guest->findChild<QPushButton *>("bridgeJoin")->click();
+        auto input=guest->findChild<QLineEdit *>("bridgeInput");
+        auto go=guest->findChild<QPushButton *>("bridgeConnect");
+        input->setText("mirrors1.old");
+        go->click();
+        if (go->isHidden()) qFatal("Accepted an old code");
+        input->setText(code->text());
+        go->click();
+        auto address=guest->findChild<QLabel *>("bridgeAddress");
+        wait([&]{return address->text().startsWith("127.0.0.1:");},"guest");
+        QTcpSocket player;
+        player.connectToHost(QHostAddress::LocalHost,address->text().section(':',1).toUShort());
+        player.write("hello");
+        QTcpSocket *peer=nullptr;
+        wait([&]{return peer || (peer=world.nextPendingConnection());},"player");
+        wait([&]{return peer->bytesAvailable()==5;},"game data");
+        guest->close();
+        host->close();
+        wait([&]{return h.workers.isEmpty();},"bridge shutdown");
+        fprintf(stderr,"PASS bridge windows: host, invite, join, game traffic and shutdown\n");
+    }
     h.settings["lang"]=1;
     h.build();
     shot("library-en");

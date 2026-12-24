@@ -12,7 +12,7 @@ chmod 700 "$XDG_RUNTIME_DIR"
 unset MIRRORS_CLIENT_TEST MIRRORS_FIXTURE MIRRORS_CATALOG MIRRORS_LIVE DBUS_SESSION_BUS_ADDRESS
 cmake -S . -B "$work/build" -G Ninja -DMIRRORS_TEST=ON -DCMAKE_BUILD_TYPE=Debug
 cmake --build "$work/build"
-cp "$work/build/mirrors" worker.py mirrors.svg "$work/app/bin/"
+cp "$work/build/mirrors" worker.py friend.py mirrors.svg "$work/app/bin/"
 mkdir -p "$work/app/runners/GE-Proton10-1"
 ln -s /usr/bin/true "$work/app/runners/GE-Proton10-1/proton"
 cp -R themes "$work/app/"
@@ -20,7 +20,7 @@ cp -R themes/Drift "$work/app/themes/Bad"
 mv "$work/app/themes/Bad/back.wav" "$work/escape.wav"
 ln -s "$work/escape.wav" "$work/app/themes/Bad/back.wav"
 export QT_FORCE_STDERR_LOGGING=1 SDL_AUDIO_DRIVER=dummy MIRRORS_TV_TEST=1
-QT_QPA_PLATFORM=offscreen MIRRORS_QA=1 timeout 30s "$work/app/bin/mirrors"
+QT_QPA_PLATFORM=offscreen MIRRORS_QA=1 timeout 60s "$work/app/bin/mirrors"
 test -s "$work/app/library.png"
 test -s "$work/app/settings.png"
 test -s "$work/app/rail.png"
@@ -29,12 +29,7 @@ if [[ -n ${MIRRORS_SHOTS:-} ]]; then cp "$work/app/"{library,library-en,library-
 test -s "$work/app/library.json"
 echo "PASS library smoke"
 # Independent tests run together. Every one must pass.
-suite=(worker update plugin game_text packs patches online_translation languages packages)
-if python3 -I -c 'import cryptography' 2>/dev/null; then
-    suite+=(friend)
-else
-    echo "SKIP optional python-cryptography test"
-fi
+suite=(worker update plugin game_text packs online_translation languages packages friend)
 declare -A running
 for name in "${suite[@]}"; do
     python3 -IB "tests/$name.py" > "$work/$name.log" 2>&1 &
