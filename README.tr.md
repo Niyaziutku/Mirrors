@@ -8,10 +8,10 @@ Linux için Proton oyun başlatıcısı. Bir Windows EXE’si aç, Mirrors ona a
 
 ## Neler yapar
 
-- **Uğraşsız Proton.** GE-Proton, UMU-Proton, CachyOS ve Valve Experimental sürümlerini Ayarlar’dan indir, her oyun için ayrı sürüm seç. Eski sürümler korunur.
+- **Uğraşsız Proton.** GE-Proton, UMU-Proton, CachyOS ve Valve Experimental sürümlerini Ayarlar’dan indir veya Steam’in kurduklarını kullan, her oyun için ayrı sürüm seç. Eski sürümler korunur.
 - **Oyun başına ayrı veya ortak prefix.** Bir kartı başka bir prefixe bırakarak oyunu mod yöneticisi ve araçlarıyla birlikte çalıştır.
-- **Tek kütüphane.** **Yenile** düğmesi Steam, Heroic (Epic, GOG, Amazon) ve Lutris’teki kurulu oyunları ve Wine prefixlerindeki programları bulur. Kapaklar kendiliğinden gelir.
-- **Steam prefixleri de burada.** Bir Steam oyununu diğerinin üstüne bırak, onun prefixinde açılsın. [Nasıl çalışır](docs/guide.tr.md#steam-prefixleri)
+- **Tek kütüphane.** **Yenile** düğmesi Steam, Heroic (Epic, GOG, Amazon) ve Lutris’teki kurulu oyunları, Steam’e elle eklediklerini ve Wine prefixlerindeki programları bulur. Kapaklar kendiliğinden gelir, Linux sürümlerinin yanında penguen çıkar.
+- **Steam prefixleri de burada.** Kendi prefixlerin gibi listelenir. Oyunu bir prefixin üstüne bırak veya başka bir Proton seç, Mirrors’tan öyle açılsın. Steam ayarların hiç değişmez. [Nasıl çalışır](docs/guide.tr.md#steam-prefixleri)
 - **Emülatörler.** NES’ten Switch’e 17 sistemin oyun klasörleri, kurulu emülatörünle açılır. [Desteklenen sistemler](docs/linux-systems.md)
 - **Tam ekran modu.** Klavye veya kumandayla gezinme, temalar ve sesler.
 - **Oyun çevirisi.** İsteğe bağlı [Diyalog eklentisiyle](#oyun-çevirisi). İki dili seç, Çevir’e bas.
@@ -38,7 +38,7 @@ sudo pacman -Syu --needed qt6-base qt6-svg qt6-wayland kglobalaccel kglobalaccel
 **2. Mirrors’ı kur.**
 
 ```bash
-curl -fL https://github.com/Niyaziutku/Mirrors/releases/download/v1.7.1/Mirrors-1.7.1-CachyOS-x86_64.tar.gz | tar xz && bash Mirrors-1.7.1-CachyOS-x86_64/install.sh --no-default
+curl -fL https://github.com/Niyaziutku/Mirrors/releases/download/v1.7.2/Mirrors-1.7.2-CachyOS-x86_64.tar.gz | tar xz && bash Mirrors-1.7.2-CachyOS-x86_64/install.sh --no-default
 ```
 
 Uygulama menüsünden Mirrors’ı aç veya `~/.Mirrors/bin/mirrors` çalıştır. EXE’lere çift tıklayınca Mirrors açılsın istersen `--no-default` kısmını çıkar.

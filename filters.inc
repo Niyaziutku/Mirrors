@@ -9,6 +9,7 @@ Str category(Str id) const {
 Str filterLabel(Str cat) const {
     if(cat=="local")return t("Yerel EXE","Local EXE");
     if(cat=="emu")return t("Emülatör","Emulator");
+    if(cat=="linux")return "Linux";
     if(cat=="all")return t("Tümü","All");
     return cat;
 }
@@ -23,10 +24,12 @@ void syncFilters() {
     QSet<Str> present;
     for (const auto &box:std::as_const(boxes))
         if (!box.hidden && !box.trash) { present.insert("local"); break; }
-    for (auto it=sources.constBegin();it!=sources.constEnd();++it)
+    for (auto it=sources.constBegin();it!=sources.constEnd();++it) {
         present.insert(category(it.key()));
+        if (isNative(it.key())) present.insert("linux");
+    }
     QStringList next{"all"};
-    for (const auto &id:QStringList{"local"}+clientNames()+QStringList{"emu"})
+    for (const auto &id:QStringList{"local"}+clientNames()+QStringList{"emu","linux"})
         if (present.contains(id)) next<<id;
     if (next.size()==2) next.removeLast();
     if (!next.contains(couch["filter"].toString("all"))) couch["filter"]="all";
@@ -44,7 +47,10 @@ Str filterId() const {
     auto name=couch["filter"].toString();
     return filterIds.contains(name)? name:"all";
 }
-bool matches(Str id) const {return filterId()=="all" || filterId()==category(id);}
+bool matches(Str id) const {
+    auto filter=filterId();
+    return filter=="all" || (filter=="linux" ? isNative(id) : filter==category(id));
+}
 void fillShelf(Str keep) {
     shelf.clear();
     for (auto &g:games)

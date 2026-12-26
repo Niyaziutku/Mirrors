@@ -68,18 +68,20 @@ DXVK_HUD=fps gamemoderun %command% -windowed "Player One"
 - `WINEDLLOVERRIDES` ve `PROTON_*` dahil çoğu değişken yazılabilir. `WINEPREFIX`, `PROTONPATH`, `PATH` gibi Mirrors’ın yönettikleri değiştirilemez. Bu düz metin dosyasına gizli bilgi yazma.
 - Kutular WineD3D, FSync kapatma, Proton günlüğü, Gamescope, GameMode ve MangoHud ekler. Kurulu olmayan araç işaretlenemez.
 - **Prefix ayarları → Başlatma seçenekleri** prefixin varsayılanıdır. Kendi ayarı olmayan EXE’ler onu izler, olanlar tümünün yerine kendininkini kullanır. **Prefix ayarlarını kullan** ile geri dön.
-- Steam oyunlarında aynı düğme, Steam’de kayıtlı başlatma seçeneklerini açar.
+- Steam oyunlarında Steam’de kayıtlı başlatma seçenekleri geçerlidir. **Steam özellikleri** o pencereyi açar.
 
 ## Steam prefixleri
 
-Her Steam kartı oyunun hangi Proton prefixini kullandığını gösterir. A oyununu B’nin prefixinde çalıştırmak için A’yı B’nin üstüne bırak veya A’yı seçip **Prefix değiştir** de. Aynı prefixi kullanan oyunlar birlikte listelenir. **Prefix değiştir → Kendi prefixi** geri alır.
+Steam prefixleri, Steam’e elle eklediğin programlarınki dahil, Mirrors’ın kendi prefixleri gibi listelenir. Tıklayınca içindeki oyunlar açılır. A oyununu B’nin prefixinde çalıştırmak için A’yı B’nin üstüne bırak veya A’yı seçip **Prefix değiştir** de. Mirrors prefixi de seçebilirsin. **Proton seç**, Mirrors’taki ve Steam’deki tüm Proton sürümlerini gösterir. **Steam’deki gibi** ikisini de geri alır.
 
-- Mirrors, A’nın Steam başlatma seçeneklerine `STEAM_COMPAT_DATA_PATH="…/compatdata/<B>" %command%` ekler. Satırın kalanı korunur.
-- Steam bu ayarı yalnızca açılırken okur. Steam açıksa Mirrors onu kapatır, kaydeder ve yeniden açar. Bir Steam oyunu çalışırken bunu yapmaz.
-- Hiçbir prefix taşınmaz veya silinmez. A artık B’nin prefixindeki kayıtları görür, eski kayıtları kendi prefixinde bekler.
-- B en az bir kez Proton ile açılmış olmalı. Steam’de iki oyuna aynı Proton sürümünü seç. Linux sürümü çalışan oyunlar etkilenmez.
-- Steam dosyasının önceki hali yanında `localconfig.vdf.mirrors` adıyla durur. En son kullanılan Steam hesabı değiştirilir.
-- Steam oyunları ile Mirrors prefixleri sürükleyerek karıştırılamaz.
+- Mirrors Steam’in dosyalarına hiç yazmaz. Seçimin Mirrors’ta durur ve oyuna yalnızca Mirrors’tan açarken verilir. Steam’den açarsan oyun Steam’de ayarlı olduğu gibi çalışır.
+- Seçim yaptıysan Mirrors oyunu Steam’in kullandığı kapsayıcıyla kendisi başlatır, gerekirse önce Steam’i açar ve Steam’de kayıtlı başlatma seçeneklerini uygular. Bu yolda Steam arayüzü (overlay) çıkmayabilir, bulut kaydı eşitlenmeyebilir. Seçim yoksa oyun eskisi gibi Steam üzerinden açılır.
+- Hiçbir prefix taşınmaz veya silinmez. A, B’nin prefixindeki kayıtları görür, eski kayıtları kendi prefixinde bekler. Başka Proton seçmediysen prefixin asıl oyununun Proton sürümü kullanılır.
+- Oyunun henüz prefixi yoksa Proton seçip açınca Steam’in kendi yerinde, `compatdata` içinde oluşur.
+- Linux sürümü kurulu oyunların yanında penguen çıkar, **Linux** filtresi onları listeler. Proton ve prefix kullanmazlar. Değiştirmek için Steam → Özellikler → Uyumluluk bölümünden bir Proton seç.
+- En alttaki **Oyunu kaldırılmış Steam prefixleri**, Steam’in geride bıraktıklarını gösterir. Tıklayınca klasörü açılır. Mirrors bunları silmez.
+- Flatpak Steam’de prefix ve Proton yalnızca Steam’den seçilebilir.
+- 1.7.0 ve 1.7.1 ortak prefixi Steam’in başlatma seçeneklerine yazıyordu. Kullandıysan **Steam özellikleri** içinden `STEAM_COMPAT_DATA_PATH=…` bölümünü sil.
 
 ## Tam ekran
 

@@ -251,13 +251,40 @@ void finish(Str id, int rc) {
     }
     save();
     if (!closing) {
+        if (!steamId(id).isEmpty()) scanLaunchers(false); // the first start creates a prefix
         refresh();
         if (rc != 0 && !s.stopping) {
             front();
-            note(t("Çalıştırma hatası. Günlük: ", "Launch error. Log: ") + root + "/logs/" + id + ".log");
+            auto why = steamProblem(id);
+            note(!why.isEmpty() ? why : t("Çalıştırma hatası. Günlük: ", "Launch error. Log: ") + root + "/logs/" + id + ".log");
         }
     } else if (jobs.isEmpty())
         QTimer::singleShot(0, this, &QWidget::close);
+}
+static QProcessEnvironment cleanEnvironment() {
+    auto env = QProcessEnvironment::systemEnvironment();
+    for (auto k : env.keys())
+        if (k.startsWith("WINE") || k.startsWith("PROTON") || k.startsWith("STEAM_COMPAT") || k.startsWith("UMU_"))
+            env.remove(k);
+    return env;
+}
+// One session in its own systemd scope, so that stopping it reaches every process it started.
+void start(Str id, Str b, Str unit, QProcessEnvironment env, Str folder, QStringList command) {
+    auto proc = new QProcess(this);
+    unit += "-" + uid() + ".scope";
+    proc->setProcessEnvironment(env);
+    proc->setWorkingDirectory(folder);
+    proc->setProcessChannelMode(QProcess::MergedChannels);
+    proc->setStandardOutputFile(root + "/logs/" + id + ".log");
+    connect(proc, &QProcess::finished, this, [this, id](int code, QProcess::ExitStatus) { finish(id, code); });
+    connect(proc, &QProcess::errorOccurred, this, [this, id](auto e) {
+        if (e == QProcess::FailedToStart) finish(id, -1);
+    });
+    jobs[id] = Session{proc, b, unit, {}, false};
+    jobs[id].clock.start();
+    scopes[b] << unit;
+    proc->start(toolPath("systemd-run"), QStringList{"--user", "--scope", "--collect", "--quiet", "--expand-environment=no",
+                                                     "--property=TimeoutStopSec=4s", "--unit=" + unit, "--"} + command);
 }
 void launch(Str id, Str configBox = {}) {
     bool config = !configBox.isEmpty();
@@ -268,14 +295,15 @@ void launch(Str id, Str configBox = {}) {
         id = "cfg-" + b;
     if (closing || !boxes.contains(b) || jobs.contains(id) || stopping.contains(b) || boxes[b].trash)
         return;
-    Str runner = root + "/runners/" + boxes[b].runner;
-    if (!runners().contains(boxes[b].runner) || canonical(pref(b)) != pref(b)) {
+    auto runner = runnerPath(boxes[b].runner);
+    if (runner.isEmpty() || canonical(pref(b)) != pref(b)) {
         error(t("Prefix veya Proton bulunamadı. Prefix ayarlarını kontrol et.",
                 "Prefix or Proton missing. Check prefix settings."));
         return;
     }
     Str file = config ? Str("winecfg") : games[id].file;
-    if (busy(b) && members(b).size() == 1) {
+    bool steamHere = std::any_of(jobs.cbegin(), jobs.cend(), [&](auto &j) { return j.box == b && j.unit.startsWith("mirrors-steam-"); });
+    if (busy(b) && (members(b).size() == 1 || steamHere)) {
         note(t("Önce açık işlemi durdur.", "Stop the active session first."));
         return;
     }
@@ -296,12 +324,7 @@ void launch(Str id, Str configBox = {}) {
         ran.remove(b);
     }
     if (!config) ran[b] << file;
-    auto proc = new QProcess(this);
-    auto env = QProcessEnvironment::systemEnvironment();
-    for (auto k : env.keys())
-        if (k.startsWith("WINE") || k.startsWith("PROTON") || k.startsWith("STEAM_COMPAT") ||
-            k.startsWith("UMU_"))
-            env.remove(k);
+    auto env = cleanEnvironment();
     env.insert("WINEPREFIX", pref(b));
     env.insert("PROTONPATH", runner);
     env.insert("GAMEID", "umu-default");
@@ -318,26 +341,10 @@ void launch(Str id, Str configBox = {}) {
         env.insert("UMU_CONTAINER_NSENTER", "1");
     for (auto it = plan.vars.cbegin(); it != plan.vars.cend(); ++it)
         env.insert(it.key(), it.value());
-    proc->setProcessEnvironment(env);
-    proc->setWorkingDirectory(config ? pref(b) : plan.cwd.isEmpty() ? QFileInfo(file).absolutePath() : plan.cwd);
-    Str unit = "mirrors-" + b + "-" + uid() + ".scope";
-    proc->setProcessChannelMode(QProcess::MergedChannels);
-    proc->setStandardOutputFile(root + "/logs/" + id + ".log");
-    connect(proc, &QProcess::finished, this,
-            [this, id](int code, QProcess::ExitStatus) { finish(id, code); });
-    connect(proc, &QProcess::errorOccurred, this, [this, id](auto e) {
-        if (e == QProcess::FailedToStart)
-            finish(id, -1);
-    });
-    jobs[id] = Session{proc, b, unit, {}, false};
-    jobs[id].clock.start();
-    scopes[b] << unit;
     if (!config)
         games[id].last = QDateTime::currentMSecsSinceEpoch();
-    QStringList command{"--user", "--scope", "--collect", "--quiet", "--expand-environment=no",
-                        "--property=TimeoutStopSec=4s", "--unit=" + unit, "--"};
-    command << plan.wrappers << toolPath("umu-run") << file << plan.args;
-    proc->start(toolPath("systemd-run"), command);
+    start(id, b, "mirrors-" + b, env, config ? pref(b) : plan.cwd.isEmpty() ? QFileInfo(file).absolutePath() : plan.cwd,
+          plan.wrappers + QStringList{toolPath("umu-run"), file} + plan.args);
     commit();
     note(t("Başlatılıyor  ·  ", "Launching  ·  ") + (config ? "Winecfg" : games[id].name) + "   /   " +
          boxes[b].runner);
@@ -353,7 +360,9 @@ void closeEvent(QCloseEvent *e) override {
                   t("Tümünü kapat", "Close all"))) return;
         closing = true;
         for (auto p : workers.values()) cancelWorker(p);
-        for (auto b : boxes.keys()) stop(b);
+        QSet<Str> open;
+        for (auto &j : jobs) open.insert(j.box);
+        for (auto &b : open) stop(b);
         if (jobs.isEmpty() && workers.isEmpty()) QTimer::singleShot(0,this,&QWidget::close);
         return;
     }

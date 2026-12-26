@@ -1,18 +1,17 @@
-"""Read other launchers' libraries and change one Steam launch option on request.
+"""Read other launchers' libraries, and start one Steam game with another prefix or Proton.
 
-scan            print JSON about Steam prefixes, Lutris, Heroic extras and programs in Wine prefixes
-steam           read {"app", "options"} or {"app", "prefix"} from stdin and write it while Steam is closed
-Never starts a game, never deletes a prefix, never touches a running Steam's files.
+scan                             print JSON about Steam games, prefixes and Protons, Lutris, Heroic and Wine programs
+run APP PREFIX PROTON [ARGS...]  start a Steam or shortcut game directly. Empty PREFIX or PROTON means Steam's own choice
+Steam's settings are only ever read. The choice made in Mirrors lives in Mirrors and lasts for one launch.
 """
 import json
 import os
 from pathlib import Path
 import re
-import shutil
 import sqlite3
 import subprocess
+import struct
 import sys
-import tempfile
 import time
 
 HOME = Path.home()
@@ -33,10 +32,6 @@ class Problem(Exception):
 
 def unescape(s):
     return re.sub(r'\\(.)', lambda m: {'n': '\n', 't': '\t'}.get(m[1], m[1]), s)
-
-
-def escape(s):
-    return s.replace('\\', '\\\\').replace('"', '\\"')
 
 
 def parse(text):
@@ -95,25 +90,6 @@ def options_of(tree):
         if isinstance(app[1], list) and (value := child(app[1], 'LaunchOptions', str)):
             found[app[0]] = value[1]
     return found
-
-
-def write_option(text, app, value):
-    tree = parse(text)
-    apps = descend(tree, KEYS)
-    if not apps:
-        raise Problem('format')
-    tabs = '\t'*len(KEYS)
-    entry = child(apps[1], app)
-    if entry:
-        old = child(entry[1], 'LaunchOptions', str)
-        if old:
-            return text[:old[2]]+escape(value)+text[old[3]:]
-        at, add = entry[3], f'\t"LaunchOptions"\t\t"{escape(value)}"\n{tabs}'
-    else:
-        at = apps[3]
-        add = f'\t"{app}"\n{tabs}{{\n{tabs}\t"LaunchOptions"\t\t"{escape(value)}"\n{tabs}}}\n'+'\t'*(len(KEYS)-1)
-    # Insert before the closing brace, after its indentation.
-    return text[:at]+add+text[at:]
 
 
 # Steam
@@ -191,31 +167,277 @@ def artwork(base, app):
     return ''
 
 
-def steam_state():
+def nodes(data, at, keys=None):
+    """Valve's binary key/value tree. keys is a string table, or None when names are stored in place."""
+    def text():
+        nonlocal at
+        end = data.index(b'\0', at)
+        out = data[at:end].decode('utf-8', 'replace')
+        at = end+1
+        return out
+
+    def level(depth):
+        nonlocal at
+        if depth > 40:
+            raise ValueError
+        out = {}
+        while at < len(data):
+            kind = data[at]
+            at += 1
+            if kind == 8:
+                break
+            if keys is None:
+                name = text()
+            else:
+                name = keys[struct.unpack_from('<I', data, at)[0]]
+                at += 4
+            if kind == 0:
+                value = level(depth+1)
+            elif kind == 1:
+                value = text()
+            elif kind in (2, 3, 4, 6):
+                value = struct.unpack_from('<I', data, at)[0]
+                at += 4
+            elif kind in (7, 10):
+                value = struct.unpack_from('<Q', data, at)[0]
+                at += 8
+            else:
+                raise ValueError
+            out[name.casefold()] = value
+        return out
+    return level(0)
+
+
+def table(data, at, count):
+    out = []
+    for _ in range(count):
+        end = data.index(b'\0', at)
+        out.append(data[at:end].decode('utf-8', 'replace'))
+        at = end+1
+    return out
+
+
+def appinfo(base, wanted):
+    """Names and start commands Steam keeps for its games: 256 small files, or one file in older clients."""
+    found, wanted = {}, {int(w) for w in wanted}
+
+    def keep(app, data, at, keys):
+        try:
+            tree = nodes(data, at, keys)
+            found[str(app)] = tree.get('appinfo', tree)
+        except (ValueError, IndexError, struct.error):
+            pass
+    for path in sorted((base/'appcache/appinfo').glob('appinfo_*.vdf')):
+        try:
+            data = path.read_bytes()
+            magic, _, _, _, count, index, strings, size, _ = struct.unpack_from('<9I', data)
+            if magic & 0xffffff != 0x56442a or index != count*80:
+                continue
+            rows = [struct.unpack_from('<3I', data, 44+i*80) for i in range(count)]
+            keys = None
+            for app, at, length in rows:
+                if app in wanted:
+                    keys = keys or table(data, 44+index, strings)
+                    at += 44+index+size
+                    keep(app, data[:at+length], at+20, keys)
+        except (OSError, ValueError, struct.error):
+            continue
+    try:
+        data = (base/'appcache/appinfo.vdf').read_bytes() if not found else b''
+        magic = struct.unpack_from('<I', data)[0] if data else 0
+        if magic in (0x07564427, 0x07564428, 0x07564429):
+            at, keys = 8, None
+            if magic == 0x07564429:
+                where = struct.unpack_from('<Q', data, 8)[0]
+                keys, at = table(data, where+4, struct.unpack_from('<I', data, where)[0]), 16
+            skip = 40 if magic == 0x07564427 else 60
+            while (app := struct.unpack_from('<I', data, at)[0]):
+                size = struct.unpack_from('<I', data, at+4)[0]
+                if app in wanted:
+                    keep(app, data[:at+8+size], at+8+skip, keys)
+                at += 8+size
+    except (OSError, ValueError, struct.error):
+        pass
+    return found
+
+
+def locate(folder, name):
+    """A file below folder from a Windows or Linux style name, ignoring case."""
+    here = folder
+    for part in re.split(r'[\\/]+', name.strip()):
+        if part in ('', '.'):
+            continue
+        if part == '..':
+            return None
+        if not (here/part).exists():
+            try:
+                part = next(n for n in os.listdir(here) if n.casefold() == part.casefold())
+            except (OSError, StopIteration):
+                return None
+        here /= part
+    return here if here.is_file() else None
+
+
+def starts(info, place):
+    """Installed start commands: (runs on Linux, file, arguments, folder), Steam's default first."""
+    launch = info.get('config', {}).get('launch', {}) if isinstance(info.get('config'), dict) else {}
+    rows = []
+    for key, item in launch.items() if isinstance(launch, dict) else []:
+        if not isinstance(item, dict) or not isinstance(item.get('executable'), str):
+            continue
+        config = item.get('config') if isinstance(item.get('config'), dict) else {}
+        system = str(config.get('oslist') or 'windows')
+        if config.get('betakey') or config.get('ownsdlc') or ('linux' not in system and 'windows' not in system):
+            continue
+        file = locate(place, item['executable'])
+        if file:
+            rank = (str(item.get('type', 'default')) not in ('default', 'none', ''), int(key) if key.isdigit() else 999)
+            # Some games list their .exe under Linux as well, that still means Proton.
+            rows.append((rank, 'linux' in system and file.suffix.casefold() not in ('.exe', '.bat'), file, str(item.get('arguments', '')), str(item.get('workingdir', ''))))
+    return [r[1:] for r in sorted(rows, key=lambda r: r[0])]
+
+
+def shortcuts(config):
+    """Programs the player added to Steam by hand."""
+    path = config.parent/'shortcuts.vdf' if config else None
+    try:
+        rows = nodes(path.read_bytes(), 0).get('shortcuts', {}) if path and path.stat().st_size < 1 << 25 else {}
+    except (OSError, ValueError, IndexError, struct.error):
+        return {}
     found = {}
+    for row in rows.values():
+        if isinstance(row, dict) and isinstance(row.get('appid'), int) and row['appid'] >= 1 << 31:
+            exe = str(row.get('exe', ''))
+            found[str(row['appid'])] = dict(name=re.sub(r'(?i)\.exe$', '', str(row.get('appname', '')).strip())[:200] or 'EXE', exe=exe.strip().strip('"'),
+                                            cwd=str(row.get('startdir', '')).strip().strip('"'),
+                                            options=str(row.get('launchoptions', '')))
+    return found
+
+
+def protons(base, libs):
+    """Every Proton Steam can use: {name Steam uses: (title, folder)}."""
+    found = {}
+    for apps in libs:
+        for folder in sorted((apps/'common').glob('Proton*')):
+            if os.access(folder/'proton', os.X_OK):
+                name = folder.name
+                if m := re.match(r'Proton (\d+)\.(\d+)', name):
+                    key = 'proton_'+m[1]+('' if m[2] == '0' else m[2])
+                else:
+                    key = 'proton_'+re.sub(r'[^a-z0-9]+', '_', name[6:].casefold()).strip('_')
+                found.setdefault(key, (name.replace(' - ', ' '), folder))
+    for tools in (base/'compatibilitytools.d', Path('/usr/share/steam/compatibilitytools.d')):
+        for spec in sorted(tools.glob('*/compatibilitytool.vdf')):
+            try:
+                rows = descend(parse(read(spec)), ['compatibilitytools', 'compat_tools'])
+            except Problem:
+                continue
+            for name, item, *_ in rows[1] if rows else []:
+                place = child(item, 'install_path', str) if isinstance(item, list) else None
+                folder = (spec.parent/place[1]).resolve() if place else spec.parent
+                if os.access(folder/'proton', os.X_OK):
+                    title = child(item, 'display_name', str)
+                    found.setdefault(name, (title[1] if title else name, folder))
+    return found
+
+
+def mapping(base):
+    """Which compatibility tool the player chose in Steam, per game. '0' is the default for all."""
+    try:
+        rows = descend(parse(read(base/'config/config.vdf')), ['InstallConfigStore', 'Software', 'Valve', 'Steam', 'CompatToolMapping'])
+    except Problem:
+        return {}
+    chosen = {}
+    for app, item, *_ in rows[1] if rows else []:
+        name = child(item, 'name', str) if isinstance(item, list) else None
+        if name and name[1]:
+            chosen[app] = name[1]
+    return chosen
+
+
+COMMON = {'microsoft', 'temp', 'wine', 'openvr', 'd3dscache', 'programs', 'crashdumps', 'unrealengine', 'nvidia', 'nvidia corporation',
+          'cache', 'unity', 'packages', 'my games', 'mozilla', 'steam', 'crashreportclient', 'my music', 'my pictures', 'my videos',
+          'internet explorer', 'windows media player', 'windows nt', 'common files', 'amd', 'intel', 'gog.com', 'epic games', 'goldberg steamemu saves',
+          'gse saves', 'games', 'cef', 'sentry', 'dotnet', 'windowspowershell', 'fontconfig', 'electron', 'videos', 'music', 'pictures', 'downloads', 'dxvk', 'cryptneturlcache', 'templates'}
+
+
+def guess(folder):
+    """A readable name for a prefix whose game is gone, from the folders the game left behind."""
+    drive = folder/'pfx/drive_c'
+    best = (0, '')
+    for pattern in ('AppData/LocalLow/*/*', 'AppData/Roaming/*', 'AppData/Local/*', 'Documents/My Games/*', 'Saved Games/*', 'Documents/*'):
+        for path in drive.glob('users/steamuser/'+pattern):
+            try:
+                if path.name.casefold() not in COMMON and not path.name.startswith('.') and path.is_dir() and not path.is_symlink():
+                    best = max(best, (path.stat().st_mtime, path.name[:80]))
+            except OSError:
+                continue
+    if not best[1]:
+        for path in (*drive.glob('Program Files/*'), *drive.glob('Program Files (x86)/*'), *drive.glob('Games/*')):
+            if path.name.casefold() not in COMMON and path.is_dir():
+                return path.name[:80]
+    return best[1]
+
+
+def steam_state(only=None):
+    """(games, prefixes without a game, client folder). only limits the work to one game."""
+    found, left = {}, []
     for base, flatpak in bases():
         libs = libraries(base)
         config = account(base)
-        options = {}
-        if config:
-            try:
-                options = options_of(parse(read(config)))
-            except Problem:
-                config = None
+        try:
+            options = options_of(parse(read(config))) if config else {}
+        except Problem:
+            options = {}
+        tools, chosen = protons(base, libs), mapping(base)
+
+        def entry(app, text, native, place, **more):
+            folder = data_folder(libs, app)
+            tool = tools.get(chosen.get(app) or chosen.get('0') or 'proton_experimental') or tools.get('proton_experimental')
+            return dict(options=text, prefix=shared(text, app, libs), folder=str(folder or ''),
+                        version=(read(folder/'version').strip()[:60] if folder else ''),
+                        proton=re.sub(r' \(steam linux runtime\)$', '', tool[0], flags=re.I) if tool else '', tool=str(tool[1]) if tool else '', native=native,
+                        place=str(place or ''), flatpak=flatpak, base=str(base), **more)
+        manifests = {}
         for apps in libs:
             for manifest in apps.glob('appmanifest_*.acf'):
                 app = manifest.stem.split('_')[1]
-                if not app.isdigit() or app in found:
-                    continue
-                folder = data_folder(libs, app)
-                install = re.search(r'"installdir"\s+"([^"/\n]+)"', read(manifest), re.I)
-                place = apps/'common'/install[1] if install else None
-                text = options.get(app, '')
-                found[app] = dict(options=text, prefix=shared(text, app, libs), folder=str(folder or ''),
-                                  proton=(read(folder/'version').strip()[:60] if folder else ''),
-                                  place=str(place) if place and place.is_dir() else '',
-                                  art=artwork(base, app), editable=bool(config), flatpak=flatpak)
-    return found
+                if app.isdigit() and app not in found and (only is None or app == only):
+                    manifests.setdefault(app, (apps, manifest))
+        orphans = {}
+        if only is None:
+            for apps in libs:
+                for folder in (apps/'compatdata').glob('[0-9]*'):
+                    if folder.name.isdigit() and (folder/'pfx/drive_c').is_dir():
+                        orphans.setdefault(folder.name, folder)
+        info = appinfo(base, [*manifests, *(o for o in orphans if int(o) < 1 << 31)])
+        for app, (apps, manifest) in manifests.items():
+            install = re.search(r'"installdir"\s+"([^"/\n]+)"', read(manifest), re.I)
+            place = apps/'common'/install[1] if install else None
+            place = place if place and place.is_dir() else None
+            rows = starts(info.get(app, {}), place) if place else []
+            native = app not in chosen and any(r[0] for r in rows)
+            windows = next((r for r in rows if not r[0]), None)
+            found[app] = entry(app, options.get(app, ''), native, place, name='', art=artwork(base, app), library=str(apps.parent),
+                               exe=str(windows[1]) if windows else '', args=windows[2] if windows else '',
+                               cwd=windows[3] if windows else '')
+        for app, item in shortcuts(config).items():
+            if app in found or (only is not None and app != only):
+                continue
+            exe = Path(item['exe'])
+            windows = exe.suffix.casefold() in ('.exe', '.bat', '.msi', '.com')
+            grid = config.parent/'grid'
+            art = next((str(f) for s in ('p.png', 'p.jpg', '.png', '.jpg') if (f := grid/(app+s)).is_file()), '')
+            found[app] = entry(app, item['options'], not windows, exe.parent if exe.is_absolute() and exe.parent.is_dir() else None,
+                               name=item['name'], art=art, library=str(base), exe=str(exe) if windows and exe.is_file() else '',
+                               args='', cwd=item['cwd'])
+        for app, folder in sorted(orphans.items(), key=lambda o: int(o[0])):
+            if app not in found:
+                common = info.get(app, {}).get('common')
+                name = str(common.get('name', '')) if isinstance(common, dict) else ''
+                left.append(dict(id=app, name=(name or guess(folder))[:90], folder=str(folder),
+                                 version=read(folder/'version').strip()[:60]))
+    return found, left
 
 
 def processes():
@@ -233,88 +455,100 @@ def steam_running():
     return any(name == 'steam' for name, _ in processes())
 
 
-def game_running():
-    return any(name == 'reaper' and b'SteamLaunch' in args for name, args in processes())
-
-
-def with_prefix(options, folder):
-    """Launch options with the prefix assignment replaced or removed. Everything else stays."""
-    rest = ASSIGN.sub('', options).strip()
-    if not folder:
-        return '' if rest == '%command%' else rest
-    if re.search(r'["\\$`\n]', str(folder)):
-        raise Problem('path')
-    if '%command%' not in rest:
-        rest = ('%command% '+rest).strip()
-    return f'{DATA}="{folder}" {rest}'
-
-
-def steam_command(flatpak, *args):
-    command = ['flatpak', 'run', 'com.valvesoftware.Steam'] if flatpak else ['steam']
-    return subprocess.Popen([*command, *args], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                            stderr=subprocess.DEVNULL, start_new_session=True)
-
-
-def change(request):
-    app = request['app']
-    if not re.fullmatch('[1-9][0-9]{0,11}', app):
-        raise Problem('app')
-    for base, flatpak in bases():
-        libs = libraries(base)
-        config = account(base)
-        if config and any((apps/f'appmanifest_{app}.acf').is_file() for apps in libs):
-            break
-    else:
-        raise Problem('account')
-    folder = None
-    if request.get('prefix'):
-        folder = data_folder(libs, request['prefix'])
-        if not folder:
-            raise Problem('prefix')
-    if len(request.get('options', '')) > 4000 or re.search(r'[\0\r\n]', request.get('options', '')):
-        raise Problem('options')
-    was_running = steam_running()
-    if was_running:
-        if game_running():
-            raise Problem('game')
-        # Steam keeps this file in memory and overwrites it when it exits, so it has to close first.
-        steam_command(flatpak, '-shutdown')
-        end = time.monotonic()+45
-        while steam_running():
-            if time.monotonic() > end:
-                raise Problem('running')
-            time.sleep(0.5)
+def wait_for_steam(game):
+    """The game talks to the Steam client, so it has to be open and signed in."""
+    if steam_running():
+        return
+    print('Starting Steam', flush=True)
+    log = Path(game['base'])/'logs/connection_log.txt'
+    size = log.stat().st_size if log.is_file() else 0
+    command = ['flatpak', 'run', 'com.valvesoftware.Steam', '-silent'] if game['flatpak'] else ['steam', '-silent']
+    # Its own unit, otherwise stopping the game would stop Steam too.
+    screen = ['--setenv='+k for k in ('DISPLAY', 'WAYLAND_DISPLAY', 'XAUTHORITY', 'XDG_SESSION_TYPE', 'XDG_CURRENT_DESKTOP') if k in os.environ]
+    subprocess.run(['systemd-run', '--user', '--collect', '--quiet', *screen, *command], stdin=subprocess.DEVNULL, check=False)
+    end = time.monotonic()+90
+    while time.monotonic() < end:
         time.sleep(1)
-    try:
-        text = config.read_text('utf-8', 'surrogateescape')
-        before = options_of(parse(text))
-        if 'options' in request:
-            value = request['options'].strip()
-        else:
-            own = not folder or request['prefix'] == app
-            value = with_prefix(before.get(app, ''), None if own else folder)
-        result = write_option(text, app, value)
-        after = options_of(parse(result))
-        # Exactly this one value may differ.
-        if after.get(app) != value or {k: v for k, v in after.items() if k != app} != {
-                k: v for k, v in before.items() if k != app}:
-            raise Problem('format')
-        shutil.copy2(config, config.with_name('localconfig.vdf.mirrors'))
-        handle, temp = tempfile.mkstemp(dir=config.parent, prefix='.mirrors-')
         try:
-            with os.fdopen(handle, 'w', encoding='utf-8', errors='surrogateescape', newline='') as f:
-                f.write(result)
-                f.flush()
-                os.fsync(f.fileno())
-            shutil.copymode(config, temp)
-            os.replace(temp, config)
-        except BaseException:
-            Path(temp).unlink(missing_ok=True)
-            raise
-    finally:
-        if was_running and not steam_running():
-            steam_command(flatpak)
-    return value
+            with log.open('rb') as f:
+                f.seek(size if log.stat().st_size >= size else 0)
+                if re.search(rb"LogOnResponse\(\)[^\n]*(?:'OK'|processing complete)", f.read()):
+                    time.sleep(2)
+                    return
+        except OSError:
+            pass
+    print('Steam did not report a sign-in, starting anyway', flush=True)
+
+
+def runtime(manifest, libs):
+    """The container a Proton asks for, as Steam would wrap it."""
+    names = {'4183110': 'SteamLinuxRuntime_4', '1628350': 'SteamLinuxRuntime_sniper', '1391110': 'SteamLinuxRuntime_soldier'}
+    need = re.search(r'"require_tool_appid"\s+"(\d+)"', manifest)
+    if not need:
+        return None
+    for apps in libs:
+        folder = apps/'common'/names.get(need[1], 'none')
+        if os.access(folder/'_v2-entry-point', os.X_OK):
+            return folder
+    raise Problem('runtime '+names.get(need[1], need[1]))
+
+
+def split(text):
+    import shlex
+    try:
+        return shlex.split(text)
+    except ValueError:
+        return text.split()
+
+
+def plan(app, prefix, proton, extra):
+    """(command, environment, folder) for one direct launch."""
+    game = steam_state(app)[0].get(app)
+    if not game or not game['exe']:
+        raise Problem('exe')
+    base, exe = Path(game['base']), Path(game['exe'])
+    libs = libraries(base)
+    tool = Path(proton or game['tool'])
+    if not (proton or game['tool']) or not os.access(tool/'proton', os.X_OK):
+        raise Problem('proton')
+    if prefix:
+        data = Path(prefix)
+        if not data.is_absolute() or not data.is_dir():
+            raise Problem('prefix')
+    else:
+        # Exactly the folder Steam itself would create for this game.
+        data = data_folder(libs, app) or Path(game['library'])/'steamapps/compatdata'/app
+        data.mkdir(parents=True, exist_ok=True)
+    box = runtime(read(tool/'toolmanifest.vdf'), libs)
+    added = int(app) >= 1 << 31
+    ident = str(int(app) << 32 | 0x02000000) if added else app
+    install = game['place'] or str(exe.parent)
+    env = dict(SteamAppId='0' if added else app, SteamGameId=ident, SteamOverlayGameId=ident, SteamClientLaunch='1', SteamEnv='1',
+               STEAM_COMPAT_APP_ID='0' if added else app, STEAM_COMPAT_DATA_PATH=str(data),
+               STEAM_COMPAT_CLIENT_INSTALL_PATH=str(base), STEAM_COMPAT_INSTALL_PATH=install,
+               STEAM_COMPAT_LIBRARY_PATHS=':'.join(str(a.parent) for a in libs),
+               STEAM_COMPAT_TOOL_PATHS=':'.join(str(p) for p in (tool, box) if p),
+               STEAM_COMPAT_SHADER_PATH=str(Path(game['library'])/'steamapps/shadercache'/app),
+               STEAM_COMPAT_MOUNTS=':'.join(str(p) for p in (tool, box, data) if p))
+    command = [str(box/'_v2-entry-point'), '--verb=waitforexitandrun', '--'] if box else []
+    command += [str(tool/'proton'), 'waitforexitandrun', str(exe), *split(game['args']), *extra]
+    if added:
+        folder = Path(game['cwd']) if game['cwd'] and Path(game['cwd']).is_dir() else exe.parent
+    else:
+        folder = Path(install, *re.split(r'[\\/]+', game['cwd'])) if game['cwd'] else exe.parent if not game['place'] else Path(install)
+    return command, env, folder if folder.is_dir() else exe.parent, game, added
+
+
+def run(app, prefix, proton, *extra):
+    try:
+        command, env, folder, game, added = plan(app, prefix, proton, extra)
+    except Problem as e:
+        sys.exit('Mirrors: '+str(e))
+    if not added:
+        wait_for_steam(game)
+    print('Mirrors: prefix', env['STEAM_COMPAT_DATA_PATH'], '· Proton', command[command.index('waitforexitandrun')-1], flush=True)
+    os.chdir(folder)
+    os.execvpe(command[0], command, {**os.environ, **env})
 
 
 # Other launchers
@@ -327,14 +561,15 @@ def lutris():
         try:
             db = sqlite3.connect(f'{path.as_uri()}?mode=ro', uri=True, timeout=2)
             try:
-                rows = db.execute("select id, name, service from games where installed=1 and name is not null").fetchall()
+                rows = db.execute("select id, name, service, runner from games where installed=1 and name is not null").fetchall()
             finally:
                 db.close()
         except sqlite3.Error:
             continue
-        for ident, name, service in rows:
+        for ident, name, service, runner in rows:
             if service != 'steam':  # already listed by Steam itself
-                games.append(dict(source='Lutris', target=str(ident), name=str(name), flatpak='.var' in path.parts))
+                games.append(dict(source='Lutris', target=str(ident), name=str(name), flatpak='.var' in path.parts,
+                                  native=runner == 'linux'))
     return games
 
 
@@ -353,7 +588,7 @@ def heroic():
         for g in (own.get('games') or []) if isinstance(own, dict) else []:
             if isinstance(g, dict) and g.get('is_installed', True) and g.get('app_name'):
                 games.append(dict(source='Heroic', target=str(g['app_name']), name=str(g.get('title') or g['app_name']),
-                                  flatpak=flatpak))
+                                  flatpak=flatpak, native=(g.get('install') or {}).get('platform') == 'linux'))
         library = load(base/'store_cache/nile_library.json')
         titles = {str(g.get('app_name')): g.get('title') for g in (library.get('library') or [])
                   if isinstance(g, dict)} if isinstance(library, dict) else {}
@@ -394,17 +629,12 @@ def wine():
 
 def main():
     if sys.argv[1:] == ['scan']:
-        print(json.dumps(dict(steam=steam_state(), running=steam_running(), games=lutris()+heroic(), wine=wine())))
-        return
-    if sys.argv[1:] == ['steam']:
-        try:
-            print(json.dumps(dict(ok=True, options=change(json.loads(sys.stdin.readline(16384))))))
-        except Problem as e:
-            print(json.dumps(dict(error=str(e))))
-        except (OSError, ValueError, KeyError, TypeError):
-            print(json.dumps(dict(error='file')))
-        return
-    sys.exit('Usage: clients.py scan | steam')
+        steam, left = steam_state()
+        print(json.dumps(dict(steam=steam, left=left, games=lutris()+heroic(), wine=wine())))
+    elif sys.argv[1:2] == ['run'] and len(sys.argv) >= 5 and re.fullmatch('[1-9][0-9]{0,9}', sys.argv[2]):
+        run(*sys.argv[2:])
+    else:
+        sys.exit('Usage: clients.py scan | run APP PREFIX PROTON [ARGS...]')
 
 
 if __name__ == '__main__':

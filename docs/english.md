@@ -10,7 +10,7 @@ Mirrors is a standalone Proton launcher for CachyOS x86-64 and KDE Plasma 6. Ope
 
 ## Install from source
 
-This builds **v1.7.1**. The [prebuilt release](../README.md#install) needs no compiler.
+This builds **v1.7.2**. The [prebuilt release](../README.md#install) needs no compiler.
 
 Use a Plasma 6 session with systemd user services, the CachyOS and multilib repositories, and Vulkan drivers for your GPU including 32-bit support where needed. The first command also updates your system. Review the package transaction before accepting it.
 
@@ -18,7 +18,7 @@ Use a Plasma 6 session with systemd user services, the CachyOS and multilib repo
 sudo pacman -Syu --needed base-devel git cmake ninja qt6-base qt6-svg qt6-wayland \
   kglobalaccel kglobalacceld kservice sdl3 python umu-launcher proton-cachyos-slr \
   libarchive rsync desktop-file-utils xdg-utils xorg-xwayland bubblewrap lib32-gcc-libs
-git clone --depth 1 --branch v1.7.1 https://github.com/Niyaziutku/Mirrors.git
+git clone --depth 1 --branch v1.7.2 https://github.com/Niyaziutku/Mirrors.git
 cd Mirrors
 bash install.sh --no-default
 ~/.Mirrors/bin/mirrors
@@ -65,18 +65,20 @@ Quotes work as in a shell and `$HOME` is expanded, but no shell runs: `;`, `|`, 
 
 Use **Prefix settings → Launch options** for a prefix default. An EXE without its own options follows it, and an EXE with its own options replaces the whole set. **Use prefix defaults** goes back.
 
-The check boxes switch to WineD3D, disable FSync, write a Proton log or add Gamescope, GameMode and MangoHud. They run in the order Gamescope → tools on your line → GameMode → MangoHud → UMU. Tools that are not installed cannot be ticked. Steam games have their own window that edits the launch options stored in Steam.
+The check boxes switch to WineD3D, disable FSync, write a Proton log or add Gamescope, GameMode and MangoHud. They run in the order Gamescope → tools on your line → GameMode → MangoHud → UMU. Tools that are not installed cannot be ticked. Steam games follow the launch options stored in Steam.
 
 ## Steam prefixes
 
-Each Steam card shows which Proton prefix the game uses. To run game A in the prefix of game B, drop A onto B, or select A and choose **Change prefix**. Games that share a prefix are listed together. **Change prefix → Its own prefix** undoes it.
+Steam prefixes are listed like the ones of Mirrors, including those of programs you added to Steam yourself. Click one to see its games. To run game A in the prefix of game B, drop A onto B, or select A and choose **Change prefix**. A Mirrors prefix works too. **Choose Proton** offers every Proton in Mirrors and in Steam. **As in Steam** undoes either choice.
 
-- Mirrors adds `STEAM_COMPAT_DATA_PATH="…/compatdata/<B>" %command%` to A’s launch options in Steam and keeps the rest of the line.
-- Steam only reads this setting at startup. If Steam is open, Mirrors closes it, saves and opens it again. It never does this while a Steam game is running.
-- No prefix is moved or deleted. A sees the saves in B’s prefix, and its earlier saves wait in its own.
-- B must have been started with Proton once. Pick the same Proton version for both games in Steam. Native Linux games are not affected.
-- The previous Steam file is kept next to the original as `localconfig.vdf.mirrors`. The most recently used Steam account is changed.
-- Steam games and Mirrors prefixes cannot be mixed by dragging.
+- Mirrors never writes to Steam’s files. The choice is kept in Mirrors and only given to the game when you start it there. Started from Steam, the game runs as set in Steam.
+- With a choice, Mirrors starts the game itself in the same container Steam uses, opens Steam first if needed, and applies the launch options stored in Steam. Steam Overlay may be missing in this mode, and cloud saves may not sync. Without a choice, the game is started through Steam as before.
+- No prefix is moved or deleted. A sees the saves in B’s prefix, and its earlier saves wait in its own. Without another choice, the Proton of the prefix’s own game is used.
+- If a game has no prefix yet, choosing a Proton creates it where Steam would, in `compatdata`.
+- A penguin marks games whose Linux version is installed, and the **Linux** filter lists them. They use no Proton and no prefix. To change that, choose a Proton under Steam → Properties → Compatibility.
+- **Steam prefixes of removed games** at the end lists what Steam left behind. Click one to open its folder. Mirrors does not delete them.
+- With Flatpak Steam, prefix and Proton can only be chosen in Steam.
+- Versions 1.7.0 and 1.7.1 wrote the shared prefix into Steam’s launch options. If you used that, remove `STEAM_COMPAT_DATA_PATH=…` under **Steam properties**.
 
 ## Fullscreen
 

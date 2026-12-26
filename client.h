@@ -7,6 +7,9 @@ inline QStringList clientArgs(const QString &provider, const QString &id) {
     static const QRegularExpression numeric(R"(\A[0-9]{1,16}\z)");
     static const QRegularExpression word(R"(\A[A-Za-z0-9_-]{1,128}\z)");
     static const QRegularExpression dotted(R"(\A[A-Za-z0-9_.-]{1,128}\z)");
+    // Games the player added to Steam have a 32-bit ID with the top bit set. Steam starts them by a longer one.
+    if (provider == "Steam" && numeric.match(id).hasMatch() && id.toULongLong() >= 1ULL << 31)
+        return {"steam://rungameid/" + QString::number(id.toULongLong() << 32 | 0x02000000)};
     if (provider == "Steam" && numeric.match(id).hasMatch())
         return {"-applaunch", id};
     if (provider == "Lutris" && numeric.match(id).hasMatch())

@@ -154,6 +154,31 @@ class Poster : public QWidget {
         }
     }
 };
+// Marks a game whose Linux build is installed.
+static void penguin(QPainter &p, QRectF r) {
+    p.save();
+    p.setRenderHint(QPainter::Antialiasing);
+    rounded(p, r, r.width() * .3, QColor(14, 18, 25, 230));
+    p.translate(r.topLeft());
+    p.scale(r.width() / 28., r.height() / 28.);
+    p.setPen(Qt::NoPen);
+    p.setBrush(QColor("#ffb52e"));
+    p.drawEllipse(QRectF(6.6, 21.2, 7, 3.6));
+    p.drawEllipse(QRectF(14.4, 21.2, 7, 3.6));
+    p.setBrush(QColor("#3b4654"));
+    p.drawEllipse(QRectF(6.2, 10.5, 15.6, 13));
+    p.drawEllipse(QRectF(8.7, 3.2, 10.6, 11.5));
+    p.setBrush(Qt::white);
+    p.drawEllipse(QRectF(8.8, 12.4, 10.4, 10.4));
+    p.drawEllipse(QRectF(10.2, 6.2, 3.7, 4.4));
+    p.drawEllipse(QRectF(14.1, 6.2, 3.7, 4.4));
+    p.setBrush(QColor("#10151b"));
+    p.drawEllipse(QRectF(11.8, 7.7, 1.8, 2.1));
+    p.drawEllipse(QRectF(14.4, 7.7, 1.8, 2.1));
+    p.setBrush(QColor("#ffb52e"));
+    p.drawPolygon(QPolygonF{{11.3, 10.4}, {16.7, 10.4}, {14, 13.4}});
+    p.restore();
+}
 static const char *dragType = "application/x-mirrors-game";
 class PrefixHeader : public QPushButton {
   public:
@@ -182,7 +207,7 @@ class PrefixHeader : public QPushButton {
 class Tile : public QWidget {
   public:
     Str b, id, title, subtitle, badge, origin;
-    bool delegated=false, movable=false;
+    bool delegated=false, movable=false, native=false;
     QPixmap art;
     bool current = false, hover = false, active = false, dragging = false;
     QPoint start;
@@ -207,6 +232,7 @@ class Tile : public QWidget {
             p.setPen(Qt::white);
             p.drawText(QRect(208-w,41,w,23),Qt::AlignCenter,origin);
         }
+        if (native) penguin(p, QRectF(22, 150, 28, 28));
         if (!badge.isEmpty()) {
             fontAt(p, 11, 750);
             auto w = p.fontMetrics().horizontalAdvance(badge) + 20;

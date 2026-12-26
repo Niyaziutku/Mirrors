@@ -8,10 +8,10 @@ A Proton game launcher for Linux. Open a Windows EXE and Mirrors gives it its ow
 
 ## What it does
 
-- **Proton without the setup.** Download GE-Proton, UMU-Proton, CachyOS or Valve Experimental builds from Settings and choose one per game. Older versions are kept.
+- **Proton without the setup.** Download GE-Proton, UMU-Proton, CachyOS or Valve Experimental builds from Settings, or use the ones Steam installed, and choose one per game. Older versions are kept.
 - **One prefix per game, or a shared one.** Drop a card onto another prefix to run a game together with its mod manager or tools.
-- **One library.** Press **Refresh** to find installed games from Steam, Heroic (Epic, GOG, Amazon) and Lutris, plus programs inside your Wine prefixes. Covers are added automatically.
-- **Steam prefixes too.** Drop one Steam game onto another to run it in that game's prefix. [How it works](docs/english.md#steam-prefixes)
+- **One library.** Press **Refresh** to find installed games from Steam, Heroic (Epic, GOG, Amazon) and Lutris, plus programs you added to Steam and programs inside your Wine prefixes. Covers are added automatically, and a penguin marks Linux versions.
+- **Steam prefixes too.** They are listed like your own. Drop a game onto a prefix, or pick another Proton, and it starts that way from Mirrors. Your Steam settings are never changed. [How it works](docs/english.md#steam-prefixes)
 - **Emulators.** Folders for 17 systems, from NES to Switch, open in the emulator you have installed. [Supported systems](docs/linux-systems.md)
 - **Fullscreen mode** for keyboard or controller, with themes and sounds.
 - **Game translation** with the optional [Diyalog plugin](#translate-a-game). Pick two languages, press Translate.
@@ -38,7 +38,7 @@ sudo pacman -Syu --needed qt6-base qt6-svg qt6-wayland kglobalaccel kglobalaccel
 **2. Install Mirrors.**
 
 ```bash
-curl -fL https://github.com/Niyaziutku/Mirrors/releases/download/v1.7.1/Mirrors-1.7.1-CachyOS-x86_64.tar.gz | tar xz && bash Mirrors-1.7.1-CachyOS-x86_64/install.sh --no-default
+curl -fL https://github.com/Niyaziutku/Mirrors/releases/download/v1.7.2/Mirrors-1.7.2-CachyOS-x86_64.tar.gz | tar xz && bash Mirrors-1.7.2-CachyOS-x86_64/install.sh --no-default
 ```
 
 Open Mirrors from the application menu, or run `~/.Mirrors/bin/mirrors`. Leave out `--no-default` if double-clicking an EXE should open Mirrors.

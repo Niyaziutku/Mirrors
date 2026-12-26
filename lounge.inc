@@ -92,7 +92,7 @@ void paintLounge(QPainter &p) {
         write(60, 92, 940, 38, sourceName(selectedId), skin.fg, 800);
         write(60, 148, 1090, 21,
               sources.contains(selectedId) ? sources[selectedId].toObject()["source"].toString() : boxes.value(item.box).runner + "   ·   " + timeLabel(item.seconds) +
-                  (jobs.contains(item.id) ? t("  ·  Çalışıyor", "  ·  Running") : ""),
+                  (jobs.contains(selectedId) ? t("  ·  Çalışıyor", "  ·  Running") : ""),
               skin.active);
     }
     for (int i = first; i < qMin(int(shelf.size()), first + (skin.grid ? 8 : 5)); ++i) {
@@ -133,6 +133,7 @@ void paintLounge(QPainter &p) {
         rounded(p,QRect(r.right()-stampWidth-15,r.y()+16,stampWidth,27),8,QColor(10,12,22,225));
         p.setPen(Qt::white);
         p.drawText(QRect(r.right()-stampWidth-15,r.y()+16,stampWidth,27),Qt::AlignCenter,stamp);
+        if (isNative(id)) penguin(p, QRectF(r.x() + 16, r.y() + 16, 30, 30));
         write(r.x() + 15, r.bottom() - 45, r.width() - 30, 20, title, skin.fg, 750);
         if (focus) {
             p.setPen(QPen(skin.active, 5));

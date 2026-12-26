@@ -304,7 +304,7 @@ void move(Str id, Str b) {
         text += t("\nEXE’ye özel başlatma seçenekleri korunacak.", "\nEXE overrides will be preserved.");
     if (!confirm(t("Prefix değiştir", "Move to prefix"), text, t("Taşı", "Move")) || !moveGame(id, b))
         return;
-    if (members(g.box).isEmpty() &&
+    if (members(g.box).isEmpty() && steamUsers(g.box).isEmpty() &&
         confirm("Mirrors",
                 t("Eski prefix boşaldı. Çöpe taşınsın mı? Kayıtları geri yükleyebilirsin.",
                   "The old prefix is empty. Move it to trash? Its data can be restored."),
@@ -329,7 +329,7 @@ void chooseBox(Str id) {
     menu.exec(QCursor::pos());
 }
 bool canPurge(const Str &b) const {
-    if (!boxes.contains(b) || !validId(b) || busy(b) || stopping.contains(b)) return false;
+    if (!boxes.contains(b) || !validId(b) || busy(b) || stopping.contains(b) || !steamUsers(b).isEmpty()) return false;
     for (const auto &g:games)
         if (g.box==b || inside(QDir::cleanPath(g.file),pref(b))) return false;
     return true;
@@ -439,6 +439,10 @@ void emptyAction(Str b) {
     if (!boxes.contains(b) || busy(b) || !members(b).isEmpty())
         return;
     if (!boxes[b].trash) {
+        if (auto users = steamUsers(b); !users.isEmpty()) {
+            note(t("Bu prefixi %1 kullanıyor. Önce onun prefixini değiştir.", "%1 uses this prefix. Change its prefix first.").arg(users.join(", ")));
+            return;
+        }
         boxes[b].trash = true;
         selected.clear();
         commit();
@@ -475,7 +479,7 @@ void removeGame(Str id) {
         error(t("Önce prefixi durdur.", "Stop the prefix first."));
         return;
     }
-    const bool shared = members(b).size() > 1;
+    const bool shared = members(b).size() > 1 || !steamUsers(b).isEmpty();
     const Str copy = translatedCopy(g);
     Str folder = copy.isEmpty() ? appFolder(g) : copy;
     bool internal = inside(g.file, pref(b));
@@ -589,7 +593,7 @@ void removeGame(Str id) {
     games.remove(id);
     QFile::remove(coverFile(id));
     chosen.remove(b);
-    if (members(b).isEmpty()) {
+    if (members(b).isEmpty() && steamUsers(b).isEmpty()) {
         boxes[b].trash = true;
         if (dp->isChecked() && !purge(b))
             error(t("Prefix silinemedi, çöpte tutuluyor.", "Prefix retained in trash."));

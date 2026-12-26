@@ -15,7 +15,7 @@ static QByteArray metadata(const Str &path) {
     return f.read(16 * 1024 * 1024);
 }
 QMap<Str, QStringList> detectedTools;
-void rememberTitle(J &next, Str provider, Str id, Str title, bool flatpak) {
+void rememberTitle(J &next, Str provider, Str id, Str title, bool flatpak, bool native = false) {
     auto args = clientArgs(provider, id);
     if (args.isEmpty())
         return;
@@ -26,6 +26,11 @@ void rememberTitle(J &next, Str provider, Str id, Str title, bool flatpak) {
         title = provider + " " + id;
     next[key] = J{
         {"source", provider}, {"target", id}, {"name", title.simplified().left(120)}, {"flatpak", flatpak}};
+    if (native) {
+        auto row = next[key].toObject();
+        row["native"] = true;
+        next[key] = row;
+    }
 }
 void readSteam(J &next, Str base, bool flatpak) {
     Str apps = base + "/steamapps";
@@ -55,7 +60,8 @@ void readSteam(J &next, Str base, bool flatpak) {
             if (title.startsWith("Proton ") || title.startsWith("Steam Linux Runtime") ||
                 title.startsWith("Steamworks Common Redistributables"))
                 continue;
-            rememberTitle(next, "Steam", id, title, flatpak);
+            // Whether the Linux build is installed comes from the scan. Keep the last answer until then.
+            rememberTitle(next, "Steam", id, title, flatpak, sources.value(sourceKey("Steam", id)).toObject()["native"].toBool());
         }
         auto &tools = detectedTools["Steam"];
         tools << QDir(dir.filePath("common")).entryList({"Proton*"}, QDir::Dirs | QDir::NoSymLinks);
@@ -69,7 +75,7 @@ void readGog(J &next, Str base, bool flatpak) {
         // Heroic keeps GOG titles elsewhere. The install folder is a readable fallback.
         auto title = obj["title"].toString();
         if (title.isEmpty()) title = QFileInfo(QDir::cleanPath(obj["install_path"].toString())).fileName();
-        rememberTitle(next, "GOG", obj["appName"].toVariant().toString(), title, flatpak);
+        rememberTitle(next, "GOG", obj["appName"].toVariant().toString(), title, flatpak, obj["platform"] == "linux");
     }
 }
 void readEpic(J &next, Str base, bool flatpak) {
@@ -103,7 +109,7 @@ void discoverClients() {
     }
     for (auto it = sources.constBegin(); it != sources.constEnd(); ++it) {
         auto provider = it.value().toObject()["source"].toString();
-        if (provider != "Steam" && provider != "Epic" && provider != "GOG")
+        if ((provider != "Steam" || addedToSteam(it.value().toObject()["target"].toString())) && provider != "Epic" && provider != "GOG")
             next[it.key()] = it.value();
     }
     sources = next;
@@ -161,6 +167,7 @@ void playTitle(Str id) {
         else error(t("Dosya bulunamadı veya wine kurulu değil.", "File missing or wine is not installed."));
         return;
     }
+    if (!steamRun(id).isEmpty()) { launchSteam(id); return; }
     if (!delegate(row))
         error(t("İstemci bulunamadı veya oyun kimliği geçersiz. İstemcide oturum açıp listeyi yenile.",
                 "Client missing or invalid game ID. Sign in through the client and refresh."));

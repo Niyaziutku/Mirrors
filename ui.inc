@@ -392,10 +392,10 @@ void keyPressEvent(QKeyEvent *e) override {
         navigate(1);
         break;
     case Qt::Key_Up:
-        navigate(boxes.contains(selected) ? -1 : -cols);
+        navigate(boxes.contains(selected) || headed(selected) ? -1 : -cols);
         break;
     case Qt::Key_Down:
-        navigate(boxes.contains(selected) ? 1 : cols);
+        navigate(boxes.contains(selected) || headed(selected) ? 1 : cols);
         break;
     case Qt::Key_Return:
     case Qt::Key_Enter:
@@ -572,7 +572,6 @@ void refresh() {
         if (match)
             shown << b.id;
     }
-    countShared();
     if(!trash && !hiddenView)for(auto id:sources.keys())
         if(matches(id) && searchKey(sourceName(id)).contains(needle)) shown<<id;
     libraryBtn->setChecked(pages->currentIndex()==0 && !trash && !hiddenView);
@@ -588,8 +587,11 @@ void refresh() {
     std::sort(shown.begin(), shown.end(), [&](auto a, auto b) {
         if (sources.contains(a) != sources.contains(b)) return boxes.contains(a);
         if (sources.contains(a)) {
-            if (sharedPrefix(a) != sharedPrefix(b)) return sharedPrefix(a);
-            if (sharedPrefix(a) && steamPrefix(a) != steamPrefix(b)) return steamPrefix(a) < steamPrefix(b);
+            if (headed(a) != headed(b)) return headed(a);
+            if (headed(a) && steamPrefix(a) != steamPrefix(b)) {
+                int order = prefixTitle(steamPrefix(a)).localeAwareCompare(prefixTitle(steamPrefix(b)));
+                return order ? order < 0 : steamPrefix(a) < steamPrefix(b);
+            }
         }
         if (sortBy == 0 && recent[a] != recent[b])
             return recent[a] > recent[b];
@@ -653,7 +655,7 @@ void refresh() {
         });
         auto receive = [this,b](Str id) {
             QTimer::singleShot(0, this, [this,id,b]{
-                if (sources.contains(id)) note(t("Steam oyununu başka bir Steam oyununun üstüne bırak.","Drop a Steam game onto another Steam game."));
+                if (sources.contains(id)) shareSteam(id,"box:"+b);
                 else move(id,b);
             });
         };

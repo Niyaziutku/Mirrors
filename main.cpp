@@ -269,7 +269,47 @@ class Hub : public QWidget {
             if (QFileInfo(d.filePath(n + "/proton")).isExecutable() &&
                 canonical(d.filePath(n)) == d.filePath(n))
                 l << n;
-        return l;
+        return l + steamRunners().keys();
+    }
+    // Protons installed by Steam are used in place, never copied or changed.
+    mutable QMap<Str, Str> steamTools;
+    mutable QElapsedTimer steamToolsAge;
+    QMap<Str, Str> steamRunners() const {
+        if (steamToolsAge.isValid() && steamToolsAge.elapsed() < 5000) return steamTools;
+        steamToolsAge.start();
+        steamTools.clear();
+        if (testing && !qEnvironmentVariableIsSet("MIRRORS_STEAM_UI")) return steamTools;
+        QStringList homes, tools;
+        for (auto dir : {"/.local/share/Steam", "/.steam/steam"})
+            if (auto base = canonical(QDir::homePath() + dir); !base.isEmpty() && !homes.contains(base)) homes << base;
+        for (auto &base : homes) {
+            QStringList apps{base + "/steamapps"};
+            static const QRegularExpression path(R"v("path"\s+"(/[^"\r\n]+)")v");
+            auto found = path.globalMatch(QString::fromUtf8(metadata(apps[0] + "/libraryfolders.vdf")));
+            while (found.hasNext()) apps << found.next().captured(1) + "/steamapps";
+            for (auto &folder : apps)
+                for (auto &n : QDir(folder + "/common").entryList({"Proton*"}, QDir::Dirs)) tools << folder + "/common/" + n;
+            for (auto &n : QDir(base + "/compatibilitytools.d").entryList(QDir::Dirs | QDir::NoDotAndDotDot))
+                tools << base + "/compatibilitytools.d/" + n;
+        }
+        if (!testing)
+            for (auto &n : QDir("/usr/share/steam/compatibilitytools.d").entryList(QDir::Dirs | QDir::NoDotAndDotDot))
+                tools << "/usr/share/steam/compatibilitytools.d/" + n;
+        QSet<Str> seen;
+        for (auto &tool : tools) {
+            auto real = canonical(tool);
+            if (real.isEmpty() || seen.contains(real) || inside(real, root) || !QFileInfo(real + "/proton").isExecutable()) continue;
+            seen.insert(real);
+            auto name = "Steam · " + QFileInfo(tool).fileName();
+            if (steamTools.contains(name)) name += " · 2";
+            steamTools.insert(name, real);
+        }
+        return steamTools;
+    }
+    Str runnerPath(Str name) const {
+        auto local = root + "/runners/" + name;
+        if (steamRunners().contains(name)) return steamRunners()[name];
+        return !name.isEmpty() && runners().contains(name) ? local : Str();
     }
     Str standard() const {
         auto r = runners();

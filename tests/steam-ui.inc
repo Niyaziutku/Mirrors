@@ -1,4 +1,4 @@
-// Scan, drag one Steam game onto another, go back, add a Wine program. Uses the real clients.py on a fake home.
+// Scan, run one Steam game in the prefix of another, go back, add a Wine program. Uses the real clients.py on a fake home.
 if (qEnvironmentVariableIsSet("MIRRORS_STEAM_UI")) {
     auto wait = [&h](std::function<bool()> ready, const char *what) {
         QElapsedTimer clock;
@@ -9,6 +9,7 @@ if (qEnvironmentVariableIsSet("MIRRORS_STEAM_UI")) {
         }
     };
     auto shot = [&h](Str name) {
+        h.message->hide();
         for (int i = 0; i < 5; ++i) QApplication::processEvents();
         h.grab().save(root + "/" + name + ".png");
     };
@@ -34,13 +35,45 @@ if (qEnvironmentVariableIsSet("MIRRORS_STEAM_UI")) {
     h.scanLaunchers(true);
     wait([&] { return offered && !h.scanning; }, "scan");
     auto key = [&h](const char *id) { return h.sourceKey("Steam", id); };
-    if (h.sources.size() != 6 || h.steamPrefix(key("10")) != "10" || (h.artFor(key("10")).isNull() && !qEnvironmentVariableIsSet("SHOT_PLAIN"))) qFatal("Scan result %d", int(h.sources.size()));
+    if (h.sources.size() != 8 || h.steamPrefix(key("10")) != "10" || (h.artFor(key("10")).isNull() && !qEnvironmentVariableIsSet("SHOT_PLAIN"))) qFatal("Scan result %d", int(h.sources.size()));
     // A second scan must not offer the same programs again, and must keep the chosen one.
     h.scanLaunchers(true);
     wait([&] { return !h.scanning; }, "second scan");
-    if (h.sources.size() != 6 || QApplication::activeModalWidget()) qFatal("Repeated scan");
+    if (h.sources.size() != 8 || QApplication::activeModalWidget()) qFatal("Repeated scan");
     h.refresh();
     shot("steam");
+    // Linux builds: penguin, own filter, no prefix header. The rest looks like Mirrors' own prefixes.
+    const Str tool = key("3000000001"), script = key("3000000002");
+    if (h.sourceName(tool) != "Pixel Editor" || h.isNative(tool) || !h.isNative(script) || !h.isNative(key("30")) || h.isNative(key("10")))
+        qFatal("Linux versions");
+    if (!h.headed(key("10")) || h.headed(key("30")) || h.headed(tool) || !dynamic_cast<PrefixHeader *>(h.anchors[key("10")].data())) qFatal("Prefix headers");
+    if (h.oldSteam.size() != 1 || h.prefixTitle("50") != "Old Kingdom") qFatal("Prefix of a removed game");
+    auto oldPrefixes = [&h] {
+        for (auto b : h.findChildren<QPushButton *>()) if (b->property("part") == "oldPrefixes" && b->isVisibleTo(&h)) return b;
+        qFatal("Old prefix section");
+    };
+    oldPrefixes()->click();
+    shot("steam-old");
+    oldPrefixes()->click();
+    h.changeFilter(h.filterIds.indexOf("linux"));
+    if (h.shown.size() != 3 || !h.shown.contains(script)) qFatal("Linux filter %d", int(h.shown.size()));
+    int birds = 0;
+    for (auto w : h.tiles) birds += static_cast<Tile *>(w)->native;
+    if (birds != 3) qFatal("Penguins");
+    shot("steam-linux");
+    h.changeFilter(0);
+    static_cast<QPushButton *>(h.anchors[key("10")].data())->click();
+    if (h.selected != key("10") || !dynamic_cast<Tile *>(h.anchors[key("10")].data())) qFatal("Open prefix");
+    h.selected.clear();
+    h.refresh();
+    const Str experimental = "Steam · Proton - Experimental", hotfix = "Steam · Proton Hotfix";
+    if (!h.runners().contains(experimental) || !h.runners().contains(hotfix) || h.runnerPath(hotfix).isEmpty() ||
+        h.standard() != "GE-Proton10-1") qFatal("Steam Protons");
+    auto played = [&](Str id) {
+        h.playTitle(id);
+        if (!h.jobs.contains(id)) qFatal("Direct launch");
+        wait([&] { return h.jobs.isEmpty() && !h.scanning; }, "game end");
+    };
     auto drop = [&](Str from, Str onto, bool accept, bool asks) {
         QTimer answer;
         bool asked = false;
@@ -66,39 +99,38 @@ if (qEnvironmentVariableIsSet("MIRRORS_STEAM_UI")) {
     };
     drop(key("10"), key("20"), false, true);
     if (!h.workers.isEmpty() || h.steamPrefix(key("10")) != "10") qFatal("Cancelled drop");
-    drop(key("10"), key("30"), true, false); // never ran with Proton
+    drop(key("10"), key("30"), true, false); // a Linux game has no prefix
     if (h.steamPrefix(key("10")) != "10") qFatal("Missing prefix accepted");
     drop(h.games.firstKey(), key("20"), true, false); // a Mirrors game cannot enter Steam's prefix
+    drop(key("30"), key("20"), true, true);           // explains the Linux version, then opens Steam
+    if (!h.steamRun(key("30")).isEmpty()) qFatal("Linux game moved");
     drop(key("10"), key("20"), true, true);
-    wait([&] { return h.steamPrefix(key("10")) == "20" && !h.scanning; }, "shared prefix");
-    if (!h.sharedPrefix(key("10")) || !h.sharedPrefix(key("20")) || h.sharedPrefix(key("40"))) qFatal("Grouping");
-    if (h.shown.indexOf(key("10")) < 0 || qAbs(h.shown.indexOf(key("10")) - h.shown.indexOf(key("20"))) != 1) qFatal("Group order");
+    if (h.steamPrefix(key("10")) != "20" || h.steamChoice(key("10")) != "10") qFatal("Chosen prefix");
+    if (h.anchors[key("10")] != h.anchors[key("20")]) qFatal("Grouping");
     h.selected = key("10");
     h.refresh();
     shot("steam-shared");
-    QTimer::singleShot(40, &h, [] {
-        auto d = QApplication::activeModalWidget();
-        auto edit = d->findChild<QLineEdit *>("steamOptions");
-        if (!edit->text().contains("STEAM_COMPAT_DATA_PATH")) qFatal("Steam options");
-        edit->setText("DXVK_HUD=fps " + edit->text());
-        d->grab().save(root + "/steam-options.png");
-        d->findChild<QPushButton *>("primary")->click();
-    });
-    h.steamOptions(key("10"));
-    wait([&] { return h.steamApp(key("10"))["options"].toString().startsWith("DXVK_HUD=fps") && !h.scanning; }, "options");
-    if (h.steamPrefix(key("10")) != "20") qFatal("Options lost the prefix");
-    drop(key("10"), key("10"), true, false);
-    QTimer::singleShot(60, &h, [] {
-        auto box = qobject_cast<QMessageBox *>(QApplication::activeModalWidget());
-        for (auto b : box->buttons()) if (box->buttonRole(b) == QMessageBox::AcceptRole) { b->click(); return; }
-    });
-    h.shareSteam(key("10"), "10");
-    wait([&] { return h.steamPrefix(key("10")) == "10" && !h.scanning; }, "own prefix");
-    if (h.steamApp(key("10"))["options"] != "DXVK_HUD=fps %command%" || !h.sharedNow.isEmpty()) qFatal("Own prefix options");
+    played(key("10"));
+    h.setSteamRun(key("10"), "proton", hotfix);
+    if (h.steamProton(key("10")) != hotfix) qFatal("Chosen Proton");
+    played(key("10"));
+    // A Mirrors prefix works as well, and is protected while a Steam game uses it.
+    auto box = h.games.first().box;
+    drop(key("10"), box, true, true);
+    if (h.steamFolder(key("10")) != pref(box) || h.canPurge(box) || h.steamUsers(box) != QStringList{"Hollow Skies"}) qFatal("Mirrors prefix");
+    played(key("10"));
+    h.setSteamRun(key("10"), "proton", {});
+    h.shareSteam(key("10"), "10"); // as in Steam, nothing to confirm
+    if (!h.steamRun(key("10")).isEmpty() || !h.settings["steamRuns"].toObject().isEmpty() || !h.headed(key("10"))) qFatal("Back to Steam");
+    h.playTitle(key("10"));
+    if (!h.jobs.isEmpty()) qFatal("Steam starts its own games");
+    QThread::msleep(300);
+    h.playTitle(tool);
+    QThread::msleep(300);
     for (auto id : h.sources.keys()) if (h.category(id) == "Wine") { h.playTitle(id); h.forgetSource(id); }
     h.scanLaunchers(true);
     wait([&] { return !h.scanning; }, "last scan");
-    if (h.sources.size() != 5 || QApplication::activeModalWidget()) qFatal("Forgotten program returned");
+    if (h.sources.size() != 7 || QApplication::activeModalWidget()) qFatal("Forgotten program returned");
     auto game = h.games.firstKey();
     QTimer::singleShot(40, &h, [] {
         auto d = QApplication::activeModalWidget();
@@ -110,7 +142,7 @@ if (qEnvironmentVariableIsSet("MIRRORS_STEAM_UI")) {
     });
     h.launchEditor(game);
     h.settings["lang"] = 0;
-    fprintf(stderr, "PASS Steam cards, covers, drag to share, cancel, refusals, options, own prefix and Wine programs\n");
+    fprintf(stderr, "PASS Steam prefixes, added programs, Linux filter, chosen prefix and Proton, refusals, back to Steam and Wine programs\n");
     h.close();
     return;
 }

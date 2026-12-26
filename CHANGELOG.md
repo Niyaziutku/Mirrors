@@ -1,5 +1,13 @@
 # Mirrors
 
+## v1.7.2 · Linux
+- Mirrors artık Steam ayarlarına hiç yazmaz. Seçtiğin prefix ve Proton yalnızca oyunu Mirrors’tan açarken verilir. Mirrors never writes to Steam any more. Your prefix and Proton choice only applies when started from Mirrors.
+- Steam prefixleri Mirrors prefixleri gibi listelenir. Oyunu kaldırılmış olanlar en altta ayrı durur. Steam prefixes are listed like those of Mirrors, with leftovers of removed games in their own section.
+- Steam’e elle eklenen oyunlar kütüphanede görünür. Games you added to Steam yourself appear in the library.
+- Her Steam oyununda Proton seç. Steam oyunu bir Mirrors prefixinde de açılabilir. Choose Proton for every Steam game, or run it in a Mirrors prefix.
+- Steam’in kurduğu Proton sürümleri (Experimental, Hotfix ve diğerleri) kopyalanmadan kullanılır. Protons installed by Steam can be used without copying them.
+- Linux sürümü kurulu oyunlarda penguen ve Linux filtresi. A penguin and a Linux filter for games installed as their Linux version.
+
 ## v1.7.1 · Linux
 - Kurulum bitince Mirrors kurulan oyunu bulup önerir, en olası EXE işaretli gelir. Kısayollara, kurulu program kaydına ve C: dışındaki klasörlere de bakar. After a setup, Mirrors finds the installed game and suggests it with the most likely EXE ticked, also outside C:.
 - Aynı kurulum yeniden açılırsa tekrar sorar. Bir şey bulunamazsa bunu söyler. A repeated setup asks again, and an empty result is reported.
