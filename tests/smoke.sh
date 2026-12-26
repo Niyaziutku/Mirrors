@@ -12,7 +12,7 @@ chmod 700 "$XDG_RUNTIME_DIR"
 unset MIRRORS_CLIENT_TEST MIRRORS_FIXTURE MIRRORS_CATALOG MIRRORS_LIVE DBUS_SESSION_BUS_ADDRESS
 cmake -S . -B "$work/build" -G Ninja -DMIRRORS_TEST=ON -DCMAKE_BUILD_TYPE=Debug
 cmake --build "$work/build"
-cp "$work/build/mirrors" worker.py clients.py friend.py mirrors.svg "$work/app/bin/"
+cp "$work/build/mirrors" worker.py clients.py installed.py friend.py mirrors.svg "$work/app/bin/"
 mkdir -p "$work/app/runners/GE-Proton10-1"
 ln -s /usr/bin/true "$work/app/runners/GE-Proton10-1/proton"
 cp -R themes "$work/app/"
@@ -29,7 +29,7 @@ if [[ -n ${MIRRORS_SHOTS:-} ]]; then cp "$work/app/"{library,library-en,library-
 test -s "$work/app/library.json"
 echo "PASS library smoke"
 # Independent tests run together. Every one must pass.
-suite=(worker clients update plugin game_text packs online_translation languages packages friend)
+suite=(worker clients installed update plugin game_text packs online_translation languages packages friend)
 declare -A running
 for name in "${suite[@]}"; do
     python3 -IB "tests/$name.py" > "$work/$name.log" 2>&1 &
@@ -44,3 +44,4 @@ done
 python3 -I tests/profiles.py "$work/build/mirrors"
 python3 -I tests/sources.py "$work/build/mirrors"
 python3 -I tests/steam_ui.py "$work/build/mirrors"
+python3 -I tests/install_ui.py "$work/build/mirrors"

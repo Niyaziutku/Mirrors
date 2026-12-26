@@ -10,7 +10,7 @@ Mirrors is a standalone Proton launcher for CachyOS x86-64 and KDE Plasma 6. Ope
 
 ## Install from source
 
-This builds **v1.7.0**. The [prebuilt release](../README.md#install) needs no compiler.
+This builds **v1.7.1**. The [prebuilt release](../README.md#install) needs no compiler.
 
 Use a Plasma 6 session with systemd user services, the CachyOS and multilib repositories, and Vulkan drivers for your GPU including 32-bit support where needed. The first command also updates your system. Review the package transaction before accepting it.
 
@@ -18,7 +18,7 @@ Use a Plasma 6 session with systemd user services, the CachyOS and multilib repo
 sudo pacman -Syu --needed base-devel git cmake ninja qt6-base qt6-svg qt6-wayland \
   kglobalaccel kglobalacceld kservice sdl3 python umu-launcher proton-cachyos-slr \
   libarchive rsync desktop-file-utils xdg-utils xorg-xwayland bubblewrap lib32-gcc-libs
-git clone --depth 1 --branch v1.7.0 https://github.com/Niyaziutku/Mirrors.git
+git clone --depth 1 --branch v1.7.1 https://github.com/Niyaziutku/Mirrors.git
 cd Mirrors
 bash install.sh --no-default
 ~/.Mirrors/bin/mirrors
@@ -30,7 +30,7 @@ If Mirrors is already installed, the installer updates it and keeps your library
 
 ## Play
 
-- Drop a game onto the window to add it without launching. Open a setup EXE to run it, install to C: and select the installed application afterwards. Use **+ EXE** if discovery misses it.
+- Drop a game onto the window to add it without launching. Open a setup EXE to run it. When every window of the setup is closed, Mirrors looks at new shortcuts, the uninstall list and new files, also outside C:, and suggests the game with the most likely EXE ticked. If you skipped it, right-click the card → **Find installed programs**. Use **Add EXE** if the search misses it.
 - Drag one card onto another prefix header to share a prefix. External EXEs stay in place. A dedicated application folder inside a prefix can move, but registry entries and scattered saves do not merge. **Stop** affects every active program in that prefix.
 - Open **Settings → Proton** to pick the default for new prefixes. Existing cards have their own prefix settings. Import installed Valve Stable, Hotfix or Experimental copies, fetch Experimental through anonymous SteamCMD, or browse GE-Proton, UMU-Proton and CachyOS builds. Valve Proton 9.0 needs a local copy. UMU-Proton 9.0 is a community build.
 - Use **Meta+Alt+M** while Mirrors is running to toggle the library. Game shortcuts, accent colors and SDL 3 controller navigation are available. Missing covers are looked up in the Steam store by game title, or by folder name for files such as `Launcher.exe`. Steam games use the picture Steam already keeps on disk. Turn this off in Settings if titles should not be sent.

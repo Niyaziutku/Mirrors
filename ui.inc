@@ -321,6 +321,7 @@ void context(Str b, Str id) {
         }
         m.addAction(t("Prefix ayarları", "Prefix settings"), [=, this] { editBox(b); });
         m.addAction(t("EXE ekle", "Add EXE"), [=, this] { chooseFile(b); });
+        m.addAction(t("Kurulu programları bul", "Find installed programs"), [=, this] { detect(b, true); })->setEnabled(!busy(b));
         auto hideAction=m.addAction(ico("hidden"), boxes.value(b).hidden ?
             t("Kütüphanede göster","Show in library") : t("Prefixi gizle","Hide prefix"),
             [this,b]{toggleHidden(b);});

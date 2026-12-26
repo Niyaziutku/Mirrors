@@ -38,7 +38,7 @@ sudo pacman -Syu --needed qt6-base qt6-svg qt6-wayland kglobalaccel kglobalaccel
 **2. Mirrors’ı kur.**
 
 ```bash
-curl -fL https://github.com/Niyaziutku/Mirrors/releases/download/v1.7.0/Mirrors-1.7.0-CachyOS-x86_64.tar.gz | tar xz && bash Mirrors-1.7.0-CachyOS-x86_64/install.sh --no-default
+curl -fL https://github.com/Niyaziutku/Mirrors/releases/download/v1.7.1/Mirrors-1.7.1-CachyOS-x86_64.tar.gz | tar xz && bash Mirrors-1.7.1-CachyOS-x86_64/install.sh --no-default
 ```
 
 Uygulama menüsünden Mirrors’ı aç veya `~/.Mirrors/bin/mirrors` çalıştır. EXE’lere çift tıklayınca Mirrors açılsın istersen `--no-default` kısmını çıkar.
@@ -70,7 +70,7 @@ Sonraki güncellemelerde aynı klasörde `git pull` ve `bash install.sh` yeterli
 ## İlk oyun
 
 1. EXE’yi pencereye bırak veya Dolphin’de sağ tıklayıp Mirrors ile aç.
-2. Prefixi seç ve **Oyna**’ya bas. Kurulum dosyasıysa oyunu C: sürücüsüne kur, Mirrors listelediğinde kurulan oyunu seç.
+2. Prefixi seç ve **Oyna**’ya bas. Kurulum dosyasıysa kurulumu bitir, Mirrors kurulan oyunu bulup sana önerir.
 3. Oyun sorun çıkarırsa **Prefix ayarları** altında başka bir Proton sürümünü veya **Başlatma seçenekleri** içindeki bir şablonu dene.
 
 **F11** tam ekranı açar. **Meta+Alt+M** kütüphaneyi gösterir veya gizler. Bir prefixi gizlemek için sağ tıkla.

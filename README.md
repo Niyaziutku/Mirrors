@@ -38,7 +38,7 @@ sudo pacman -Syu --needed qt6-base qt6-svg qt6-wayland kglobalaccel kglobalaccel
 **2. Install Mirrors.**
 
 ```bash
-curl -fL https://github.com/Niyaziutku/Mirrors/releases/download/v1.7.0/Mirrors-1.7.0-CachyOS-x86_64.tar.gz | tar xz && bash Mirrors-1.7.0-CachyOS-x86_64/install.sh --no-default
+curl -fL https://github.com/Niyaziutku/Mirrors/releases/download/v1.7.1/Mirrors-1.7.1-CachyOS-x86_64.tar.gz | tar xz && bash Mirrors-1.7.1-CachyOS-x86_64/install.sh --no-default
 ```
 
 Open Mirrors from the application menu, or run `~/.Mirrors/bin/mirrors`. Leave out `--no-default` if double-clicking an EXE should open Mirrors.
@@ -70,7 +70,7 @@ Later, `git pull` and `bash install.sh` in the same folder build and install the
 ## First game
 
 1. Drop an EXE onto the window, or right-click it in Dolphin and open it with Mirrors.
-2. Select the prefix and press **Play**. For a setup program, install to C: and pick the installed game when Mirrors lists it.
+2. Select the prefix and press **Play**. For a setup program, just finish the installation. Mirrors then finds the installed game and suggests it.
 3. If a game misbehaves, try another Proton build under **Prefix settings**, or a template under **Launch options**.
 
 **F11** opens fullscreen. **Meta+Alt+M** shows or hides the library. Right-click a prefix to hide it.

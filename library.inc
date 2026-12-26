@@ -118,6 +118,12 @@ void editBox(Str b) {
         d.accept();
         launch({}, b);
     }));
+    auto search = button(t("Kurulu programları bul", "Find installed programs"), [&] {
+        d.accept();
+        detect(b, true);
+    });
+    search->setEnabled(!busy(b));
+    a->addWidget(search);
     a->addWidget(button(t("EXE ekle", "Add EXE"), [&] {
         d.accept();
         chooseFile(b);

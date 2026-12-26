@@ -1,5 +1,10 @@
 # Mirrors
 
+## v1.7.1 · Linux
+- Kurulum bitince Mirrors kurulan oyunu bulup önerir, en olası EXE işaretli gelir. Kısayollara, kurulu program kaydına ve C: dışındaki klasörlere de bakar. After a setup, Mirrors finds the installed game and suggests it with the most likely EXE ticked, also outside C:.
+- Aynı kurulum yeniden açılırsa tekrar sorar. Bir şey bulunamazsa bunu söyler. A repeated setup asks again, and an empty result is reported.
+- Sağ tık → Kurulu programları bul, atlanan veya önceden kurulmuş oyunları gösterir. Right-click → Find installed programs lists skipped or older installations.
+
 ## v1.7.0 · Linux
 - Steam oyununu başka bir Steam oyununun üstüne bırak, onun prefixinde açılsın. Aynı prefixi kullananlar birlikte listelenir, tek tıkla geri alınır. Drop a Steam game onto another to run it in that prefix. Games sharing a prefix are listed together.
 - Kütüphanede Yenile düğmesi · Steam, Epic, GOG, Amazon, Lutris ve Wine prefixlerindeki programlar. Refresh button in the library for Steam, Epic, GOG, Amazon, Lutris and programs in Wine prefixes.

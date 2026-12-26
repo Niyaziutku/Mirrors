@@ -186,8 +186,6 @@ static Str t(const char *tr, const char *en) {
         {"Check the emulator executable.", {"エミュレーターを確認してください。", "Проверьте программу эмулятора."}},
         {"Scan and save", {"スキャンして保存", "Найти и сохранить"}},
         {"No matching game. Check the system, folder, core and emulator path.", {"ゲームなし。システム、フォルダー、コアを確認してください。", "Игры не найдены. Проверьте систему, папку и ядро."}},
-        {"New programs found", {"新しいアプリを検出", "Найдены новые приложения"}},
-        {"Choose which files to add to this prefix.", {"このプレフィックスに追加するファイルを選択", "Выберите файлы для префикса."}},
         {"Skip", {"スキップ", "Пропустить"}},
         {"Add", {"追加", "Добавить"}},
         {"Could not create prefix.", {"プレフィックスを作成できません。", "Не удалось создать префикс."}},
@@ -468,6 +466,15 @@ static Str t(const char *tr, const char *en) {
         {"Remove from list", {"リストから外す", "Убрать из списка"}},
         {"%1 games", {"%1 本", "Игр: %1"}},
         {"No prefix", {"プレフィックスなし", "Нет префикса"}},
+        {"Looking for installed programs…", {"インストール済みのプログラムを検索中…", "Поиск установленных программ…"}},
+        {"The search did not finish.", {"検索を完了できませんでした。", "Поиск не завершён."}},
+        {"The installed programs are already in the library.", {"インストール済みのプログラムはすでにライブラリにあります。", "Установленные программы уже в библиотеке."}},
+        {"No installed program found. Right-click the prefix → Add EXE.", {"プログラムが見つかりません。プレフィックスを右クリック → EXE を追加。", "Программа не найдена. Правый клик по префиксу → добавить EXE."}},
+        {"Installed program found", {"インストールされたプログラムが見つかりました", "Найдена установленная программа"}},
+        {"Installed programs found", {"インストールされたプログラムが見つかりました", "Найдены установленные программы"}},
+        {"The most likely one is ticked. Choose what to add to this prefix.", {"最も可能性の高いものを選択済みです。追加するものを選んでください。", "Наиболее вероятная отмечена. Выберите, что добавить в этот префикс."}},
+        {"Add and play", {"追加してプレイ", "Добавить и играть"}},
+        {"Find installed programs", {"インストール済みプログラムを探す", "Найти установленные программы"}},
     };
     auto found=labels.constFind(en);
     return Str::fromUtf8(found==labels.cend() ? en : found.value()[uiLanguage-2]);

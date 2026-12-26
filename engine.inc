@@ -1,68 +1,100 @@
 QMap<Str, QStringList> scopes;
-QMap<Str, QSet<Str>> before;
+QMap<Str, double> began;    // prefix → when its session started
+QMap<Str, QStringList> ran; // prefix → EXE files started in that session
+QSet<Str> searching;
 QSet<Str> stopping;
-QSet<Str> scan(Str b) {
-    QSet<Str> list;
-    Str drive = pref(b) + "/drive_c";
-    if (canonical(drive) != drive)
-        return list;
-    static QRegularExpression skip(
-        "(?i)(^|/"
-        ")(unins(tall)?[0-9]*|crash.*|unitycrash.*|vc_redist.*|dxsetup|redist.*|update(r)?|setup|.*"
-        "crashreport.*)\\.exe$|/(temp|_redist|installer|windows|common "
-        "files|programdata|microsoft/edge.*)/");
-    for (auto dir : QDir(drive).entryList(QDir::Dirs | QDir::NoDotAndDotDot | QDir::NoSymLinks)) {
-        if (QStringList{"windows", "ProgramData", "Program Files/Common Files"}.contains(
-                dir, Qt::CaseInsensitive))
-            continue;
-        QDirIterator it(drive + "/" + dir, {"*.exe"}, QDir::Files | QDir::NoSymLinks,
-                        QDirIterator::Subdirectories);
-        while (it.hasNext()) {
-            auto path = it.next();
-            if (!skip.match(path).hasMatch() && !path.contains("/Internet Explorer/") &&
-                !path.contains("/Windows Media Player/") && !path.contains("/Windows NT/"))
-                list.insert(path);
+// After a session, installed.py looks for what it left in the prefix. A setup always gets an answer.
+void detect(Str b, bool manual = false) {
+    if (!boxes.contains(b) || boxes[b].trash || busy(b) || closing || searching.contains(b)) return;
+    auto since = manual ? 0. : began.take(b);
+    auto files = ran.take(b);
+    if (!manual && (since <= 0 || files.isEmpty())) return;
+    searching.insert(b);
+    if (manual) note(t("Kurulu programlar aranıyor…", "Looking for installed programs…"));
+    auto p = worker(60000);
+    connect(p, &QProcess::finished, this, [=, this](int rc) {
+        searching.remove(b);
+        if (closing || p->property("cancelled").toBool() || !boxes.contains(b) || boxes[b].trash) return;
+        auto o = QJsonDocument::fromJson(p->readAllStandardOutput()).object();
+        if (rc || o.isEmpty()) {
+            if (manual) note(t("Arama tamamlanamadı.", "The search did not finish."));
+            return;
         }
-    }
-    return list;
+        offerInstalled(b, o["programs"].toArray(), manual || o["setup"].toBool());
+    });
+    connect(p, &QProcess::errorOccurred, this, [=, this](auto e) { if (e == QProcess::FailedToStart) searching.remove(b); });
+    p->setStandardErrorFile(QProcess::nullDevice());
+    p->start("/usr/bin/python3", QStringList{"-IB", root + "/bin/installed.py", pref(b), Str::number(since, 'f', 2)} + files);
 }
-void detect(Str b) {
-    if (!boxes.contains(b) || busy(b) || closing)
+// asked: the user ran a setup or pressed the button, so an empty result is worth saying.
+void offerInstalled(Str b, QJsonArray rows, bool asked) {
+    QSet<Str> have;
+    for (auto &g : games) have.insert(g.file);
+    auto seen = settings["exeSeen"].toArray();
+    QJsonArray list;
+    bool owned = false;
+    for (auto v : rows) {
+        auto file = v.toObject()["file"].toString();
+        if (have.contains(file)) owned = true;
+        else if (asked || !seen.contains(QJsonValue(file))) list.append(v);
+    }
+    if (list.isEmpty()) {
+        if (asked) note(owned ? t("Kurulu programlar zaten kütüphanede.", "The installed programs are already in the library.")
+                              : t("Kurulan program bulunamadı. Prefixe sağ tıkla → EXE ekle ile seç.",
+                                  "No installed program found. Right-click the prefix → Add EXE."));
         return;
-    auto found = scan(b) - before.take(b);
-    for (auto &g : games)
-        found.remove(g.file);
-    if (found.isEmpty() || testing)
-        return;
-    if (!isVisible())
-        front();
+    }
+    if (!isVisible()) front();
     QDialog d(this);
     d.setWindowTitle("Mirrors");
-    d.resize(585, 360);
+    d.resize(640, 380);
     auto l = vbox(&d);
-    l->addWidget(label(t("Yeni uygulamalar bulundu", "New programs found"), "h2"));
-    l->addWidget(
-        label(boxes[b].name + "  •  " +
-                  t("Bu prefixe eklenecek dosyaları seç.", "Choose which files to add to this prefix."),
-              "muted"));
-    auto list = new QListWidget;
-    l->addWidget(list);
-    auto paths = found.values();
-    paths.sort(Qt::CaseInsensitive);
-    for (auto f : paths) {
-        auto item = new QListWidgetItem(f.mid(pref(b).size() + 9), list);
-        item->setCheckState(paths.size() == 1 ? Qt::Checked : Qt::Unchecked);
-        item->setData(Qt::UserRole, f);
+    l->addWidget(label(list.size() == 1 ? t("Kurulan program bulundu", "Installed program found")
+                                        : t("Kurulan programlar bulundu", "Installed programs found"), "h2"));
+    auto text = label(boxes[b].name + "  •  " + t("En olası program işaretli. Bu prefixe eklenecekleri seç.",
+                                                  "The most likely one is ticked. Choose what to add to this prefix."), "muted");
+    text->setWordWrap(true);
+    l->addWidget(text);
+    auto view = new QListWidget;
+    view->setObjectName("installed");
+    l->addWidget(view);
+    for (auto v : list) {
+        auto file = v.toObject()["file"].toString();
+        auto drive = pref(b) + "/drive_c/";
+        auto shown = file.startsWith(drive) ? "C:/" + file.mid(drive.size()) : Str(file).replace(QDir::homePath(), "~");
+        auto item = new QListWidgetItem(titleFor(file) + "   ·   " + shown, view);
+        item->setToolTip(file);
+        item->setCheckState(view->count() == 1 ? Qt::Checked : Qt::Unchecked);
+        item->setData(Qt::UserRole, file);
     }
+    bool play = false;
     auto actions = line();
     actions->addStretch();
     actions->addWidget(button(t("Atla", "Skip"), [&] { d.reject(); }));
-    actions->addWidget(button(t("Ekle", "Add"), [&] { d.accept(); }, "primary"));
+    actions->addWidget(button(t("Ekle", "Add"), [&] { d.accept(); }));
+    auto start = button(t("Ekle ve oyna", "Add and play"), [&] { play = true; d.accept(); }, "primary");
+    actions->addWidget(start);
     l->addLayout(actions);
-    if (d.exec() == QDialog::Accepted && boxes.contains(b))
-        for (int i = 0; i < list->count(); ++i)
-            if (list->item(i)->checkState() == Qt::Checked)
-                add(list->item(i)->data(Qt::UserRole).toString(), b, false);
+    auto ticked = [view] {
+        QStringList files;
+        for (int i = 0; i < view->count(); ++i)
+            if (view->item(i)->checkState() == Qt::Checked) files << view->item(i)->data(Qt::UserRole).toString();
+        return files;
+    };
+    auto update = [&] { start->setEnabled(ticked().size() == 1); };
+    connect(view, &QListWidget::itemChanged, &d, update);
+    update();
+    bool accepted = d.exec() == QDialog::Accepted;
+    for (auto v : list) {
+        auto file = v.toObject()["file"];
+        if (!seen.contains(file)) seen.append(file);
+    }
+    while (seen.size() > 2000) seen.removeFirst();
+    settings["exeSeen"] = seen;
+    save();
+    if (!accepted || !boxes.contains(b)) return;
+    auto files = ticked();
+    for (int i = files.size(); i-- > 0;) add(files[i], b, play && files.size() == 1); // the best one ends up selected
 }
 Str makeBox(Str name, J defaults = {}) {
     LaunchPlan plan;
@@ -259,8 +291,11 @@ void launch(Str id, Str configBox = {}) {
         return;
     }
     bool shared = busy(b);
-    if (!shared)
-        before[b] = scan(b);
+    if (!shared) {
+        began[b] = QDateTime::currentMSecsSinceEpoch() / 1000. - 1;
+        ran.remove(b);
+    }
+    if (!config) ran[b] << file;
     auto proc = new QProcess(this);
     auto env = QProcessEnvironment::systemEnvironment();
     for (auto k : env.keys())
