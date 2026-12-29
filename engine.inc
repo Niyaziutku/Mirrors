@@ -243,23 +243,36 @@ void finish(Str id, int rc) {
     s.proc->deleteLater();
     if (games.contains(id))
         games[id].seconds += s.credit();
+    bool trial = trials.contains(s.sandbox);
     if (!busy(s.box)) {
         stopScopes(s.box);
         stopping.remove(s.box);
-        if (!closing)
+        if (!closing && !trial)
             QTimer::singleShot(400, this, [this, b = s.box] { detect(b); });
     }
     save();
     if (!closing) {
         if (!steamId(id).isEmpty()) scanLaunchers(false); // the first start creates a prefix
         refresh();
-        if (rc != 0 && !s.stopping) {
+        auto blocked = s.sandbox.isEmpty() || !rc ? Str() : sandboxProblem(id);
+        if (trial) {
+            QFile::remove(root + "/logs/" + id + ".log");
+            endTrial(s.sandbox, blocked);
+            return;
+        }
+        if (!s.sandbox.isEmpty()) cleanSandbox(s.sandbox);
+        if (!blocked.isEmpty()) {
+            front();
+            note(blocked);
+        } else if (rc != 0 && !s.stopping) {
             front();
             auto why = steamProblem(id);
             note(!why.isEmpty() ? why : t("Çalıştırma hatası. Günlük: ", "Launch error. Log: ") + root + "/logs/" + id + ".log");
         }
-    } else if (jobs.isEmpty())
-        QTimer::singleShot(0, this, &QWidget::close);
+    } else {
+        if (!s.sandbox.isEmpty()) cleanSandbox(s.sandbox);
+        if (jobs.isEmpty()) QTimer::singleShot(0, this, &QWidget::close);
+    }
 }
 static QProcessEnvironment cleanEnvironment() {
     auto env = QProcessEnvironment::systemEnvironment();
@@ -303,7 +316,8 @@ void launch(Str id, Str configBox = {}) {
     }
     Str file = config ? Str("winecfg") : games[id].file;
     bool steamHere = std::any_of(jobs.cbegin(), jobs.cend(), [&](auto &j) { return j.box == b && j.unit.startsWith("mirrors-steam-"); });
-    if (busy(b) && (members(b).size() == 1 || steamHere)) {
+    auto closed = sandboxFor(b);
+    if (busy(b) && (members(b).size() == 1 || steamHere || !closed.isEmpty())) {
         note(t("Önce açık işlemi durdur.", "Stop the active session first."));
         return;
     }
@@ -341,6 +355,23 @@ void launch(Str id, Str configBox = {}) {
         env.insert("UMU_CONTAINER_NSENTER", "1");
     for (auto it = plan.vars.cbegin(); it != plan.vars.cend(); ++it)
         env.insert(it.key(), it.value());
+    if (!closed.isEmpty()) {
+        if (!config) games[id].last = QDateTime::currentMSecsSinceEpoch();
+        auto session = uid(), folder = programFolder(file), here = QFileInfo(file).absolutePath();
+        bool within = config || inside(file, pref(b));
+        auto share = within ? Str() : folder.isEmpty() ? file : folder;
+        auto cwd = config ? pref(b) : plan.cwd == share || inside(plan.cwd, share) || inside(plan.cwd, pref(b)) ? plan.cwd : here;
+        closed["id"] = session;
+        closed["prefix"] = pref(b);
+        closed["proton"] = runner;
+        closed["share"] = share;
+        closed["cwd"] = cwd;
+        start(id, b, "mirrors-" + b, cleanEnvironment(), root, sandboxCommand(closed, plan, {toolPath("umu-run"), file}, !config));
+        jobs[id].sandbox = session;
+        commit();
+        note(t("Sandbox’ta açılıyor  ·  ", "Opening in a sandbox  ·  ") + (config ? "Winecfg" : games[id].name));
+        return;
+    }
     if (!config)
         games[id].last = QDateTime::currentMSecsSinceEpoch();
     start(id, b, "mirrors-" + b, env, config ? pref(b) : plan.cwd.isEmpty() ? QFileInfo(file).absolutePath() : plan.cwd,

@@ -129,6 +129,14 @@ static QIcon ico(Str name) {
     } else if (name == "layers") {
         p.drawPolygon(QPolygon({{2,8},{12,3},{22,8},{12,13}}));
         for(int y:{12,16}) { p.drawLine(2,y,12,y+5);p.drawLine(12,y+5,22,y); }
+    } else if (name == "shield") {
+        QPainterPath path;
+        path.moveTo(12,2.5);
+        path.lineTo(20,5.5);
+        path.cubicTo(20.5,14,17,19,12,21.5);
+        path.cubicTo(7,19,3.5,14,4,5.5);
+        path.closeSubpath();
+        p.drawPath(path);
     } else if (name == "plugin") {
         p.drawLine(8,3,8,9);p.drawLine(16,3,16,9);
         p.drawRoundedRect(QRectF(5,9,14,9),3,3);p.drawLine(12,18,12,22);
@@ -165,6 +173,7 @@ struct Box {
     bool trash = false;
     J defaults{};
     bool hidden = false;
+    J sandbox{}; // mode "on" or "off", net, sound. Empty follows the general setting.
 };
 struct Game {
     Str id, name, file, box, hot;
@@ -176,6 +185,7 @@ struct Session {
     Str box, unit;
     QElapsedTimer clock;
     bool stopping = false;
+    Str sandbox{};
     qint64 carry = 0; // milliseconds not yet credited as whole seconds
     qint64 credit() {
         carry += clock.restart();
@@ -225,6 +235,7 @@ class Hub : public QWidget {
         testing |= qEnvironmentVariableIsSet("MIRRORS_FIXTURE");
 #endif
         load();
+        cleanSandbox(); // left over from a crash
         base = vbox(this, 0);
         base->setSpacing(0);
         if (!testing && QSystemTrayIcon::isSystemTrayAvailable()) {
@@ -378,6 +389,7 @@ class Hub : public QWidget {
             J o = v.toObject();
             Box b{o["id"].toString(), o["name"].toString(), o["runner"].toString(), o["trash"].toBool()};
             b.hidden = o["hidden"].toBool();
+            b.sandbox = o.value("sandbox").toObject();
             b.defaults = readOptions(o.value("defaults"));
             if (!validId(b.id) || boxes.contains(b.id))
                 throw std::runtime_error("Invalid prefix");
@@ -401,7 +413,7 @@ class Hub : public QWidget {
         QJsonArray bs, gs;
         for (auto &b : boxes)
             bs.append(J{{"id", b.id}, {"name", b.name}, {"runner", b.runner}, {"trash", b.trash},
-                        {"defaults", b.defaults}, {"hidden", b.hidden}});
+                        {"defaults", b.defaults}, {"hidden", b.hidden}, {"sandbox", b.sandbox}});
         for (auto &g : games)
             gs.append(J{{"id", g.id},
                         {"name", g.name},
@@ -479,6 +491,7 @@ class Hub : public QWidget {
 #include "controls.inc"
 #include "lounge.inc"
 #include "profiles.inc"
+#include "sandbox.inc"
 #include "engine.inc"
 #include "friend.inc"
 #include "plugins.inc"

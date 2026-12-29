@@ -309,6 +309,26 @@ void settingsPanel() {
     warn->setWordWrap(true);
     cl->addWidget(warn);
     cl->addStretch();
+    auto closed = new QWidget;
+    auto sl = vbox(closed, 16);
+    tabs->addTab(closed, "Sandbox");
+    auto now = settings["sandbox"].toObject();
+    auto allClosed = check(t("Tüm Mirrors oyunlarını sandbox’ta aç", "Run all Mirrors games in a sandbox"), now["all"].toBool());
+    allClosed->setProperty("part", "sandboxAll");
+    auto net = netBox(now["net"].toBool()), sound = soundBox(now["sound"].toBool());
+    sl->addWidget(allClosed);
+    sl->addWidget(net);
+    sl->addWidget(sound);
+    for (auto c : {net, sound}) {
+        c->setEnabled(allClosed->isChecked());
+        connect(allClosed, &QCheckBox::toggled, c, &QWidget::setEnabled);
+    }
+    auto closedHint = label(sandboxHint() + "\n\n" +
+        t("Tek bir prefix için Prefix ayarları → Sandbox. Steam ve diğer istemcilerin oyunları bu ayardan etkilenmez.",
+          "For a single prefix use Prefix settings → Sandbox. Games of Steam and other clients are not affected."), "muted");
+    closedHint->setWordWrap(true);
+    sl->addWidget(closedHint);
+    sl->addStretch();
     auto actions = line();
     actions->addWidget(button(t("Mirrors klasörü", "Mirrors folder"), [] { reveal(root); }));
     actions->addStretch();
@@ -324,7 +344,8 @@ void settingsPanel() {
                          {"covers", covers->isChecked()},          {"pad", padOpt->isChecked()}, {"wiiHid", wii->isChecked()},
                          {"runtimeUpdates", updates->isChecked()}, {"default", def->currentText()},
                          {"hot", key->keySequence().toString()},   {"deleteGame", delGame->isChecked()},
-                         {"deletePrefix", delPrefix->isChecked()}};
+                         {"deletePrefix", delPrefix->isChecked()},
+                         {"sandbox", J{{"all", allClosed->isChecked()}, {"net", net->isChecked()}, {"sound", sound->isChecked()}}}};
             for (auto it = chosen.begin(); it != chosen.end(); ++it) settings[it.key()] = it.value();
             d.accept();
             save();

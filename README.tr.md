@@ -12,6 +12,7 @@ Linux için Proton oyun başlatıcısı. Bir Windows EXE’si aç, Mirrors ona a
 - **Oyun başına ayrı veya ortak prefix.** Bir kartı başka bir prefixe bırakarak oyunu mod yöneticisi ve araçlarıyla birlikte çalıştır.
 - **Tek kütüphane.** **Yenile** düğmesi Steam, Heroic (Epic, GOG, Amazon) ve Lutris’teki kurulu oyunları, Steam’e elle eklediklerini ve Wine prefixlerindeki programları bulur. Kapaklar kendiliğinden gelir, Linux sürümlerinin yanında penguen çıkar.
 - **Steam prefixleri de burada.** Kendi prefixlerin gibi listelenir. Oyunu bir prefixin üstüne bırak veya başka bir Proton seç, Mirrors’tan öyle açılsın. Steam ayarların hiç değişmez. [Nasıl çalışır](docs/guide.tr.md#steam-prefixleri)
+- **Sandbox.** Program yalnızca Proton’u ve kendi klasörünü görsün. Şüpheli bir EXE’yi tek kullanımlık sandbox’ta aç, kapanınca her şeyi silinsin. [Neyi durdurur, neyi durdurmaz](docs/guide.tr.md#sandbox)
 - **Emülatörler.** NES’ten Switch’e 17 sistemin oyun klasörleri, kurulu emülatörünle açılır. [Desteklenen sistemler](docs/linux-systems.md)
 - **Tam ekran modu.** Klavye veya kumandayla gezinme, temalar ve sesler.
 - **Oyun çevirisi.** İsteğe bağlı [Diyalog eklentisiyle](#oyun-çevirisi). İki dili seç, Çevir’e bas.
@@ -32,13 +33,13 @@ Mirrors **CachyOS x86-64 ve KDE Plasma 6** için hazırlanır. Ekran kartının 
 ```bash
 sudo pacman -Syu --needed qt6-base qt6-svg qt6-wayland kglobalaccel kglobalacceld \
   kservice sdl3 python umu-launcher proton-cachyos-slr libarchive rsync \
-  desktop-file-utils xdg-utils xorg-xwayland bubblewrap lib32-gcc-libs
+  desktop-file-utils xdg-utils xorg-xwayland bubblewrap gamescope lib32-gcc-libs
 ```
 
 **2. Mirrors’ı kur.**
 
 ```bash
-curl -fL https://github.com/Niyaziutku/Mirrors/releases/download/v1.7.2/Mirrors-1.7.2-CachyOS-x86_64.tar.gz | tar xz && bash Mirrors-1.7.2-CachyOS-x86_64/install.sh --no-default
+curl -fL https://github.com/Niyaziutku/Mirrors/releases/download/v1.7.5/Mirrors-1.7.5-CachyOS-x86_64.tar.gz | tar xz && bash Mirrors-1.7.5-CachyOS-x86_64/install.sh --no-default
 ```
 
 Uygulama menüsünden Mirrors’ı aç veya `~/.Mirrors/bin/mirrors` çalıştır. EXE’lere çift tıklayınca Mirrors açılsın istersen `--no-default` kısmını çıkar.
@@ -103,7 +104,7 @@ Herkeste Mirrors 1.6.1 veya üstü gerekir. Modemde UPnP yoksa veya internet sa�
 
 ## Bilmekte fayda var
 
-- Prefix bir güvenlik yalıtımı değildir. Yalnızca güvendiğin programları çalıştır.
+- Prefix tek başına dosyalarını korumaz, [sandbox](docs/guide.tr.md#sandbox) korur. Sanal makine değildir: Linux çekirdeğindeki veya ekran kartı sürücüsündeki bir açığı kullanan zararlı yine dışarı çıkabilir.
 - Oyun, donanım ve hile koruması uyumluluğu Proton’a bağlıdır.
 - PS4 emülasyonu deneyseldir. PS5 desteği ve Windows sürümü yoktur.
 - Mirrors oyun, BIOS, firmware veya anahtar içermez.

@@ -9,7 +9,7 @@ CachyOS x86-64, Plasma 6, systemd kullanıcı oturumu, multilib, GPU için Vulka
 ```bash
 sudo pacman -Syu --needed base-devel git cmake ninja qt6-base qt6-svg qt6-wayland \
   kglobalaccel kglobalacceld kservice sdl3 python umu-launcher proton-cachyos-slr \
-  libarchive rsync desktop-file-utils xdg-utils xorg-xwayland bubblewrap lib32-gcc-libs
+  libarchive rsync desktop-file-utils xdg-utils xorg-xwayland bubblewrap gamescope lib32-gcc-libs
 ```
 
 [Hazır sürümü kur veya güncelle](../README.tr.md#kurulum). `--no-default` EXE tercihini korur. İlk açılış UMU indirmesi gerektirebilir. Kurucu birkaç GB boş alan ve sistemde CachyOS Proton ister. Mirrors zaten kuruluysa günceller, kütüphaneni ve prefixlerini korur.
@@ -52,7 +52,7 @@ Prefix başlığına veya bir karta sağ tıklayıp **Prefixi gizle** seç. Ayn�
 
 ## Dosyalar ve gizlilik
 
-Çalışma alanı ~/.Mirrors içindedir. bin uygulamayı, runners bağımsız Proton kopyalarını, data/umu çalışma ortamını, prefixes oyun ortamlarını, logs her uygulamanın son günlüğünü, art kapakları ve library.json kütüphane kayıtlarını tutar. KDE menü girdisi, dosya ilişkilendirmesi ve global kısayollar masaüstünün standart konumlarındadır. Pacman üzerinden CachyOS paket bilgisi okunur. Sistem paketleri değiştirilmez. Oyun exe dosyaları ve çalışma dizinleri uygulamaların normal dosya erişimine açıktır. Ayrı prefix bir güvenlik sınırı sağlamaz.
+Çalışma alanı ~/.Mirrors içindedir. bin uygulamayı, runners bağımsız Proton kopyalarını, data/umu çalışma ortamını, prefixes oyun ortamlarını, logs her uygulamanın son günlüğünü, art kapakları ve library.json kütüphane kayıtlarını tutar. KDE menü girdisi, dosya ilişkilendirmesi ve global kısayollar masaüstünün standart konumlarındadır. Pacman üzerinden CachyOS paket bilgisi okunur. Sistem paketleri değiştirilmez. Oyun exe dosyaları ve çalışma dizinleri uygulamaların normal dosya erişimine açıktır. Ayrı prefix bir güvenlik sınırı sağlamaz, bunun için [sandbox](#sandbox) var.
 
 ## Başlatma seçenekleri
 
@@ -82,6 +82,26 @@ Steam prefixleri, Steam’e elle eklediğin programlarınki dahil, Mirrors’ın
 - En alttaki **Oyunu kaldırılmış Steam prefixleri**, Steam’in geride bıraktıklarını gösterir. Tıklayınca klasörü açılır. Mirrors bunları silmez.
 - Flatpak Steam’de prefix ve Proton yalnızca Steam’den seçilebilir.
 - 1.7.0 ve 1.7.1 ortak prefixi Steam’in başlatma seçeneklerine yazıyordu. Kullandıysan **Steam özellikleri** içinden `STEAM_COMPAT_DATA_PATH=…` bölümünü sil.
+
+## Sandbox
+
+Sandbox’taki program Proton’u, prefixini ve kendi klasörünü görür. Ev klasörün, diğer diskler, diğer programlar, masaüstün ve pano onun için yoktur. Kendi gamescope penceresinde çalışır, bu yüzden diğer pencereleri ve orada bastığın tuşları göremez.
+
+- **Tek kullanımlık** · Sol menüden **Sandbox**’ı aç ve EXE’yi seç, veya oyuna sağ tıkla → **Tek kullanımlık sandbox’ta aç**. Kapanınca kurduğu ve değiştirdiği her şey silinir, asıl dosyalar değişmez. Klasöründe dosya bıraktıysa saklamak isteyip istemediğin sorulur. Bağlantılar (link) kopyalanmaz. Mirrors çökerse program da kapanır.
+- **Tek prefix** · **Prefix ayarları → Sandbox**. Oyunun kayıtları prefixinin içinde kalır. Kapatırken onay istenir, çünkü program bundan sonra dosyalarını görebilir.
+- **Tüm Mirrors oyunları** · **Ayarlar → Sandbox**. Bir prefix yine de kendi seçimini kullanabilir.
+
+İnternet ve ses varsayılan olarak kapalıdır. İnternet açıkken program yerel ağına ve bu bilgisayardaki servislere de ulaşır, Linux 6.12 veya yenisi gerekir. Ses açıkken mikrofonu da duyabilir.
+
+Sınırlar:
+
+- Sanal makine değildir. Linux çekirdeğindeki veya ekran kartı sürücüsündeki bir açığı kullanan zararlı dışarı çıkabilir. Ciddi zararlılar için ayrı bilgisayar kullan.
+- Kullanıcı adın klasör yollarında görünür.
+- gamescope yoksa program diğer pencereleri ve bastığın tuşları görebilir. Mirrors uyarır. `sudo pacman -S gamescope` ile kur.
+- Ev klasörü veya İndirilenler gibi kişisel dosya içerebilecek klasörler açılmaz. Program o zaman yalnızca EXE’sini görür, yanına yazdığı dosyalar kaybolur.
+- Aynı prefixin iki programı sandbox’ta aynı anda çalışamaz. Hile korumalı ve çevrim içi oyunlar çalışmayabilir.
+- Steam ve diğer istemcilerin oyunları etkilenmez. Steam oyunu sandbox’lı bir prefixi kullanamaz.
+- Valve Proton burada da kurulu bir Steam ister. Diğerleri istemez.
 
 ## Tam ekran
 

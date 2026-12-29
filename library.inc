@@ -70,6 +70,10 @@ void editGame(Str id) {
         "primary"));
     d.exec();
 }
+Str leavingSandbox() const {
+    return t("Bundan sonra program sandbox dışında açılacak ve dosyalarını görebilecek. Güvenmiyorsan yapma.",
+             "From now on the program runs outside the sandbox and can see your files. Do not do this if you do not trust it.");
+}
 void editBox(Str b) {
     if (!boxes.contains(b))
         return;
@@ -104,6 +108,33 @@ void editBox(Str b) {
     custom->setObjectName("prefixLaunch");
     custom->setEnabled(!busy(b));
     l->addWidget(custom);
+
+    auto closed = new QComboBox;
+    closed->setProperty("part", "sandboxMode");
+    closed->addItem(t("Genel ayar", "General setting") + "  ·  " + (settings["sandbox"].toObject()["all"].toBool() ? t("Açık", "On") : t("Kapalı", "Off")), "");
+    closed->addItem(t("Açık", "On"), "on");
+    closed->addItem(t("Kapalı", "Off"), "off");
+    closed->setCurrentIndex(qMax(0, closed->findData(boxes[b].sandbox["mode"].toString())));
+    auto net = netBox(boxes[b].sandbox["net"].toBool()), sound = soundBox(boxes[b].sandbox["sound"].toBool());
+    auto open = line();
+    open->addWidget(net);
+    open->addWidget(sound);
+    open->addStretch();
+    auto closedHint = label(sandboxHint(), "muted");
+    closedHint->setWordWrap(true);
+    l->addWidget(label("Sandbox"));
+    l->addWidget(closed);
+    l->addLayout(open);
+    l->addWidget(closedHint);
+    auto showClosed = [=] {
+        bool on = closed->currentData() == "on";
+        net->setVisible(on);
+        sound->setVisible(on);
+        closedHint->setVisible(on);
+    };
+    connect(closed, &QComboBox::currentIndexChanged, &d, showClosed);
+    showClosed();
+    for (QWidget *w : {static_cast<QWidget *>(closed), static_cast<QWidget *>(net), static_cast<QWidget *>(sound)}) w->setEnabled(!busy(b));
 
     auto hidePrefix=check(t("Prefixi gizle","Hide prefix"),boxes[b].hidden);
     hidePrefix->setObjectName("hidePrefix");
@@ -144,6 +175,14 @@ void editBox(Str b) {
                     return;
                 }
                 boxes[b].defaults = defaults;
+                bool before = sandboxed(b);
+                auto mode = closed->currentData().toString();
+                boxes[b].sandbox = mode == "on" ? J{{"mode", mode}, {"net", net->isChecked()}, {"sound", sound->isChecked()}}
+                                 : mode.isEmpty() ? J{} : J{{"mode", mode}};
+                if (before && !sandboxed(b) && !confirm("Sandbox", leavingSandbox(), t("Kapat", "Turn off"))) {
+                    boxes[b] = prior;
+                    return;
+                }
             }
             boxes[b].name = name->text().simplified();
             boxes[b].hidden = hidePrefix->isChecked();
@@ -300,6 +339,8 @@ void move(Str id, Str b) {
         text +=
             t("EXE yerinde kalacak. Bundan sonra hedef prefixin ayarlarını ve Proton sürümünü kullanacak.",
               "The EXE stays in place and will use the target prefix and Proton version.");
+    if (sandboxed(g.box) && !sandboxed(b))
+        text += "\n\n" + leavingSandbox();
     if (!g.launchOptions.isEmpty())
         text += t("\nEXE’ye özel başlatma seçenekleri korunacak.", "\nEXE overrides will be preserved.");
     if (!confirm(t("Prefix değiştir", "Move to prefix"), text, t("Taşı", "Move")) || !moveGame(id, b))

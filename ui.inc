@@ -218,6 +218,7 @@ void build() {
     item(systemsBtn,"gamepad",true);
     item(modsBtn,"layers",true);
     item(button(t("Arkadaşla Oyna","Play with a friend"),[this]{playTogether();},"tab"),"people");
+    item(button("Sandbox",[this]{tryProgram();},"tab"),"shield");
     item(button(t("Kaynaklar","Sources"),[this]{sourcePanel();},"tab"),"sources");
     item(button(t("Eklentiler","Plugins"),[this]{pluginsPanel();},"tab"),"plugin");
     rail->addStretch();
@@ -316,6 +317,7 @@ void context(Str b, Str id) {
                 t("Oyunu çevir","Translate game"),[this,id,undo]{
                     if(undo) undoTranslation(id); else translateGame(id);
                 })->setEnabled(!busy(b));
+            m.addAction(t("Tek kullanımlık sandbox’ta aç", "Open in a throwaway sandbox"), [=, this] { tryProgram(games.value(id).file, b); })->setEnabled(!busy(b));
             m.addAction(t("Düzenle ve kapak", "Edit and artwork"), [=, this] { editGame(id); });
             m.addAction(t("Başka prefixe taşı", "Move to prefix"), [=, this] { chooseBox(id); });
         }
@@ -640,6 +642,7 @@ void refresh() {
             const auto status=folderStatus(prefixState(b));
             if (!status.isEmpty()) title=status+"   ·   "+title;
         }
+        if (sandboxed(b)) title += "     ·     Sandbox";
         if (!boxes[b].runner.isEmpty()) title += "     ·     " + boxes[b].runner;
         if (busy(b)) title += t("     ●  Çalışıyor", "     ●  Running");
         header->setText((expanded ? Str("▾    ") : Str("▸    ")) + "PREFIX     /     " +

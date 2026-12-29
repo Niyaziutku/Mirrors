@@ -10,15 +10,15 @@ Mirrors is a standalone Proton launcher for CachyOS x86-64 and KDE Plasma 6. Ope
 
 ## Install from source
 
-This builds **v1.7.2**. The [prebuilt release](../README.md#install) needs no compiler.
+This builds **v1.7.5**. The [prebuilt release](../README.md#install) needs no compiler.
 
 Use a Plasma 6 session with systemd user services, the CachyOS and multilib repositories, and Vulkan drivers for your GPU including 32-bit support where needed. The first command also updates your system. Review the package transaction before accepting it.
 
 ```bash
 sudo pacman -Syu --needed base-devel git cmake ninja qt6-base qt6-svg qt6-wayland \
   kglobalaccel kglobalacceld kservice sdl3 python umu-launcher proton-cachyos-slr \
-  libarchive rsync desktop-file-utils xdg-utils xorg-xwayland bubblewrap lib32-gcc-libs
-git clone --depth 1 --branch v1.7.2 https://github.com/Niyaziutku/Mirrors.git
+  libarchive rsync desktop-file-utils xdg-utils xorg-xwayland bubblewrap gamescope lib32-gcc-libs
+git clone --depth 1 --branch v1.7.5 https://github.com/Niyaziutku/Mirrors.git
 cd Mirrors
 bash install.sh --no-default
 ~/.Mirrors/bin/mirrors
@@ -49,7 +49,7 @@ Right-click a header or card and choose **Hide prefix**, or use **Prefix setting
 
 ## Limits
 
-A prefix does not restrict access to your files. Only run software you trust. Back up saves before switching Proton builds or deleting prefixes. Deleting a prefix permanently removes its contents. Playtime can include launcher time. No cloud backup, built-in app updater or universal anti-cheat compatibility. Physical controller support and a broad range of commercial games have yet to be tested.
+A prefix does not restrict access to your files, the [sandbox](#sandbox) does. Back up saves before switching Proton builds or deleting prefixes. Deleting a prefix permanently removes its contents. Playtime can include launcher time. No cloud backup, built-in app updater or universal anti-cheat compatibility. Physical controller support and a broad range of commercial games have yet to be tested.
 
 Logs live in `~/.Mirrors/logs`. Remove private paths before filing an [issue](https://github.com/Niyaziutku/Mirrors/issues). The previous EXE handler is recorded in `~/.Mirrors/config/previous-mime.txt`.
 
@@ -79,6 +79,26 @@ Steam prefixes are listed like the ones of Mirrors, including those of programs 
 - **Steam prefixes of removed games** at the end lists what Steam left behind. Click one to open its folder. Mirrors does not delete them.
 - With Flatpak Steam, prefix and Proton can only be chosen in Steam.
 - Versions 1.7.0 and 1.7.1 wrote the shared prefix into Steam’s launch options. If you used that, remove `STEAM_COMPAT_DATA_PATH=…` under **Steam properties**.
+
+## Sandbox
+
+A sandboxed program sees Proton, its prefix and its own folder. Your home folder, other disks, other programs, the desktop and its clipboard do not exist for it. It runs in a gamescope window of its own, so it cannot see other windows or your key presses there.
+
+- **Throwaway** · Open **Sandbox** in the sidebar and choose the EXE, or right-click a game → **Open in a throwaway sandbox**. Everything it installs or changes is deleted when it closes, and the original files do not change. If it left files in its folder, Mirrors asks whether to keep them. Links are never copied. If Mirrors crashes, the program is stopped too.
+- **One prefix** · **Prefix settings → Sandbox**. The game keeps its saves inside its prefix. Turning it off asks first, because the program can see your files from then on.
+- **All Mirrors games** · **Settings → Sandbox**. A prefix can still have its own choice.
+
+Internet and sound are off by default. With internet on, the program also reaches your local network and services on this computer, and Linux 6.12 or newer is needed. With sound on, it can also hear the microphone.
+
+Limits:
+
+- It is not a virtual machine. Malware that uses a flaw in the Linux kernel or the graphics driver can get out. Use a separate computer for serious malware.
+- Your user name is visible in the folder paths.
+- Without gamescope the program can see other windows and key presses. Mirrors warns you. Install it with `sudo pacman -S gamescope`.
+- Folders that may hold personal files, such as your home folder or Downloads, are not shared. The program then sees only its EXE, and files it writes next to it are lost.
+- Two programs of one prefix cannot run at the same time in a sandbox. Anti-cheat and online games may not work.
+- Games of Steam and other clients are not affected, and a Steam game cannot use a sandboxed prefix.
+- Valve Proton needs an installed Steam here as well. The others do not.
 
 ## Fullscreen
 

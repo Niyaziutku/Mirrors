@@ -371,6 +371,11 @@ void launchSteam(Str key) {
         error(t("Seçilen prefix artık yok. Prefix değiştir ile yenisini seç.", "The chosen prefix is gone. Pick another with Change prefix."));
         return;
     }
+    if (!box.isEmpty() && sandboxed(box)) {
+        error(t("Bu prefix sandbox’ta açılıyor, Steam oyunu Steam’e ulaşamaz. Başka bir prefix seç.",
+                "This prefix runs in a sandbox, where a Steam game cannot reach Steam. Choose another prefix."));
+        return;
+    }
     if (!box.isEmpty() && busy(box)) {
         note(t("Önce açık işlemi durdur.", "Stop the active session first."));
         return;

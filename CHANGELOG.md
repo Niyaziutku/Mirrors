@@ -1,5 +1,11 @@
 # Mirrors
 
+## v1.7.5 · Linux
+- Sandbox · Program yalnızca Proton’u, prefixini ve kendi klasörünü görür. Dosyaların, diğer diskler, pencereler ve programlar gizli kalır. Sandbox, where a program sees only Proton, its prefix and its own folder.
+- Tek kullanımlık sandbox · Güvenmediğin EXE’yi aç, kapanınca her şeyi silinsin. İstersen bıraktığı dosyaları sakla. Throwaway sandbox for a program you do not trust. Everything is deleted when it closes, and you can keep the files it made.
+- Tek prefix için veya Ayarlar’dan tüm Mirrors oyunları için açılır. İnternet ve ses varsayılan olarak kapalı. Available per prefix or for all Mirrors games, with internet and sound off by default.
+- Sanal makine değildir, çekirdek veya ekran kartı sürücüsü açığını kullanan zararlıyı durdurmaz. Not a virtual machine, a kernel or driver flaw can still be used to get out.
+
 ## v1.7.2 · Linux
 - Mirrors artık Steam ayarlarına hiç yazmaz. Seçtiğin prefix ve Proton yalnızca oyunu Mirrors’tan açarken verilir. Mirrors never writes to Steam any more. Your prefix and Proton choice only applies when started from Mirrors.
 - Steam prefixleri Mirrors prefixleri gibi listelenir. Oyunu kaldırılmış olanlar en altta ayrı durur. Steam prefixes are listed like those of Mirrors, with leftovers of removed games in their own section.
