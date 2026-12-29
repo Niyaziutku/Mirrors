@@ -101,7 +101,36 @@ if (qEnvironmentVariableIsSet("MIRRORS_SANDBOX_UI")) {
     settle();
     if (!h.message->text().contains(t("program açılmadı", "was not opened"))) qFatal("Sandbox failure hidden: %s", qPrintable(h.message->text()));
     if (h.games.size() != before || h.boxes.size() != 1) qFatal("Throwaway program entered the library");
-    fprintf(stderr, "PASS sandbox per prefix and for all, leaving asks, throwaway programs, left files, failures and cleanup\n");
+    // Sandboxes of one's own: several programs side by side, none in the library, and all gone in the end.
+    h.sandboxBtn->click();
+    h.grab().save(root + "/sandbox-empty.png");
+    if (!h.shown.isEmpty()) qFatal("An ordinary prefix among the sandboxes");
+    later([&](QDialog *d) { d->findChild<QPushButton *>("primary")->click(); });
+    h.newSandbox();
+    auto mine = h.selected;
+    if (!h.made(mine) || !h.sandboxed(mine) || h.sandboxTarget() != mine) qFatal("New sandbox");
+    auto first = h.add(home + "/Games/Lantern/Binaries/Win64/Lantern.exe", h.sandboxTarget(), false);
+    auto second = h.add(home + "/Downloads/Crack.exe", h.sandboxTarget(), false);
+    if (first == game || h.games[game].box != box || h.games[first].box != mine || h.members(mine).size() != 2) qFatal("Adding took the program out of its prefix");
+    h.launch(first);
+    h.launch(second);
+    if (!h.jobs.contains(h.deskJob(mine))) qFatal("Desktop");
+    until([&] { return h.jobs.size() == 1; }, "programs started");
+    h.refresh();
+    h.grab().save(root + "/sandbox-page.png");
+    auto late = home + "/Downloads/Broken.exe";
+    h.launch(h.add(late, mine, false));
+    if (h.jobs.size() != 1 || !h.message->text().contains(t("sonra eklendi", "was added after"))) qFatal("Late program");
+    h.libraryBtn->click();
+    if (h.shown != QStringList{box} || h.add(h.games[game].file, {}, false) != game || h.sandboxView) qFatal("Sandbox in the library");
+    QDir().mkpath(pref(mine) + "/locked/inner");
+    ::chmod(QFile::encodeName(pref(mine) + "/locked").constData(), 0);
+    later([](QDialog *ask) { for (auto b : static_cast<QMessageBox *>(ask)->buttons()) if (b->text() == t("Yok et", "Destroy")) { b->click(); return; } qFatal("Destroy"); });
+    h.destroy(mine);
+    until([&] { return !h.boxes.contains(mine); }, "destroyed");
+    settle();
+    if (h.games.size() != before || h.boxes.size() != 1 || QFileInfo::exists(pref(mine)) || !QFileInfo::exists(late)) qFatal("Not destroyed");
+    fprintf(stderr, "PASS sandbox per prefix and for all, leaving asks, throwaway programs, own sandboxes with several programs, destroying, left files, failures and cleanup\n");
     h.close();
     return;
 }

@@ -2,22 +2,26 @@
 """Runs one Windows program in a closed box: it sees its prefix, its own folder and Proton, and nothing else.
 
 Usage: sandbox.py run JSON -- COMMAND...      start COMMAND inside
+       sandbox.py join ID JSON -- COMMAND...  start another program in an open box
        sandbox.py made ID                     list what a throwaway program wrote in its folder
        sandbox.py keep ID FOLDER              copy those files out
        sandbox.py clean [ID]                  remove finished sessions
 """
 import ctypes
 import fcntl
+import hashlib
 import json
 import os
 from pathlib import Path
 import re
 import shutil
 import signal
+import socket
 import stat
 import struct
 import subprocess
 import sys
+import threading
 import time
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -119,6 +123,16 @@ def shareable(path):
     return real
 
 
+def solid(folder, *parts):
+    """A real folder below a trusted one. The last program may have left a link here that leads out of the box."""
+    for part in parts:
+        folder = folder/part
+        if folder.is_symlink() or folder.exists() and not folder.is_dir():
+            folder.unlink()
+        folder.mkdir(mode=0o700, exist_ok=True)
+    return folder
+
+
 def scope():
     """No connection to abstract sockets outside, such as the desktop's X server, and no signals to other programs."""
     libc = ctypes.CDLL(None, use_errno=True)
@@ -140,7 +154,7 @@ def joysticks():
     return [f for f in found if os.access(f, os.R_OK)]
 
 
-def box(spec, command):
+def box(spec, command, door):
     """The bwrap command line. Everything not named here does not exist inside."""
     here = session(spec['id'])
     throwaway = spec.get('throwaway', False)
@@ -196,36 +210,88 @@ def box(spec, command):
         (here/(name+'-work')).mkdir()
         return ['--overlay-src', str(source), '--overlay', str(here/name), str(here/(name+'-work')), str(source)]
     prefix = Path(spec['prefix'])
-    if throwaway:
-        (here/'home').mkdir()
-        args += ['--bind', str(here/'home'), HOME]
-    else:
-        (prefix/'mirrors-home').mkdir(exist_ok=True)
-        args += ['--bind', str(prefix/'mirrors-home'), HOME]
-    # Valve's Proton stops at an assertion without this library. It holds no account data, and Steam itself is out of reach.
-    for sdk in ('sdk64', 'sdk32'):
-        library = Path.home()/'.steam'/sdk/'steamclient.so'
-        if library.is_file():
-            args += ['--ro-bind', str(library.resolve()), f'{HOME}/.steam/{sdk}/steamclient.so']
+    if spec.get('share'):
+        path = shareable(spec['share'])
+        if path.is_dir():
+            args += writable(path, 'files') if prefix not in path.parents else []
+        elif throwaway:  # only the program itself, in an otherwise empty folder
+            (here/'files').mkdir(exist_ok=True)
+            args += ['--bind', str(here/'files'), str(path.parent), '--ro-bind', str(path), str(path)]
+        else:
+            args += ['--ro-bind', str(path), str(path)]
+    # The programs of a sandbox the user made: what they change next to themselves stays in the sandbox, not in the real folder.
+    shares = {shareable(p) for p in spec.get('shares', [])}
+    for path in sorted(p for p in shares if not any(q in p.parents for q in (prefix, *shares))):
+        if path.is_dir():
+            name = f'{path.name} {hashlib.sha256(str(path).encode()).hexdigest()[:6]}'
+            layer, work = solid(prefix, 'mirrors-files', name), solid(here, 'shares-work', name)
+            args += ['--overlay-src', str(path), '--overlay', str(layer), str(work), str(path)]
+        else:
+            args += ['--ro-bind', str(path), str(path)]
     # Proton and its runtime write locks and temporary files next to themselves. They land in the session, never in the real copy.
     for name, source in (('umu', str(ROOT/'data/umu')), ('proton', spec['proton'])):
         (here/name).mkdir()
         (here/(name+'-work')).mkdir()
         args += ['--overlay-src', source, '--overlay', str(here/name), str(here/(name+'-work')), source]
     args += ['--bind', str(prefix), str(prefix)] if here in prefix.parents else writable(prefix, 'prefix-files')
-    if spec.get('share'):
-        path = shareable(spec['share'])
-        if path.is_dir():
-            args += writable(path, 'files') if prefix not in path.parents else []
-        else:  # only the program itself, in an otherwise empty folder
-            (here/'files').mkdir(exist_ok=True)
-            args += ['--bind', str(here/'files'), str(path.parent), '--ro-bind', str(path), str(path)]
+    if throwaway:
+        (here/'home').mkdir()
+        home = here/'home'
+    else:
+        home = solid(prefix, 'mirrors-home')
+        # Covered inside, so that no program can swap these folders for links that the next start would follow.
+        for name in ('mirrors-home', 'mirrors-files'):
+            solid(prefix, name)
+            args += ['--tmpfs', str(prefix/name)]
+    solid(home, '.steam')
+    (here/'steam').mkdir()
+    args += ['--bind', str(home), HOME, '--bind', str(here/'steam'), HOME+'/.steam']
+    # Valve's Proton stops at an assertion without this library. It holds no account data, and Steam itself is out of reach.
+    for sdk in ('sdk64', 'sdk32'):
+        library = Path.home()/'.steam'/sdk/'steamclient.so'
+        if library.is_file():
+            args += ['--ro-bind', str(library.resolve()), f'{HOME}/.steam/{sdk}/steamclient.so']
     if 'PROTON_LOG_DIR' in env:
         env['PROTON_LOG_DIR'] = HOME
     args += ['--chdir', spec['cwd']]
     for key, value in env.items():
         args += ['--setenv', key, value]
-    return ['/usr/bin/bwrap', *args, '--', *command]
+    return ['/usr/bin/bwrap', *args, '--', '/usr/bin/python3', '-I', '-c', ROOM, str(door), *command]
+
+
+# Runs inside. It starts the first program and then every other one it is told to, and ends with the last.
+ROOM = '''
+import json, os, socket, subprocess, sys, threading
+door = socket.socket(fileno=int(sys.argv[1]))
+door.set_inheritable(False)
+lock, left, first = threading.Lock(), 1, 0
+def finished(number, code):
+    global left, first
+    with lock:
+        left -= 1
+        if number == 0: first = code
+        try: door.sendall(f"{number} {code}\\n".encode())
+        except OSError: pass
+        if not left: os._exit(first if 0 <= first < 256 else 128-first)
+def wait(number, child):
+    finished(number, child.wait())
+def launch(number, command, **more):
+    try: child = subprocess.Popen(command, stdin=subprocess.DEVNULL, **more)
+    except OSError as e:
+        print(e, file=sys.stderr, flush=True)
+        return finished(number, 127)
+    threading.Thread(target=wait, args=(number, child)).start()
+def orders():
+    for line in door.makefile():
+        order = json.loads(line)
+        with lock:
+            global left
+            left += 1
+        launch(order["number"], order["command"], cwd=order["cwd"], env=dict(os.environ, **order["vars"]))
+threading.Thread(target=orders, daemon=True).start()
+launch(0, sys.argv[2:])
+threading.Event().wait()
+'''
 
 
 PULSE = '''context.properties = { log.level = 0 }
@@ -296,6 +362,9 @@ def run(spec, command):
         outer = [] if spec.get('direct') else ['/usr/bin/bwrap', '--dev-bind', '/', '/', '--unshare-ipc', '--die-with-parent',
                                                '--perms', '1777', '--tmpfs', '/tmp/.X11-unix', *desktop, '--',
                                                *(spec.get('gamescope') or ['/usr/bin/gamescope']), '--']
+        if spec.get('desktop') and not spec.get('direct') and os.environ.get('WAYLAND_DISPLAY'):
+            outer = outer[:outer.index('--')+1]
+            inner[3:] = ['desktop', spec['id'], spec['desktop']]
         code = subprocess.run([*outer, *inner], stdin=subprocess.DEVNULL, pass_fds=()).returncode
         # gamescope reports its own end, not that of the program.
         result = here/'code'
@@ -307,25 +376,105 @@ def run(spec, command):
         os.close(lock)
 
 
-def inside(ident):
+def reception(here, door):
+    """Takes orders from Mirrors, outside the box, and hands them in. Only numbers come back."""
+    waiting, lock = {}, threading.Lock()
+
+    def answers():
+        with door.makefile('rb') as lines:
+            while line := lines.readline(64):
+                if match := re.fullmatch(rb'(\d{1,9}) (-?\d{1,3})\n', line):
+                    with lock:
+                        caller = waiting.pop(int(match[1]), None)
+                    if caller:
+                        caller.sendall(match[2])
+                        caller.close()
+
+    def orders():
+        for number in range(1, 1 << 30):
+            caller = desk.accept()[0]
+            order = json.loads(caller.makefile().readline())
+            with lock:
+                waiting[number] = caller
+            door.sendall((json.dumps(dict(order, number=number))+'\n').encode())
+    os.chdir(here)  # the path of a socket is limited to about a hundred characters
+    desk = socket.socket(socket.AF_UNIX)
+    desk.bind('door')
+    desk.listen()
+    threading.Thread(target=orders, daemon=True).start()
+    last = threading.Thread(target=answers, daemon=True)
+    last.start()
+    return last
+
+
+def join(ident, spec, command):
+    here = session(ident)
+    with socket.socket(socket.AF_UNIX) as desk:
+        start = time.monotonic()
+        while True:  # the box may still be starting, or fetching the runtime
+            try:
+                os.chdir(here)
+                desk.connect('door')
+                break
+            except OSError:
+                time.sleep(.1)
+            if time.monotonic()-start > 5 and (not here.is_dir() or (fd := locked(here)) is not None and os.close(fd) is None):
+                raise Problem('session')
+        desk.sendall((json.dumps(dict(command=command, cwd=spec['cwd'], vars=spec.get('vars', {})))+'\n').encode())
+        answer = desk.makefile().read()
+    code = int(answer) if answer else 0  # the user closed the whole box
+    return code if 0 <= code < 256 else 128-code
+
+
+def inside(ident, screen=None):
     here = session(ident)
     order = json.loads((here/'spec.json').read_text())
-    command = box(order['spec'], order['command'])
+    door, far = socket.socketpair()
+    command = box(order['spec'], order['command'], far.fileno())
     if not scope() and order['spec'].get('net'):  # without internet the box has a network, and so such sockets, of its own
         raise Problem('kernel')
     # The first process inside would still show the desktop's environment in /proc, so it starts with none.
-    child = subprocess.Popen(command, stdin=subprocess.DEVNULL, env={})
+    child = subprocess.Popen(command, stdin=subprocess.DEVNULL, env={}, pass_fds=[far.fileno()])
+    far.close()
     signal.signal(signal.SIGTERM, lambda *_: child.terminate())
+    last = reception(here, door)
+    if screen:  # its window was closed
+        threading.Thread(target=lambda: (screen.wait(), child.terminate()), daemon=True).start()
     code = child.wait()
+    if screen and screen.poll() is not None:
+        code = 0
+    last.join(2)
     (here/'code').write_text(str(code if code >= 0 else 128-code))
+
+
+def desktop(ident, size):
+    """A window with a screen of its own for several programs. Proton shows no title bars inside gamescope, so this is a plain X server."""
+    ready, tell = os.pipe()
+    screen = subprocess.Popen(['/usr/bin/Xwayland', '-displayfd', str(tell), '-geometry', size, '-decorate', '-nolisten', 'local', '-nolisten', 'tcp',
+                               '-noreset'], stdin=subprocess.DEVNULL, pass_fds=[tell])
+    os.close(tell)
+    with os.fdopen(ready) as answer:
+        number = answer.readline().strip()
+    if not number.isdigit():
+        raise Problem('session')
+    os.environ['DISPLAY'] = ':'+number
+    try:
+        inside(ident, screen)
+    finally:
+        screen.terminate()
+        screen.wait(3)
 
 
 def main():
     match sys.argv[1:]:
         case ['run', spec, '--', *command] if command:
             sys.exit(run(json.loads(spec), command))
+        case ['join', ident, spec, '--', *command] if command:
+            sys.exit(join(ident, json.loads(spec), command))
         case ['inside', ident]:
             inside(ident)
+        case ['desktop', ident, size]:
+            desktop(ident, size)
         case ['made', ident]:
             print(json.dumps(made(ident)))
         case ['keep', ident, target]:

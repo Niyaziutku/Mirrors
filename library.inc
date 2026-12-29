@@ -123,6 +123,7 @@ void editBox(Str b) {
     auto closedHint = label(sandboxHint(), "muted");
     closedHint->setWordWrap(true);
     l->addWidget(label("Sandbox"));
+    if (made(b)) closed->hide();
     l->addWidget(closed);
     l->addLayout(open);
     l->addWidget(closedHint);
@@ -139,6 +140,7 @@ void editBox(Str b) {
     auto hidePrefix=check(t("Prefixi gizle","Hide prefix"),boxes[b].hidden);
     hidePrefix->setObjectName("hidePrefix");
     l->addWidget(hidePrefix);
+    hidePrefix->setVisible(!made(b));
     auto loc = label(pref(b), "muted");
     loc->setWordWrap(true);
     loc->setTextInteractionFlags(Qt::TextSelectableByMouse);
@@ -177,7 +179,8 @@ void editBox(Str b) {
                 boxes[b].defaults = defaults;
                 bool before = sandboxed(b);
                 auto mode = closed->currentData().toString();
-                boxes[b].sandbox = mode == "on" ? J{{"mode", mode}, {"net", net->isChecked()}, {"sound", sound->isChecked()}}
+                boxes[b].sandbox = made(b) ? J{{"mode", "on"}, {"made", true}, {"net", net->isChecked()}, {"sound", sound->isChecked()}}
+                                 : mode == "on" ? J{{"mode", mode}, {"net", net->isChecked()}, {"sound", sound->isChecked()}}
                                  : mode.isEmpty() ? J{} : J{{"mode", mode}};
                 if (before && !sandboxed(b) && !confirm("Sandbox", leavingSandbox(), t("Kapat", "Turn off"))) {
                     boxes[b] = prior;
@@ -197,11 +200,13 @@ void editBox(Str b) {
     d.exec();
 }
 void chooseFile(Str b = {}) {
+    bool sandbox = sandboxView && b.isEmpty();
     auto path = QFileDialog::getOpenFileName(this, t("Uygulama ekle", "Add an application"),
-                                             b.isEmpty() ? QDir::homePath() : pref(b) + "/drive_c",
+                                             b.isEmpty() || made(b) ? QDir::homePath() : pref(b) + "/drive_c",
                                              "EXE (*.exe *.EXE)");
-    if (!path.isEmpty())
-        add(path, b, false);
+    if (path.isEmpty()) return;
+    if (sandbox && (b = sandboxTarget()).isEmpty()) return;
+    add(path, b, false);
 }
 void newBox() {
     QDialog d(this);
@@ -359,7 +364,7 @@ void chooseBox(Str id) {
     QMenu menu(this);
     for (auto b : boxes)
         if (!b.trash && (!b.hidden || hiddenView) && b.id != games[id].box)
-            menu.addAction(b.name + "   ·   " + b.id.right(5), [=, this] { move(id, b.id); });
+            menu.addAction((made(b.id) ? "Sandbox  ·  " : "") + b.name + "   ·   " + b.id.right(5), [=, this] { move(id, b.id); });
     menu.addAction(t("Yeni prefix…", "New prefix…"), [this, id] {
         auto b = makeBox(games[id].name);
         if (!b.isEmpty()) {
@@ -409,7 +414,12 @@ static bool removePrefixFiles(const Str &b) {
         if (mount == path || inside(mount, path))
             return false;
     }
-    return QDir(path).removeRecursively();
+    // A program may have locked its folders. Links are left alone.
+    std::function<void(const Str &)> unlock = [&](const Str &dir) {
+        ::chmod(QFile::encodeName(dir).constData(), 0700);
+        for (auto &sub : QDir(dir).entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot | QDir::Hidden | QDir::System | QDir::NoSymLinks)) unlock(sub.filePath());
+    };
+    return QDir(path).removeRecursively() || (unlock(path), QDir(path).removeRecursively());
 }
 bool purge(Str b) {
     if (!canPurge(b) || !removePrefixFiles(b)) return false;
@@ -634,7 +644,7 @@ void removeGame(Str id) {
     games.remove(id);
     QFile::remove(coverFile(id));
     chosen.remove(b);
-    if (members(b).isEmpty() && steamUsers(b).isEmpty()) {
+    if (members(b).isEmpty() && steamUsers(b).isEmpty() && (!made(b) || dp->isChecked())) {
         boxes[b].trash = true;
         if (dp->isChecked() && !purge(b))
             error(t("Prefix silinemedi, çöpte tutuluyor.", "Prefix retained in trash."));

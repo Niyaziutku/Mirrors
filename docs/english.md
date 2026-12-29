@@ -10,7 +10,7 @@ Mirrors is a standalone Proton launcher for CachyOS x86-64 and KDE Plasma 6. Ope
 
 ## Install from source
 
-This builds **v1.7.5**. The [prebuilt release](../README.md#install) needs no compiler.
+This builds **v1.7.6**. The [prebuilt release](../README.md#install) needs no compiler.
 
 Use a Plasma 6 session with systemd user services, the CachyOS and multilib repositories, and Vulkan drivers for your GPU including 32-bit support where needed. The first command also updates your system. Review the package transaction before accepting it.
 
@@ -18,7 +18,7 @@ Use a Plasma 6 session with systemd user services, the CachyOS and multilib repo
 sudo pacman -Syu --needed base-devel git cmake ninja qt6-base qt6-svg qt6-wayland \
   kglobalaccel kglobalacceld kservice sdl3 python umu-launcher proton-cachyos-slr \
   libarchive rsync desktop-file-utils xdg-utils xorg-xwayland bubblewrap gamescope lib32-gcc-libs
-git clone --depth 1 --branch v1.7.5 https://github.com/Niyaziutku/Mirrors.git
+git clone --depth 1 --branch v1.7.6 https://github.com/Niyaziutku/Mirrors.git
 cd Mirrors
 bash install.sh --no-default
 ~/.Mirrors/bin/mirrors
@@ -82,9 +82,10 @@ Steam prefixes are listed like the ones of Mirrors, including those of programs 
 
 ## Sandbox
 
-A sandboxed program sees Proton, its prefix and its own folder. Your home folder, other disks, other programs, the desktop and its clipboard do not exist for it. It runs in a gamescope window of its own, so it cannot see other windows or your key presses there.
+A sandboxed program sees Proton, its prefix and its own folder. Your home folder, other disks, other programs, the desktop and its clipboard do not exist for it. It runs in a window of its own, so it cannot see other windows or your key presses there.
 
-- **Throwaway** · Open **Sandbox** in the sidebar and choose the EXE, or right-click a game → **Open in a throwaway sandbox**. Everything it installs or changes is deleted when it closes, and the original files do not change. If it left files in its folder, Mirrors asks whether to keep them. Links are never copied. If Mirrors crashes, the program is stopped too.
+- **Your own sandboxes** · Open **Sandbox** in the sidebar → **New sandbox**, then drop in EXEs. They run side by side on one Windows desktop with a taskbar. Installed programs and saves stay until you press **Destroy**. What a program changes next to its EXE is kept in the sandbox (`mirrors-files` in its folder), the original files do not change. An EXE added while the desktop is open is visible after you close and reopen it.
+- **Throwaway** · Right-click a game → **Open in a throwaway sandbox**. Everything it installs or changes is deleted when it closes, and the original files do not change. If it left files in its folder, Mirrors asks whether to keep them. Links are never copied. If Mirrors crashes, the program is stopped too.
 - **One prefix** · **Prefix settings → Sandbox**. The game keeps its saves inside its prefix. Turning it off asks first, because the program can see your files from then on.
 - **All Mirrors games** · **Settings → Sandbox**. A prefix can still have its own choice.
 
@@ -96,7 +97,7 @@ Limits:
 - Your user name is visible in the folder paths.
 - Without gamescope the program can see other windows and key presses. Mirrors warns you. Install it with `sudo pacman -S gamescope`.
 - Folders that may hold personal files, such as your home folder or Downloads, are not shared. The program then sees only its EXE, and files it writes next to it are lost.
-- Two programs of one prefix cannot run at the same time in a sandbox. Anti-cheat and online games may not work.
+- Two programs can run at the same time only in a sandbox made on the Sandbox page, not in a sandboxed prefix. Anti-cheat and online games may not work.
 - Games of Steam and other clients are not affected, and a Steam game cannot use a sandboxed prefix.
 - Valve Proton needs an installed Steam here as well. The others do not.
 

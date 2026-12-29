@@ -85,9 +85,10 @@ Steam prefixleri, Steam’e elle eklediğin programlarınki dahil, Mirrors’ın
 
 ## Sandbox
 
-Sandbox’taki program Proton’u, prefixini ve kendi klasörünü görür. Ev klasörün, diğer diskler, diğer programlar, masaüstün ve pano onun için yoktur. Kendi gamescope penceresinde çalışır, bu yüzden diğer pencereleri ve orada bastığın tuşları göremez.
+Sandbox’taki program Proton’u, prefixini ve kendi klasörünü görür. Ev klasörün, diğer diskler, diğer programlar, masaüstün ve pano onun için yoktur. Kendi penceresinde çalışır, bu yüzden diğer pencereleri ve orada bastığın tuşları göremez.
 
-- **Tek kullanımlık** · Sol menüden **Sandbox**’ı aç ve EXE’yi seç, veya oyuna sağ tıkla → **Tek kullanımlık sandbox’ta aç**. Kapanınca kurduğu ve değiştirdiği her şey silinir, asıl dosyalar değişmez. Klasöründe dosya bıraktıysa saklamak isteyip istemediğin sorulur. Bağlantılar (link) kopyalanmaz. Mirrors çökerse program da kapanır.
+- **Kendi sandbox’ların** · Sol menüden **Sandbox** → **Yeni sandbox**, sonra EXE’leri içine bırak. Görev çubuklu tek bir Windows masaüstünde yan yana çalışırlar. Kurulan programlar ve kayıtlar **Yok et**’e basana kadar kalır. Programın EXE’sinin yanında değiştirdikleri sandbox’ta tutulur (klasöründeki `mirrors-files`), asıl dosyalar değişmez. Masaüstü açıkken eklenen EXE, kapatıp yeniden açınca görünür.
+- **Tek kullanımlık** · Oyuna sağ tıkla → **Tek kullanımlık sandbox’ta aç**. Kapanınca kurduğu ve değiştirdiği her şey silinir, asıl dosyalar değişmez. Klasöründe dosya bıraktıysa saklamak isteyip istemediğin sorulur. Bağlantılar (link) kopyalanmaz. Mirrors çökerse program da kapanır.
 - **Tek prefix** · **Prefix ayarları → Sandbox**. Oyunun kayıtları prefixinin içinde kalır. Kapatırken onay istenir, çünkü program bundan sonra dosyalarını görebilir.
 - **Tüm Mirrors oyunları** · **Ayarlar → Sandbox**. Bir prefix yine de kendi seçimini kullanabilir.
 
@@ -99,7 +100,7 @@ Sınırlar:
 - Kullanıcı adın klasör yollarında görünür.
 - gamescope yoksa program diğer pencereleri ve bastığın tuşları görebilir. Mirrors uyarır. `sudo pacman -S gamescope` ile kur.
 - Ev klasörü veya İndirilenler gibi kişisel dosya içerebilecek klasörler açılmaz. Program o zaman yalnızca EXE’sini görür, yanına yazdığı dosyalar kaybolur.
-- Aynı prefixin iki programı sandbox’ta aynı anda çalışamaz. Hile korumalı ve çevrim içi oyunlar çalışmayabilir.
+- İki program aynı anda yalnızca Sandbox sayfasında oluşturduğun sandbox’ta çalışır, sandbox’ı açık bir prefixte çalışmaz. Hile korumalı ve çevrim içi oyunlar çalışmayabilir.
 - Steam ve diğer istemcilerin oyunları etkilenmez. Steam oyunu sandbox’lı bir prefixi kullanamaz.
 - Valve Proton burada da kurulu bir Steam ister. Diğerleri istemez.
 

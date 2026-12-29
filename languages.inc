@@ -518,6 +518,21 @@ static Str t(const char *tr, const char *en) {
         {"Keep the files…", {"ファイルを保存…", "Сохранить файлы…"}},
         {"Could not copy the files. The sandbox is still there.", {"ファイルをコピーできませんでした。サンドボックスはまだ残っています。", "Не удалось скопировать файлы. Песочница ещё не удалена."}},
         {"Delete all", {"すべて削除", "Удалить всё"}},
+        {"This EXE was added after the sandbox was opened. Stop the sandbox and open it again.", {"この EXE はサンドボックスを開いた後に追加されました。閉じて開き直してください。", "Этот EXE добавлен после открытия песочницы. Закройте её и откройте снова."}},
+        {"Close the program in the sandbox window. To close everything, use Close sandbox.", {"プログラムはサンドボックスのウィンドウで閉じてください。すべて閉じるには「サンドボックスを閉じる」を使います。", "Закройте программу в окне песочницы. Чтобы закрыть всё, нажмите «Закрыть песочницу»."}},
+        {"New sandbox", {"新しいサンドボックス", "Новая песочница"}},
+        {"A Windows desktop of its own. Add as many EXEs as you like and run them together. Destroy deletes it all when you are done.", {"独立した Windows デスクトップです。EXE をいくつでも追加して同時に実行できます。終わったら「破棄」ですべて削除します。", "Отдельный рабочий стол Windows. Добавьте сколько угодно EXE и запускайте вместе. «Уничтожить» удалит всё."}},
+        {"Destroy", {"破棄", "Уничтожить"}},
+        {"Running programs are closed. Everything installed, saved or changed inside is permanently deleted. The original files you added stay.", {"実行中のプログラムは閉じられます。中でインストール、保存、変更したものはすべて完全に削除されます。追加した元のファイルは残ります。", "Запущенные программы закроются. Всё установленное, сохранённое и изменённое внутри удалится навсегда. Исходные файлы останутся."}},
+        {"The sandbox did not close and was not deleted. Try again.", {"サンドボックスが閉じず、削除されていません。もう一度お試しください。", "Песочница не закрылась и не удалена. Попробуйте ещё раз."}},
+        {"%1 was destroyed.", {"%1 を破棄しました。", "%1 уничтожена."}},
+        {"%1 could not be deleted completely and is in the trash.", {"%1 を完全に削除できず、ゴミ箱にあります。", "%1 не удалось удалить полностью, она в корзине."}},
+        {"＋  New sandbox", {"＋  新しいサンドボックス", "＋  Новая песочница"}},
+        {"No sandboxes", {"サンドボックスはありません", "Песочниц нет"}},
+        {"Drop EXEs you do not trust here. They run together on a Windows desktop of their own and cannot see your files. Destroy it when you are done.", {"信頼できない EXE をここにドロップします。独立した Windows デスクトップで一緒に動き、あなたのファイルは見えません。終わったら破棄してください。", "Перетащите сюда EXE, которым не доверяете. Они работают вместе на отдельном рабочем столе Windows и не видят ваши файлы. Затем уничтожьте песочницу."}},
+        {"Close sandbox", {"サンドボックスを閉じる", "Закрыть песочницу"}},
+        {"Open desktop", {"デスクトップを開く", "Открыть рабочий стол"}},
+        {"Sandbox settings", {"サンドボックス設定", "Настройки песочницы"}},
     };
     auto found=labels.constFind(en);
     return Str::fromUtf8(found==labels.cend() ? en : found.value()[uiLanguage-2]);

@@ -23,7 +23,7 @@ Str badgeText(Str id) const {
 void syncFilters() {
     QSet<Str> present;
     for (const auto &box:std::as_const(boxes))
-        if (!box.hidden && !box.trash) { present.insert("local"); break; }
+        if (!box.hidden && !box.trash && !made(box.id)) { present.insert("local"); break; }
     for (auto it=sources.constBegin();it!=sources.constEnd();++it) {
         present.insert(category(it.key()));
         if (isNative(it.key())) present.insert("linux");
@@ -40,7 +40,7 @@ void syncFilters() {
         for (const auto &id:filterIds) filterBox->addItem(filterLabel(id),id);
     }
     filterBox->setCurrentIndex(filterIds.indexOf(filterId()));
-    filterBox->setVisible(filterIds.size()>1 && !trash && !hiddenView);
+    filterBox->setVisible(filterIds.size()>1 && !trash && !hiddenView && !sandboxView);
     count->setVisible(!filterBox->isHidden());
 }
 Str filterId() const {
@@ -54,7 +54,7 @@ bool matches(Str id) const {
 void fillShelf(Str keep) {
     shelf.clear();
     for (auto &g:games)
-        if(!boxes.value(g.box).trash && !boxes.value(g.box).hidden && matches(g.id)) shelf<<g.id;
+        if(!boxes.value(g.box).trash && !boxes.value(g.box).hidden && !made(g.box) && matches(g.id)) shelf<<g.id;
     for(auto id:sources.keys()) if(matches(id)) shelf<<id;
     std::sort(shelf.begin(),shelf.end(),[&](Str a,Str b){
         int cmp=sourceName(a).localeAwareCompare(sourceName(b));
@@ -92,7 +92,7 @@ void changeFilter(int index) {
     save();
 }
 void cycleFilter(int step) {
-    if (filterIds.size()<2 || (!tv && (trash || hiddenView || pages->currentIndex()!=0))) return;
+    if (filterIds.size()<2 || (!tv && (trash || hiddenView || sandboxView || pages->currentIndex()!=0))) return;
     int size=filterIds.size();
     changeFilter((filterIds.indexOf(filterId())+size+step)%size);
 }

@@ -122,8 +122,10 @@ Str add(Str path, Str b = {}, bool play = true) {
         error(t("Çalışma ortamı dosyaları korumalı.", "Runtime files are protected."));
         return {};
     }
+    // A program can be in the library and in a sandbox at once: trying it there must not take it out of its own prefix.
     for (auto g : games)
-        if (g.file == file) {
+        if (g.file == file && (b.isEmpty() ? !made(g.box) || std::none_of(games.cbegin(), games.cend(), [&](auto &o) { return o.file == file && !made(o.box); })
+                                           : g.box == b || (!made(b) && !made(g.box)))) {
             if (boxes[g.box].trash) {
                 if (!confirm("Mirrors",
                              t("Bu prefix çöpte. Geri yüklensin mi?", "Restore this prefix from trash?"),
@@ -317,7 +319,7 @@ void launch(Str id, Str configBox = {}) {
     Str file = config ? Str("winecfg") : games[id].file;
     bool steamHere = std::any_of(jobs.cbegin(), jobs.cend(), [&](auto &j) { return j.box == b && j.unit.startsWith("mirrors-steam-"); });
     auto closed = sandboxFor(b);
-    if (busy(b) && (members(b).size() == 1 || steamHere || !closed.isEmpty())) {
+    if (!made(b) && busy(b) && (members(b).size() == 1 || steamHere || !closed.isEmpty())) {
         note(t("Önce açık işlemi durdur.", "Stop the active session first."));
         return;
     }
@@ -332,6 +334,7 @@ void launch(Str id, Str configBox = {}) {
         error(problem);
         return;
     }
+    if (made(b) && !config) { launchInDesk(id, plan); return; }
     bool shared = busy(b);
     if (!shared) {
         began[b] = QDateTime::currentMSecsSinceEpoch() / 1000. - 1;

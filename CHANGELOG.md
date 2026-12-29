@@ -1,5 +1,10 @@
 # Mirrors
 
+## v1.7.6 · Linux
+- Güvenlik düzeltmesi · 1.7.5’te sandbox’ı açık bir prefixteki zararlı program, ikinci açılışta sandbox’tan çıkıp dosyalarına ulaşabiliyordu. Tek kullanımlık sandbox etkilenmiyordu. Security fix: in 1.7.5 a malicious program in a sandboxed prefix could reach your files when started a second time. Throwaway sandboxes were not affected.
+- Sandbox artık prefix gibi · Yeni sandbox oluştur, içine birden çok EXE at, tek bir Windows masaüstünde birlikte çalıştır. Sandboxes work like prefixes: add several EXEs and run them together on one Windows desktop.
+- Yok et · Sandbox’ı içindeki her şeyle birlikte siler, asıl dosyaların kalır. Destroy deletes a sandbox with everything in it and keeps your original files.
+
 ## v1.7.5 · Linux
 - Sandbox · Program yalnızca Proton’u, prefixini ve kendi klasörünü görür. Dosyaların, diğer diskler, pencereler ve programlar gizli kalır. Sandbox, where a program sees only Proton, its prefix and its own folder.
 - Tek kullanımlık sandbox · Güvenmediğin EXE’yi aç, kapanınca her şeyi silinsin. İstersen bıraktığı dosyaları sakla. Throwaway sandbox for a program you do not trust. Everything is deleted when it closes, and you can keep the files it made.

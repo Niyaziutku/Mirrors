@@ -61,6 +61,167 @@ void cleanSandbox(Str session = {}) {
     if (!session.isEmpty()) args << session;
     if (QFileInfo::exists(root + "/sandbox")) dispatch("/usr/bin/python3", args);
 }
+// A sandbox the user made: a prefix that never leaves it. Its programs share one desktop and can run side by side.
+bool made(Str b) const { return boxes.value(b).sandbox["made"].toBool(); }
+QMap<Str, J> desks; // prefix → the open sandbox: session, size, shares
+static Str deskJob(Str b) { return "desk-" + b; }
+Str visiblePart(Str file, Str b) const {
+    if (inside(file, pref(b))) return {};
+    auto folder = programFolder(file);
+    return folder.isEmpty() ? file : folder;
+}
+bool openDesk(Str b) {
+    if (jobs.contains(deskJob(b))) return true;
+    auto runner = runnerPath(boxes.value(b).runner);
+    if (closing || stopping.contains(b) || busy(b) || boxes.value(b).trash) return false;
+    if (runner.isEmpty() || canonical(pref(b)) != pref(b)) {
+        error(t("Prefix veya Proton bulunamadı. Prefix ayarlarını kontrol et.", "Prefix or Proton missing. Check prefix settings."));
+        return false;
+    }
+    QStringList shares;
+    for (auto &id : members(b))
+        if (auto part = visiblePart(games[id].file, b); !part.isEmpty() && !shares.contains(part) && QFileInfo::exists(part)) shares << part;
+    auto room = screen() ? screen()->availableSize() : QSize(1600, 900);
+    auto size = Str("%1x%2").arg(qMax(1024, room.width() * 4 / 5) & ~1).arg(qMax(640, room.height() * 4 / 5) & ~1);
+    auto session = uid();
+    auto spec = sandboxFor(b);
+    spec["id"] = session;
+    spec["prefix"] = pref(b);
+    spec["proton"] = runner;
+    spec["shares"] = QJsonArray::fromStringList(shares);
+    spec["cwd"] = pref(b);
+    spec["desktop"] = size;
+    LaunchPlan plan;
+    began[b] = QDateTime::currentMSecsSinceEpoch() / 1000. - 1;
+    ran.remove(b);
+    desks[b] = J{{"session", session}, {"size", size}, {"shares", spec["shares"]}};
+    start(deskJob(b), b, "mirrors-" + b, cleanEnvironment(), root,
+          sandboxCommand(spec, plan, {toolPath("umu-run"), "explorer.exe", "/desktop=shell," + size}, false));
+    if (!jobs.contains(deskJob(b))) return false;
+    jobs[deskJob(b)].sandbox = session;
+    refresh();
+    note(t("Sandbox’ta açılıyor  ·  ", "Opening in a sandbox  ·  ") + boxes[b].name);
+    return true;
+}
+void launchInDesk(Str id, LaunchPlan plan) {
+    auto g = games[id];
+    auto part = visiblePart(g.file, g.box);
+    if (!openDesk(g.box)) return;
+    auto desk = desks[g.box];
+    bool seen = part.isEmpty();
+    for (auto v : desk["shares"].toArray()) seen |= part == v.toString() || inside(part, v.toString());
+    if (!seen) {
+        note(t("Bu EXE sandbox açıldıktan sonra eklendi. Sandbox’ı durdurup yeniden aç.",
+               "This EXE was added after the sandbox was opened. Stop the sandbox and open it again."));
+        return;
+    }
+    auto at = std::find_if(plan.wrappers.begin(), plan.wrappers.end(), [](const Str &w) { return QFileInfo(w).fileName() == "gamescope"; });
+    if (at != plan.wrappers.end()) { // the desktop is the screen here
+        int end = plan.wrappers.indexOf("--", at - plan.wrappers.begin());
+        plan.wrappers = end < 0 ? QStringList{} : plan.wrappers.mid(end + 1);
+    }
+    auto drive = pref(g.box) + "/drive_c/";
+    auto file = (inside(g.file, pref(g.box) + "/drive_c") ? "C:/" + g.file.mid(drive.size()) : "Z:" + g.file).replace('/', '\\');
+    J vars;
+    for (auto it = plan.vars.cbegin(); it != plan.vars.cend(); ++it) vars[it.key()] = it.value();
+    J order{{"cwd", plan.cwd.isEmpty() ? QFileInfo(g.file).absolutePath() : plan.cwd}, {"vars", vars}};
+    ran[g.box] << g.file;
+    games[id].last = QDateTime::currentMSecsSinceEpoch();
+    start(id, g.box, "mirrors-" + g.box, cleanEnvironment(), root,
+          QStringList{"/usr/bin/python3", "-IB", root + "/bin/sandbox.py", "join", desk["session"].toString(),
+                      Str::fromUtf8(QJsonDocument(order).toJson(QJsonDocument::Compact)), "--"} +
+              plan.wrappers + QStringList{toolPath("umu-run"), "explorer.exe", "/desktop=shell," + desk["size"].toString(), file} + plan.args);
+    commit();
+    note(t("Sandbox’ta açılıyor  ·  ", "Opening in a sandbox  ·  ") + g.name);
+}
+static Str closeInside() {
+    return t("Programı sandbox penceresinden kapat. Hepsini kapatmak için: Sandbox’ı kapat.",
+             "Close the program in the sandbox window. To close everything, use Close sandbox.");
+}
+Str makeSandbox(Str name, bool net = false, bool sound = false) {
+    auto b = makeBox(name);
+    if (b.isEmpty()) return {};
+    boxes[b].sandbox = J{{"mode", "on"}, {"made", true}, {"net", net}, {"sound", sound}};
+    focusPrefix(b);
+    commit();
+    return b;
+}
+void newSandbox() {
+    QDialog d(this);
+    d.setWindowTitle(t("Yeni sandbox", "New sandbox"));
+    d.setMinimumWidth(560);
+    auto l = vbox(&d);
+    l->addWidget(label(t("Yeni sandbox", "New sandbox"), "h2"));
+    auto intro = label(t("Ayrı bir Windows masaüstü. İçine istediğin kadar EXE ekle, birlikte çalıştır. İşin bitince Yok et ile hepsini sil.",
+                         "A Windows desktop of its own. Add as many EXEs as you like and run them together. Destroy deletes it all when you are done."), "muted");
+    intro->setWordWrap(true);
+    l->addWidget(intro);
+    auto name = new QLineEdit("Sandbox");
+    name->setMaxLength(80);
+    name->selectAll();
+    l->addWidget(name);
+    auto net = netBox(false), sound = soundBox(false);
+    l->addWidget(net);
+    l->addWidget(sound);
+    auto hint = label(sandboxLimits(), "muted");
+    hint->setWordWrap(true);
+    l->addWidget(hint);
+    l->addWidget(button(t("Oluştur", "Create"), [&] { if (!name->text().simplified().isEmpty()) d.accept(); }, "primary"));
+    if (d.exec()) makeSandbox(name->text().simplified(), net->isChecked(), sound->isChecked());
+}
+// Where a file goes that is added while the sandboxes are shown. Never into an ordinary prefix.
+Str sandboxTarget() {
+    if (!sandboxView) return {};
+    if (made(selected)) return selected;
+    QStringList open;
+    for (auto &b : boxes) if (made(b.id) && !b.trash) open << b.id;
+    return open.size() == 1 ? open.first() : makeSandbox("Sandbox");
+}
+void destroy(Str b) {
+    if (!made(b) || deleting.contains(b)) return;
+    auto name = boxes[b].name;
+    if (!confirm(t("Yok et", "Destroy"),
+                 name + "\n\n" + t("Çalışan programlar kapatılır. İçindeki kurulumlar, kayıtlar ve değişen dosyalar kalıcı olarak silinir. Eklediğin asıl dosyalar kalır.",
+                                    "Running programs are closed. Everything installed, saved or changed inside is permanently deleted. The original files you added stay."),
+                 t("Yok et", "Destroy"))) return;
+    ruin(b);
+}
+void ruin(Str b, int tries = 0) {
+    if (!made(b) || closing) return;
+    if (busy(b) || stopping.contains(b)) {
+        if (!tries) stop(b);
+        if (tries < 60) QTimer::singleShot(250, this, [=, this] { ruin(b, tries + 1); });
+        else note(t("Sandbox kapanmadı, silinmedi. Yeniden dene.", "The sandbox did not close and was not deleted. Try again."));
+        return;
+    }
+    if (!steamUsers(b).isEmpty()) { note(t("Prefix silinemedi.", "Cannot delete prefix.")); return; }
+    auto name = boxes[b].name;
+    for (auto &id : games.keys())
+        if (games[id].box == b || inside(QDir::cleanPath(games[id].file), pref(b))) {
+            games.remove(id);
+            QFile::remove(root + "/logs/" + id + ".log");
+        }
+    QFile::remove(root + "/logs/" + deskJob(b) + ".log");
+    boxes[b].trash = true; // if deleting fails or Mirrors ends now, it can still be removed there
+    commit();
+    hotkeys();
+    deleting.insert(b);
+    QEventLoop loop;
+    bool gone = false;
+    auto task = QThread::create([&gone, b] { gone = removePrefixFiles(b); });
+    connect(task, &QThread::finished, &loop, &QEventLoop::quit);
+    task->start();
+    loop.exec();
+    task->wait();
+    delete task;
+    deleting.remove(b);
+    if (gone || prefixState(b) == PrefixState::Missing) boxes.remove(b);
+    chosen.remove(b);
+    if (selected == b) selected.clear();
+    commit();
+    note(gone ? t("%1 yok edildi.", "%1 was destroyed.").arg(name)
+              : t("%1 tam silinemedi, Çöp’te duruyor.", "%1 could not be deleted completely and is in the trash.").arg(name));
+}
 struct Trial { Str name, key; };
 QMap<Str, Trial> trials; // session → a program that is thrown away afterwards
 static Str trialJob(Str session) { return "sandbox-" + session; }
@@ -70,6 +231,10 @@ Str sandboxHint() const {
             "The program only sees its own folder, its prefix and Proton. Your files, screen and other windows stay hidden.")
         : t("⚠  gamescope kurulu değil. Program dosyalarını göremez, ama diğer pencereleri ve bastığın tuşları görebilir.",
             "⚠  gamescope is not installed. The program cannot see your files, but it can see other windows and your key presses.");
+}
+static Str sandboxLimits() {
+    return t("Sandbox sanal makine değildir. Linux çekirdeğindeki veya ekran kartı sürücüsündeki bir açığı kullanan zararlıyı durdurmaz.",
+             "A sandbox is not a virtual machine. It does not stop malware that uses a flaw in the Linux kernel or graphics driver.");
 }
 static QCheckBox *netBox(bool on) {
     auto c = check(t("İnternet  ·  Yerel ağını da görür", "Internet  ·  Also reaches your local network"), on);
@@ -126,8 +291,7 @@ void tryProgram(Str file = {}, Str b = {}) {
     auto net = netBox(false), sound = soundBox(false);
     l->addWidget(net);
     l->addWidget(sound);
-    auto hint = label(sandboxHint() + "\n" + t("Sandbox sanal makine değildir. Linux çekirdeğindeki veya ekran kartı sürücüsündeki bir açığı kullanan zararlıyı durdurmaz.",
-                                               "A sandbox is not a virtual machine. It does not stop malware that uses a flaw in the Linux kernel or graphics driver."), "muted");
+    auto hint = label(sandboxHint() + "\n" + sandboxLimits(), "muted");
     hint->setWordWrap(true);
     l->addWidget(hint);
     auto bar = line();

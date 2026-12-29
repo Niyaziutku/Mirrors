@@ -126,6 +126,48 @@ with tempfile.TemporaryDirectory() as temp:
         p, out = run('refused123', share=str(share))
         assert out is None and 'sandbox folder' in p.stderr, (share, p.stderr)
         tool('clean', 'refused123')
+    # What a program leaves in a lasting sandbox must not lead the next start out of it.
+    box, private, sdk = root/'prefixes/box', home/'Private', home/'.steam/sdk64'
+    private.mkdir()
+    (private/'note').write_text('private')
+    sdk.mkdir(parents=True)
+    (sdk/'steamclient.so').write_text('library')
+
+    def shell(ident, script, **more):
+        spec = dict(id=ident, prefix=str(box), proton=str(root/'runners/Mock'), cwd=str(box), direct=True, **more)
+        return tool('run', json.dumps(spec), '--', '/usr/bin/sh', '-c', script)
+    shell('plant1', f'cd {box}; mv mirrors-home old; rm -rf mirrors-home mirrors-files; ln -sfn {private} mirrors-home; ln -sfn {private} mirrors-files;'
+                    f'mv ~/.steam ~/old; rm -rf ~/.steam; ln -sfn /oldroot{private} ~/.steam; echo mine > ~/save')
+    assert 'private' not in shell('plant2', 'cat ~/note ~/.steam/note; echo changed > ~/note').stdout and shell('plant3', 'cat ~/save').stdout == 'mine\n'
+    for link in ('mirrors-home', 'mirrors-files'):  # as an older version could have left them
+        shutil.rmtree(box/link)
+        (box/link).symlink_to(private)
+        assert 'private' not in shell('older'+link[-5:], f'cat ~/note; echo changed > ~/note; ls {box}/{link}', shares=[str(game)]).stdout
+    (box/'mirrors-home/.steam').rmdir()
+    (box/'mirrors-home/.steam').symlink_to(f'/oldroot{private}')
+    shell('older12', 'true')
+    assert [f.name for f in private.iterdir()] == ['note'] and (private/'note').read_text() == 'private'
+
+    # Several programs in one sandbox: they share files and processes, their real folders stay untouched, and it ends with the last one.
+    other, lone = home/'Games/Second', home/'Games/Lone.exe'
+    other.mkdir()
+    (other/'Second.exe').write_text('second')
+    lone.write_text('lone')
+    before = state()
+    spec = dict(id='several123', prefix=str(box), proton=str(root/'runners/Mock'), cwd=str(game), direct=True, shares=[str(game), str(other), str(lone)])
+    main = subprocess.Popen([sys.executable, '-IB', str(helper), 'run', json.dumps(spec), '--', '/usr/bin/sh', '-c',
+                             'echo one > shared.txt; while ! test -e done; do sleep .1; done; exit 3'], env=env)
+    joined = tool('join', 'several123', json.dumps(dict(cwd=str(other), vars=dict(EXTRA='yes'))), '--', '/usr/bin/sh', '-c',
+                  f'cat {game}/shared.txt {lone}; echo two > new.txt; touch {game}/done; sleep .5; ls {home} | grep -q secret && exit 9; test "$EXTRA" = yes && exit 5')
+    assert joined.returncode == 5 and main.wait(10) == 3, (joined, main.returncode)
+    assert tool('join', 'several123', '{"cwd": "/"}', '--', 'true').returncode
+    after = state()
+    assert {f: v for f, v in after.items() if box not in f.parents} == {f: v for f, v in before.items() if box not in f.parents}
+    kept = sorted(str(f.relative_to(box/'mirrors-files')).split(' ')[0]+'/'+f.name for f in (box/'mirrors-files').glob('*/*') if f.is_file())
+    assert kept == ['Second/new.txt', 'Tool/done', 'Tool/shared.txt'], kept
+    assert shell('several456', f'cat {other}/new.txt', shares=[str(other)]).stdout == 'two\n'
+    print('PASS links left behind lead nowhere, several programs share one sandbox and keep their changes in it')
+
     # If Mirrors crashes, a throwaway program ends with it and the next start removes what is left.
     spec = json.dumps(dict(id='crashed123', prefix='', proton=str(root/'runners/Mock'), share=str(game), cwd=str(game), direct=True, throwaway=True))
     owner = subprocess.Popen([sys.executable, '-c', 'import subprocess,sys; subprocess.run(sys.argv[1:])', sys.executable, '-IB', str(helper),

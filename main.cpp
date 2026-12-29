@@ -173,7 +173,7 @@ struct Box {
     bool trash = false;
     J defaults{};
     bool hidden = false;
-    J sandbox{}; // mode "on" or "off", net, sound. Empty follows the general setting.
+    J sandbox{}; // mode "on" or "off", net, sound, made. Empty follows the general setting.
 };
 struct Game {
     Str id, name, file, box, hot;
@@ -206,7 +206,7 @@ class Hub : public QWidget {
     QMap<Str, Str> chosen;
     J settings, profiles;
     Str selected, query;
-    bool trash = false, hiddenView = false, closing = false;
+    bool trash = false, hiddenView = false, sandboxView = false, closing = false;
     int sortBy = 0, cols = 0;
     QVBoxLayout *base;
     QScrollArea *scroll = nullptr;

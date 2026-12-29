@@ -12,7 +12,7 @@ Linux için Proton oyun başlatıcısı. Bir Windows EXE’si aç, Mirrors ona a
 - **Oyun başına ayrı veya ortak prefix.** Bir kartı başka bir prefixe bırakarak oyunu mod yöneticisi ve araçlarıyla birlikte çalıştır.
 - **Tek kütüphane.** **Yenile** düğmesi Steam, Heroic (Epic, GOG, Amazon) ve Lutris’teki kurulu oyunları, Steam’e elle eklediklerini ve Wine prefixlerindeki programları bulur. Kapaklar kendiliğinden gelir, Linux sürümlerinin yanında penguen çıkar.
 - **Steam prefixleri de burada.** Kendi prefixlerin gibi listelenir. Oyunu bir prefixin üstüne bırak veya başka bir Proton seç, Mirrors’tan öyle açılsın. Steam ayarların hiç değişmez. [Nasıl çalışır](docs/guide.tr.md#steam-prefixleri)
-- **Sandbox.** Program yalnızca Proton’u ve kendi klasörünü görsün. Şüpheli bir EXE’yi tek kullanımlık sandbox’ta aç, kapanınca her şeyi silinsin. [Neyi durdurur, neyi durdurmaz](docs/guide.tr.md#sandbox)
+- **Sandbox.** Güvenmediğin EXE’leri ayrı bir Windows masaüstüne at, birlikte çalıştır, işin bitince hepsini yok et. Dosyalarını göremezler. [Neyi durdurur, neyi durdurmaz](docs/guide.tr.md#sandbox)
 - **Emülatörler.** NES’ten Switch’e 17 sistemin oyun klasörleri, kurulu emülatörünle açılır. [Desteklenen sistemler](docs/linux-systems.md)
 - **Tam ekran modu.** Klavye veya kumandayla gezinme, temalar ve sesler.
 - **Oyun çevirisi.** İsteğe bağlı [Diyalog eklentisiyle](#oyun-çevirisi). İki dili seç, Çevir’e bas.
@@ -39,7 +39,7 @@ sudo pacman -Syu --needed qt6-base qt6-svg qt6-wayland kglobalaccel kglobalaccel
 **2. Mirrors’ı kur.**
 
 ```bash
-curl -fL https://github.com/Niyaziutku/Mirrors/releases/download/v1.7.5/Mirrors-1.7.5-CachyOS-x86_64.tar.gz | tar xz && bash Mirrors-1.7.5-CachyOS-x86_64/install.sh --no-default
+curl -fL https://github.com/Niyaziutku/Mirrors/releases/download/v1.7.6/Mirrors-1.7.6-CachyOS-x86_64.tar.gz | tar xz && bash Mirrors-1.7.6-CachyOS-x86_64/install.sh --no-default
 ```
 
 Uygulama menüsünden Mirrors’ı aç veya `~/.Mirrors/bin/mirrors` çalıştır. EXE’lere çift tıklayınca Mirrors açılsın istersen `--no-default` kısmını çıkar.
