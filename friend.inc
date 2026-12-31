@@ -138,7 +138,9 @@ void playTogether() {
     auto home=page();
     auto hostBtn=part(button(t("Oyunu ben açıyorum","I am hosting"),[]{},"primary"),"host");
     auto joinBtn=part(button(t("Arkadaşıma katılıyorum","I am joining a friend"),[]{}),"join");
-    for(auto b:{hostBtn,joinBtn}) { b->setMinimumHeight(44); home->addWidget(b); }
+    auto shareBtn=part(button(t("Remote Play · Oyun bende","Remote Play · I have the game"),[]{}),"share");
+    for(auto b:{hostBtn,joinBtn,shareBtn}) { b->setMinimumHeight(44); home->addWidget(b); }
+    shareBtn->setVisible(feature("remote"));
     auto unwall=button(t("Güvenlik duvarı iznini kaldır","Remove firewall permission"),[]{},"bare");
     home->addWidget(unwall,0,Qt::AlignLeft);
 
@@ -187,6 +189,33 @@ void playTogether() {
     addressBox->hide();
     join->addWidget(addressBox);
 
+    auto again=part(button(t("Oyunu yeniden aç","Open the game again"),[]{},"primary"),"again");
+    again->hide();
+    join->addWidget(again);
+
+    // Remote Play: the game runs here, friends watch it and play with their controllers
+    auto share=page();
+    share->addWidget(text(t("Oyun yalnızca sende kurulu olsun yeter. Arkadaşın görüntüsünü görür, sesini duyar ve kendi koluyla oynar. Bilgisayarında başka hiçbir şeyi göremez.",
+        "Only you need the game. Your friend sees it, hears it and plays with their own controller. They cannot see anything else on your computer.")));
+    auto title=part(new QComboBox,"title");
+    for(auto &g:games) {
+        auto &b=boxes[g.box];
+        if(!b.trash && !sandboxed(g.box) && QFileInfo(g.file).isFile()) title->addItem(g.name,g.id);
+    }
+    title->model()->sort(0);
+    title->setCurrentIndex(qMax(0,title->findData(picked(selected))));
+    share->addWidget(title);
+    auto quality=part(new QComboBox,"quality");
+    for(auto [name,height,rate]:{std::tuple{Str("720p · 6 Mbit/s"),720,6000},{Str("1080p · 12 Mbit/s"),1080,12000},{Str("1080p · 20 Mbit/s"),1080,20000}})
+        quality->addItem(name+t(" yükleme"," upload"),J{{"height",height},{"bitrate",rate}});
+    quality->setCurrentIndex(qBound(0,settings["remoteQuality"].toInt(),2));
+    quality->setToolTip(t("Arkadaş başına gereken yükleme hızı","Upload speed needed for each friend"));
+    share->addWidget(quality);
+    auto begin=part(button(t("Oyunu aç ve kod oluştur","Open the game and create a code"),[]{},"primary"),"begin");
+    share->addWidget(begin);
+    auto shareCode=new QVBoxLayout;
+    share->addLayout(shareCode);
+
     auto status=part(text({}),"status");
     status->hide();
     l->addWidget(status);
@@ -217,6 +246,10 @@ void playTogether() {
         meName->setText(me["name"].toString());
         meBox->setVisible(i>0);
         unwall->setVisible(settings["bridgePort"].toInt()>0);
+        // Both ways of hosting show the same invitation.
+        auto place=i==4 ? shareCode : host;
+        place->addWidget(codeBox);
+        place->addWidget(wall);
         back->setVisible(i>1 || (i==0 && !me["name"].toString().isEmpty()));
         say({});
     };
@@ -249,9 +282,11 @@ void playTogether() {
         addressBox->hide();
         wall->hide();
         lobby->hide();
+        again->hide();
         known->clear();
-        for(QWidget *w:QList<QWidget*>{game,rescan,input}) w->setEnabled(true);
+        for(QWidget *w:QList<QWidget*>{game,rescan,input,title,quality}) w->setEnabled(true);
         invite->show();
+        begin->show();
         connectBtn->show();
         edit->show();
         close->setText(t("Kapat","Close"));
@@ -284,10 +319,15 @@ void playTogether() {
     };
     connect(rescan,&QPushButton::clicked,d,scan);
     connect(hostBtn,&QPushButton::clicked,d,[=]{show(2); scan();});
+    connect(shareBtn,&QPushButton::clicked,d,[=]{
+        show(4);
+        begin->setEnabled(title->count());
+        if(!title->count()) say(t("Önce kütüphaneye bir oyun ekle.","Add a game to the library first."));
+    });
     connect(joinBtn,&QPushButton::clicked,d,[=]{
         show(3);
         auto clip=QApplication::clipboard()->text().trimmed();
-        if(input->text().isEmpty() && clip.startsWith("mirrors3.") && clip.size()<1100) input->setText(clip);
+        if(input->text().isEmpty() && (clip.startsWith("mirrors3.") || clip.startsWith("mirrorsplay3.")) && clip.size()<1100) input->setText(clip);
         input->setFocus();
     });
 
@@ -415,6 +455,63 @@ void playTogether() {
         proc->setStandardErrorFile(QProcess::nullDevice());
         proc->start("/usr/bin/python3",{"-IB",root+"/bin/friend.py"});
     };
+    auto invited=[=,this](J msg,Str extra){
+        code->setText(msg["invite"].toString());
+        code->setCursorPosition(0);
+        codeBox->show();
+        auto info=msg["internet"].toBool()
+            ? t("Kodu arkadaşına gönder. İnternetten veya aynı ağdan katılabilir. Bu pencere açık kalsın.",
+                "Send the code to your friend. They can join over the internet or your network. Keep this window open.")
+            : t("Kodu arkadaşına gönder. Şu an yalnızca aynı ağdan veya ortak VPN’den katılabilir. İnternet için modeminde UPnP’yi aç.",
+                "Send the code to your friend. They can only join from the same network or a shared VPN. Enable UPnP on your router for the internet.");
+        info+=extra;
+        status->setProperty("info",info);
+        say(info);
+        wall->setVisible(msg["firewall"]=="ufw" && settings["bridgePort"].toInt()!=msg["port"].toInt());
+        wall->setProperty("port",msg["port"].toInt());
+    };
+    connect(begin,&QPushButton::clicked,d,[=,this]{
+        auto id=title->currentData().toString();
+        if(!games.contains(id) || busy(games[id].box)) { say(t("Bu oyun açık. Önce kapat, sonra buradan başlat.","This game is running. Close it, then start it from here.")); return; }
+        auto want=quality->currentData().toJsonObject();
+        settings["remoteQuality"]=quality->currentIndex();
+        QTcpServer free;
+        if(!free.listen(QHostAddress::LocalHost)) return;
+        int port=free.serverPort();
+        free.close();
+        auto size=screen() ? QSizeF(screen()->size()) : QSizeF(1920,1080);
+        int height=want["height"].toInt(), width=qBound(640,qRound(height*size.width()/size.height()),3840) & ~1;
+        launch(id,{},J{{"width",width},{"height",height},{"bitrate",want["bitrate"]},{"port",port}});
+        if(!jobs.contains(id)) return;
+        begin->hide();
+        title->setEnabled(false);
+        quality->setEnabled(false);
+        say(t("Oyun açılıyor…","Opening the game…"));
+        J config{{"role","host"},{"port",port},{"play",true}};
+#ifdef MIRRORS_TEST
+        config["local"]=qEnvironmentVariableIsSet("MIRRORS_QA");
+#endif
+        run(config,[=,this](J msg){
+            if(msg.contains("invite")) invited(msg,"\n"+t("Oyun arkadaşının kolunu ikinci kol olarak görür.","The game sees your friend’s controller as another controller."));
+        });
+        // remote.py writes its trouble into the game's log.
+        auto look=new QTimer(*session);
+        auto told=std::make_shared<Str>();
+        connect(look,&QTimer::timeout,d,[=,this]{
+            QFile log(root+"/logs/"+id+".log");
+            if(!log.open(QIODevice::ReadOnly)) return;
+            if(log.size()>1<<18) log.seek(log.size()-(1<<18));
+            static const QRegularExpression why(R"(^Mirrors: remote (\w+))",QRegularExpression::MultilineOption);
+            auto kind=why.match(Str::fromUtf8(log.readAll())).captured(1);
+            if(kind.isEmpty() || kind==*told) return;
+            *told=kind;
+            if(kind=="pads") say(t("Arkadaşının kolu bağlanamadı, yalnızca izleyebilir. steam-devices paketini kurduysan oturumu kapatıp aç.",
+                "Your friend’s controller could not be connected, they can only watch. If steam-devices is installed, log out and in again."));
+            else say(kind=="encoder" ? t("Ekran kartın veya paketler görüntüyü sıkıştıramıyor. Eklentiler’den Remote Play’i yeniden kur.","Your graphics card or packages cannot encode video. Install Remote Play again under Plugins.")
+                : t("Oyunun görüntüsü alınamadı. Oyunu kapatıp yeniden dene.","Could not capture the game. Close it and try again."));
+        });
+        look->start(1000);
+    });
     connect(invite,&QPushButton::clicked,d,[=,this]{
         bool ok=false;
         int port=game->currentIndex()>=0 && game->currentText()==game->itemText(game->currentIndex())
@@ -432,20 +529,8 @@ void playTogether() {
         config["local"]=qEnvironmentVariableIsSet("MIRRORS_QA");
 #endif
         run(config,[=,this](J msg){
-            if(msg.contains("invite")) {
-                code->setText(msg["invite"].toString());
-                code->setCursorPosition(0);
-                codeBox->show();
-                auto info=msg["internet"].toBool()
-                    ? t("Kodu arkadaşına gönder. İnternetten veya aynı ağdan katılabilir. Bu pencere açık kalsın.",
-                        "Send the code to your friend. They can join over the internet or your network. Keep this window open.")
-                    : t("Kodu arkadaşına gönder. Şu an yalnızca aynı ağdan veya ortak VPN’den katılabilir. İnternet için modeminde UPnP’yi aç.",
-                        "Send the code to your friend. They can only join from the same network or a shared VPN. Enable UPnP on your router for the internet.");
-                status->setProperty("info",info);
-                say(info);
-                wall->setVisible(msg["firewall"]=="ufw" && settings["bridgePort"].toInt()!=msg["port"].toInt());
-                wall->setProperty("port",msg["port"].toInt());
-            } else if(msg.contains("game"))
+            if(msg.contains("invite")) invited(msg,{});
+            else if(msg.contains("game"))
                 say(msg["game"].toBool() ? status->property("info").toString()
                     : t("Oyun bu portta açık değil. Açılmazsa köprü birazdan kapanır.","The game is not open on this port. The bridge closes soon unless it opens."));
         });
@@ -481,9 +566,37 @@ void playTogether() {
         });
         p->start("/usr/bin/pkexec",{"/usr/bin/ufw","delete","allow",Str::number(port)+"/tcp"});
     });
-    auto go=[=]{
+    // The guest's window with the game. It ends with the session or when the friend closes it.
+    auto screenOf=std::make_shared<QPointer<QProcess>>();
+    auto lost=std::make_shared<bool>(false);
+    auto watchGame=[=,this]{
+        if(!*session || *screenOf) return;
+        auto p=worker(43200000);
+        *screenOf=p;
+        again->hide();
+        connect(*session,&QObject::destroyed,p,[this,p]{cancelWorker(p);});
+        connect(d,&QDialog::finished,p,[this,p]{cancelWorker(p);});
+        connect(p,&QProcess::finished,d,[=]{
+            if(*screenOf==p) *screenOf=nullptr;
+            if(!*session || *lost || p->property("cancelled").toBool()) return;
+            again->show();
+            auto trouble=Str::fromUtf8(p->readAllStandardError());
+            say(trouble.contains("remote decoder") ? t("Görüntü açılamadı. Eklentiler’den Remote Play’i yeniden kur.","Could not show the video. Install Remote Play again under Plugins.")
+                : p->exitCode() ? t("Oyun henüz hazır değil. Birazdan yeniden dene.","The game is not ready yet. Try again in a moment.")
+                                : t("Oyun penceresi kapandı.","The game window was closed."));
+        });
+        say(t("Oyun ayrı pencerede. Kolunu bağla ve oyna. F11 tam ekran, Esc çıkış.","The game is in its own window. Connect your controller and play. F11 is fullscreen, Esc leaves."));
+        p->start("/usr/bin/python3",{"-IB",root+"/bin/remote.py","view",address->text().section(':',1)});
+    };
+    connect(again,&QPushButton::clicked,d,watchGame);
+    auto go=[=,this]{
         auto value=input->text().trimmed();
-        if(!value.startsWith("mirrors3.")) {
+        bool play=value.startsWith("mirrorsplay3.");
+        if(play && !feature("remote")) {
+            say(t("Bu bir Remote Play kodu. Önce Eklentiler’den Remote Play’i kur.","This is a Remote Play code. Install Remote Play under Plugins first."));
+            return;
+        }
+        if(!play && !value.startsWith("mirrors3.")) {
             say(value.startsWith("mirrors")
                 ? t("Bu eski bir kod. Arkadaşın da Mirrors’ı güncellemeli.","This is an old code. Your friend needs to update Mirrors.")
                 : t("mirrors3 ile başlayan kodu yapıştır.","Paste the code that starts with mirrors3."));
@@ -492,9 +605,12 @@ void playTogether() {
         connectBtn->hide();
         input->setEnabled(false);
         say(t("Bağlanıyor…","Connecting…"));
+        *lost=false;
         run(J{{"role","guest"},{"code",value}},[=](J msg){
+            if(msg.contains("lost") || msg.contains("back")) *lost=msg.contains("lost");
             if(msg.contains("connect") || msg.contains("back")) {
                 if(msg.contains("connect")) address->setText(msg["connect"].toString());
+                if(play) { watchGame(); return; }
                 addressBox->show();
                 say(t("Bağlandın. Oyunda bu adrese gir. Bu pencere açık kalsın.","Connected. Join this address in the game. Keep this window open."));
             } else if(msg.contains("lost"))

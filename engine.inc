@@ -301,7 +301,23 @@ void start(Str id, Str b, Str unit, QProcessEnvironment env, Str folder, QString
     proc->start(toolPath("systemd-run"), QStringList{"--user", "--scope", "--collect", "--quiet", "--expand-environment=no",
                                                      "--property=TimeoutStopSec=4s", "--unit=" + unit, "--"} + command);
 }
-void launch(Str id, Str configBox = {}) {
+// Remote Play: remote.py runs the game in a gamescope window and offers only that window on a local port.
+Str remoteWrap(LaunchPlan &plan, const J &spec) const {
+    QStringList window, rest = plan.wrappers;
+    auto at = std::find_if(rest.begin(), rest.end(), [](const Str &w) { return QFileInfo(w).fileName() == "gamescope"; });
+    if (at != rest.end()) {
+        int end = rest.indexOf("--", at - rest.begin());
+        window = rest.mid(0, end);
+        rest = end < 0 ? QStringList{} : rest.mid(end + 1);
+    } else if (available("gamescope")) {
+        auto size = screen() ? screen()->size() * screen()->devicePixelRatio() : QSize(1920, 1080);
+        window = QStringList{toolPath("gamescope"), "-W", Str::number(size.width()), "-H", Str::number(size.height()), "-f"};
+    } else return Str("gamescope") + t(" bulunamadı. Aracı kur veya seçimi kaldır.", " unavailable. Install it or clear its checkbox.");
+    plan.wrappers = QStringList{"/usr/bin/python3", "-IB", root + "/bin/remote.py", "host",
+                                Str::fromUtf8(QJsonDocument(spec).toJson(QJsonDocument::Compact)), "--"} + window + QStringList{"--"} + rest;
+    return {};
+}
+void launch(Str id, Str configBox = {}, J remote = {}) {
     bool config = !configBox.isEmpty();
     if (!config && !games.contains(id))
         return;
@@ -319,6 +335,7 @@ void launch(Str id, Str configBox = {}) {
     Str file = config ? Str("winecfg") : games[id].file;
     bool steamHere = std::any_of(jobs.cbegin(), jobs.cend(), [&](auto &j) { return j.box == b && j.unit.startsWith("mirrors-steam-"); });
     auto closed = sandboxFor(b);
+    if (!closed.isEmpty() && needsSandbox()) return;
     if (!made(b) && busy(b) && (members(b).size() == 1 || steamHere || !closed.isEmpty())) {
         note(t("Önce açık işlemi durdur.", "Stop the active session first."));
         return;
@@ -333,6 +350,10 @@ void launch(Str id, Str configBox = {}) {
     if (!problem.isEmpty()) {
         error(problem);
         return;
+    }
+    if (!remote.isEmpty()) {
+        problem = closed.isEmpty() ? remoteWrap(plan, remote) : t("Sandbox’taki oyun paylaşılamaz.", "A game in a sandbox cannot be shared.");
+        if (!problem.isEmpty()) { error(problem); return; }
     }
     if (made(b) && !config) { launchInDesk(id, plan); return; }
     bool shared = busy(b);

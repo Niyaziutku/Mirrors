@@ -122,11 +122,15 @@ void editBox(Str b) {
     open->addStretch();
     auto closedHint = label(sandboxHint(), "muted");
     closedHint->setWordWrap(true);
-    l->addWidget(label("Sandbox"));
+    auto sandboxPart = new QWidget;
+    auto sandboxRows = vbox(sandboxPart, 0);
+    sandboxRows->addWidget(label("Sandbox"));
     if (made(b)) closed->hide();
-    l->addWidget(closed);
-    l->addLayout(open);
-    l->addWidget(closedHint);
+    sandboxRows->addWidget(closed);
+    sandboxRows->addLayout(open);
+    sandboxRows->addWidget(closedHint);
+    l->addWidget(sandboxPart);
+    sandboxPart->setVisible(feature("sandbox") || sandboxed(b));
     auto showClosed = [=] {
         bool on = closed->currentData() == "on";
         net->setVisible(on);

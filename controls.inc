@@ -57,13 +57,19 @@ int repeatDelay() const {
     auto cfg = binding(padModel(), shelf.value(cursor));
     return 295 - 2 * qBound(1, cfg["sensitivity"].toInt(50), 100);
 }
+// Remote Play gives every friend a virtual controller. It is for the game, not for Mirrors.
+static bool friendsPad(SDL_JoystickID id) {
+    auto path = Str::fromUtf8(SDL_GetGamepadPathForID(id));
+    QFile name("/sys/class/input/" + QFileInfo(path).fileName() + "/device/name");
+    return !path.isEmpty() && name.open(QIODevice::ReadOnly) && name.readAll().startsWith("Mirrors Remote Play");
+}
 void chooseController() {
     int count = 0;
     auto ids = SDL_GetGamepads(&count);
     auto preferred = controls.value("preferred").toString();
     SDL_JoystickID chosenId = 0;
     for (int i = 0; i < count; ++i) {
-        if (testing && !SDL_IsJoystickVirtual(ids[i])) continue;
+        if ((testing && !SDL_IsJoystickVirtual(ids[i])) || friendsPad(ids[i])) continue;
         if (!chosenId)
             chosenId = ids[i];
         if (padGuid(ids[i]) == preferred) {
@@ -152,7 +158,7 @@ void controlPanel(QWidget *parent) {
         int count = 0;
         auto ids = SDL_GetGamepads(&count);
         for (int i = 0; i < count; ++i) {
-        if (testing && !SDL_IsJoystickVirtual(ids[i])) continue;
+        if ((testing && !SDL_IsJoystickVirtual(ids[i])) || friendsPad(ids[i])) continue;
             auto id = ids[i];
             auto familyName = padFamily(id);
             device->addItem(familyName + " · " + Str::fromUtf8(SDL_GetGamepadNameForID(id)).left(34),

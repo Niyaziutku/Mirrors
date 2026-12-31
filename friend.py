@@ -27,10 +27,11 @@ import urllib.parse
 import urllib.request
 
 PORT = 47820
-PREFIX = 'mirrors3.'
+PREFIX, PLAY = 'mirrors3.', 'mirrorsplay3.'  # a game port, or a game to watch and play with Remote Play
 HELLO = b'MB3'
 MAX_STREAMS = 96
 MEMBERS = 15
+VIEWERS = 3
 DATAGRAM = 65507
 IDLE = 180
 PICTURE = 64*64*3  # raw RGB, so nobody has to decode an image file from a stranger
@@ -85,18 +86,18 @@ def port(number):
 
 # Invitation: version, game port, ticket, certificate fingerprint, then the host's addresses.
 
-def encode(game, ticket, pin, places):
+def encode(game, ticket, pin, places, play=False):
     data = bytes([3]) + game.to_bytes(2, 'big') + ticket + pin
     for ip, number in places:
         raw = ipaddress.ip_address(ip).packed
         data += bytes([len(raw)]) + raw + number.to_bytes(2, 'big')
-    return PREFIX + base64.urlsafe_b64encode(data).decode().rstrip('=')
+    return (PLAY if play else PREFIX) + base64.urlsafe_b64encode(data).decode().rstrip('=')
 
 
 def decode(code):
     code = re.sub(r'\s', '', code)
-    require(len(code) <= 1024 and code.startswith(PREFIX))
-    body = code[len(PREFIX):]
+    require(len(code) <= 1024 and code.startswith((PREFIX, PLAY)))
+    body = code.partition('.')[2]
     data = base64.b64decode(body + '='*(-len(body) % 4), altchars=b'-_', validate=True)
     require(len(data) > 51 and data[0] == 3)
     game, ticket, pin, rest = port(int.from_bytes(data[1:3], 'big')), data[3:19], data[19:51], data[51:]
@@ -358,9 +359,9 @@ class Member:
 
 
 class Host:
-    def __init__(self, game, ticket, name='Host', image=''):
+    def __init__(self, game, ticket, name='Host', image='', places=MEMBERS):
         self.game, self.ticket, self.name, self.picture = game, ticket, name, image
-        self.streams = self.count = 0
+        self.streams, self.count, self.places = 0, 0, places
         self.members, self.admins, self.bans = {}, set(), {}
 
     async def accept(self, reader, writer):
@@ -401,7 +402,7 @@ class Host:
             return
         if key in self.members:  # the same person again after a lost connection
             self.drop(self.members[key])
-        if len(self.members) >= MEMBERS:
+        if len(self.members) >= self.places:
             put(writer, out='full')
             return
         taken = {self.name.casefold()} | {m.name.casefold() for m in self.members.values()}
@@ -475,7 +476,7 @@ class Host:
                     put(m.writer, people=people)
         emit(people=people, me=0, banned=[dict(n=n, name=b['name']) for n, b in self.bans.items()])
 
-    async def watch(self, limit):
+    async def watch(self, limit, patience=0):
         """Return when the game stays closed, so a forgotten bridge does not stay open."""
         seen, since, told = False, time.monotonic(), None
         while True:
@@ -485,7 +486,7 @@ class Host:
             if alive != told:
                 told = alive
                 emit(game=alive)
-            if time.monotonic()-since > (limit if seen else 5*limit):
+            if time.monotonic()-since > (limit if seen else max(5*limit, patience)):
                 return
             await asyncio.sleep(min(3, limit/4))
 
@@ -541,12 +542,13 @@ def listener():
 async def host(config, commands):
     game = port(config['port'])
     alone = config.get('local') is True
-    limit = config.get('patience', 120) if alone else 120
+    play = config.get('play') is True
+    limit = config.get('patience', 120) if alone else 10 if play else 120
     name, image = nickname(config.get('name', '')), picture(config.get('picture', ''))
     ctx, pin = await asyncio.to_thread(server_identity)
     ticket = secrets.token_bytes(16)
     router = Router()
-    session = Host(game, ticket, name, image)
+    session = Host(game, ticket, name, image, VIEWERS if play else MEMBERS)
     sock = listener()
     number = sock.getsockname()[1]
     server = await asyncio.start_server(session.accept, sock=sock, ssl=ctx, ssl_handshake_timeout=6, backlog=16)
@@ -568,10 +570,10 @@ async def host(config, commands):
             places.append(public)
         require(places)
         wide = bool(public) or any(ip.version == 6 and ip.is_global for ip in map(ipaddress.ip_address, places))
-        emit(invite=encode(game, ticket, pin, [(ip, number) for ip in places]), internet=wide,
+        emit(invite=encode(game, ticket, pin, [(ip, number) for ip in places], play), internet=wide,
              firewall='' if alone else firewall(), port=number)
         session.share()
-        watch = asyncio.create_task(session.watch(limit))
+        watch = asyncio.create_task(session.watch(limit, 180 if play and not alone else 0))
         await first(watch, listen(), *([renew()] if public else []))
         if watch.done() and not watch.cancelled():
             emit(out='game')

@@ -10,15 +10,15 @@ Mirrors is a standalone Proton launcher for CachyOS x86-64 and KDE Plasma 6. Ope
 
 ## Install from source
 
-This builds **v1.7.6**. The [prebuilt release](../README.md#install) needs no compiler.
+This builds **v1.8.0**. The [prebuilt release](../README.md#install) needs no compiler.
 
 Use a Plasma 6 session with systemd user services, the CachyOS and multilib repositories, and Vulkan drivers for your GPU including 32-bit support where needed. The first command also updates your system. Review the package transaction before accepting it.
 
 ```bash
 sudo pacman -Syu --needed base-devel git cmake ninja qt6-base qt6-svg qt6-wayland \
   kglobalaccel kglobalacceld kservice sdl3 python umu-launcher proton-cachyos-slr \
-  libarchive rsync desktop-file-utils xdg-utils xorg-xwayland bubblewrap gamescope lib32-gcc-libs
-git clone --depth 1 --branch v1.7.6 https://github.com/Niyaziutku/Mirrors.git
+  libarchive rsync desktop-file-utils xdg-utils xorg-xwayland bubblewrap lib32-gcc-libs
+git clone --depth 1 --branch v1.8.0 https://github.com/Niyaziutku/Mirrors.git
 cd Mirrors
 bash install.sh --no-default
 ~/.Mirrors/bin/mirrors
@@ -81,6 +81,8 @@ Steam prefixes are listed like the ones of Mirrors, including those of programs 
 - Versions 1.7.0 and 1.7.1 wrote the shared prefix into Steam’s launch options. If you used that, remove `STEAM_COMPAT_DATA_PATH=…` under **Steam properties**.
 
 ## Sandbox
+
+Install it once under **Plugins**. It can be removed only when no prefix uses it, so a program you put in a sandbox never opens without one.
 
 A sandboxed program sees Proton, its prefix and its own folder. Your home folder, other disks, other programs, the desktop and its clipboard do not exist for it. It runs in a window of its own, so it cannot see other windows or your key presses there.
 

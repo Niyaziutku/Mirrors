@@ -12,11 +12,12 @@ A Proton game launcher for Linux. Open a Windows EXE and Mirrors gives it its ow
 - **One prefix per game, or a shared one.** Drop a card onto another prefix to run a game together with its mod manager or tools.
 - **One library.** Press **Refresh** to find installed games from Steam, Heroic (Epic, GOG, Amazon) and Lutris, plus programs you added to Steam and programs inside your Wine prefixes. Covers are added automatically, and a penguin marks Linux versions.
 - **Steam prefixes too.** They are listed like your own. Drop a game onto a prefix, or pick another Proton, and it starts that way from Mirrors. Your Steam settings are never changed. [How it works](docs/english.md#steam-prefixes)
-- **Sandbox.** Drop EXEs you do not trust into a Windows desktop of their own, run them together and destroy it all when you are done. They cannot see your files. [What it does and does not stop](docs/english.md#sandbox)
+- **Sandbox** plugin. Drop EXEs you do not trust into a Windows desktop of their own, run them together and destroy it all when you are done. They cannot see your files. [What it does and does not stop](docs/english.md#sandbox)
 - **Emulators.** Folders for 17 systems, from NES to Switch, open in the emulator you have installed. [Supported systems](docs/linux-systems.md)
 - **Fullscreen mode** for keyboard or controller, with themes and sounds.
 - **Game translation** with the optional [Diyalog plugin](#translate-a-game). Pick two languages, press Translate.
 - **Play with a friend** through a direct bridge. Pick a nickname and picture, send one code and manage the lobby: kick, ban or make someone admin. No server and no account. [How it works](docs/friends.md)
+- **Remote Play** plugin. Only one of you needs the game. The other sees and hears it and plays with a controller. [How it works](docs/friends.md#remote-play)
 
 The interface is available in English, Turkish, Japanese and Russian.
 
@@ -28,25 +29,29 @@ The interface is available in English, Turkish, Japanese and Russian.
 
 Mirrors targets **CachyOS x86-64 with KDE Plasma 6**. You also need Vulkan drivers for your GPU and a few GB of free space.
 
-**1. Install the required packages.** This also updates your system.
+Run this one command. It lists the packages you are missing and asks before installing them.
 
 ```bash
-sudo pacman -Syu --needed qt6-base qt6-svg qt6-wayland kglobalaccel kglobalacceld \
-  kservice sdl3 python umu-launcher proton-cachyos-slr libarchive rsync \
-  desktop-file-utils xdg-utils xorg-xwayland bubblewrap gamescope lib32-gcc-libs
-```
-
-**2. Install Mirrors.**
-
-```bash
-curl -fL https://github.com/Niyaziutku/Mirrors/releases/download/v1.7.6/Mirrors-1.7.6-CachyOS-x86_64.tar.gz | tar xz && bash Mirrors-1.7.6-CachyOS-x86_64/install.sh --no-default
+curl -fL https://github.com/Niyaziutku/Mirrors/releases/download/v1.8.0/Mirrors-1.8.0-CachyOS-x86_64.tar.gz | tar xz && bash Mirrors-1.8.0-CachyOS-x86_64/install.sh --no-default
 ```
 
 Open Mirrors from the application menu, or run `~/.Mirrors/bin/mirrors`. Leave out `--no-default` if double-clicking an EXE should open Mirrors.
 
+### Plugins
+
+Out of the box Mirrors is a plain Proton launcher. **Plugins** in the sidebar adds the rest, and asks before it installs any package.
+
+| Plugin | Adds | Packages |
+|---|---|---|
+| **Sandbox** | Open EXEs you do not trust | gamescope |
+| **Remote Play** | Play one game together with a friend | gamescope, GStreamer, steam-devices |
+| **Diyalog** | Translate games | Crow Translate, 27 MB download |
+
+![Plugins with Sandbox and Remote Play installed](docs/plugins-en.png)
+
 ### Update
 
-Close Mirrors and your games, then run the command from step 2 of the latest release. It replaces the program and keeps your library, prefixes, Proton builds and settings. The previous program and library are saved under `~/.Mirrors/backup-*`. Game saves are not part of that backup.
+Close Mirrors and your games, then run the install command of the latest release. It replaces the program and keeps your library, prefixes, Proton builds and settings. The previous program and library are saved under `~/.Mirrors/backup-*`. Game saves are not part of that backup.
 
 <details>
 <summary>Verify the download or build from source</summary>
@@ -100,7 +105,9 @@ Translation needs an internet connection, and the game text is sent to public Mo
 2. The friend chooses **I am joining a friend**, pastes the code and joins the address Mirrors shows.
 3. The lobby lists everyone. The host can kick, ban and promote. A ban lasts until the bridge closes.
 
-Everyone needs Mirrors 1.6.1 or newer. If the router has no UPnP or your provider shares one address between customers, it works only on the same network or a shared VPN. [Details](docs/friends.md)
+**Only one of you has the game?** With the Remote Play plugin choose **Remote Play · I have the game**, pick it and send the code. Your friend joins the same way and the game opens in a window.
+
+Everyone needs Mirrors 1.6.1 or newer, for Remote Play 1.8.0. If the router has no UPnP or your provider shares one address between customers, it works only on the same network or a shared VPN. [Details](docs/friends.md)
 
 ## Good to know
 

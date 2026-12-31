@@ -31,9 +31,25 @@ Everyone sees who is in, up to 15 guests.
 
 These roles belong to the Mirrors lobby. They do not give operator rights inside the game. A ban recognizes the person’s Mirrors profile and internet address. Someone who changes both could return with the code, so close the bridge and send a new code if needed.
 
+### Remote Play
+
+Only one of you needs the game. The other sees it, hears it and plays with a controller, as if sitting next to you. Both of you install **Remote Play** under **Plugins** once.
+
+1. The one with the game chooses **Remote Play · I have the game**, picks a game from the Mirrors library and the quality, and presses **Open the game and create a code**.
+2. The friend chooses **I am joining a friend** and pastes the code. The game opens in its own window. F11 is fullscreen, Esc leaves.
+
+- The game must support several players on one computer (local co-op or split screen). Your friend’s controller appears as another Xbox controller. A friend can use two controllers.
+- Up to three friends can join. Each needs the chosen upload speed from the host: 6, 12 or 20 Mbit/s. When a line is too slow, Mirrors lowers the quality by itself instead of letting the picture lag.
+- Games are started from Mirrors. Steam games and games in a sandbox cannot be shared yet, use Steam’s own Remote Play Together for those.
+- Friends see only the game, not your screen, and hear only the game. They can use a controller, not your mouse or keyboard. What the game itself lets a controller do, they can do too.
+- A friend who only wants to watch needs no controller. If theirs does not reach the game, the host needs the `steam-devices` package and may have to log out and in once.
+
+Encoding uses your NVIDIA, AMD or Intel graphics card, or the processor if that fails.
+
 ### If it does not connect
 
-- Every computer needs Mirrors 1.6.1 or newer. Older codes do not work.
+- Every computer needs Mirrors 1.6.1 or newer. Older codes do not work. Remote Play needs 1.8.0 on both sides.
+- Turn off a VPN such as Proton VPN on the host while playing over the internet. It can block the way in.
 - Over the internet, the host’s router must support UPnP. Mirrors asks it to open a port and closes it again at the end. The host window says whether friends can join over the internet.
 - Some providers share one public address between customers (CGNAT). The bridge then works only on the same network or a shared VPN such as Tailscale. The other player can also try hosting.
 - Games that need official matchmaking, several ports or LAN discovery alone are not supported.
@@ -75,9 +91,25 @@ Herkes lobide kimlerin olduğunu görür. En çok 15 misafir girebilir.
 
 Bu yetkiler Mirrors lobisi içindir, oyunun içinde yönetici yapmaz. Ban, kişiyi Mirrors profili ve internet adresinden tanır. İkisini de değiştiren biri kodla dönebilir. Öyle olursa köprüyü kapatıp yeni kod gönder.
 
+### Remote Play
+
+Oyun birinizde olsun yeter. Diğeri görüntüsünü görür, sesini duyar ve yanındaymış gibi koluyla oynar. İkiniz de **Eklentiler**’den **Remote Play**’i bir kez kurun.
+
+1. Oyunu olan **Remote Play · Oyun bende** seçer, Mirrors kütüphanesinden oyunu ve kaliteyi işaretler, **Oyunu aç ve kod oluştur**’a basar.
+2. Arkadaşı **Arkadaşıma katılıyorum** seçer ve kodu yapıştırır. Oyun ayrı bir pencerede açılır. F11 tam ekran, Esc çıkış.
+
+- Oyun aynı bilgisayarda birden fazla oyuncuyu desteklemeli (yerel co-op veya bölünmüş ekran). Arkadaşının kolu ayrı bir Xbox kolu olarak görünür. Bir arkadaş iki kol kullanabilir.
+- En çok üç arkadaş katılabilir. Her biri için oyunu açanın seçtiği yükleme hızı gerekir: 6, 12 veya 20 Mbit/s. Hat yetmezse Mirrors görüntüyü geciktirmek yerine kaliteyi kendisi düşürür.
+- Oyun Mirrors’tan açılır. Steam oyunları ve sandbox’taki oyunlar şimdilik paylaşılamaz, Steam oyunları için Steam’in kendi Remote Play Together özelliğini kullan.
+- Arkadaşın ekranını değil yalnızca oyunu görür ve yalnızca oyunu duyar. Fareni ve klavyeni kullanamaz, yalnızca kol kullanır. Oyunun kolla izin verdiği her şeyi yapabilir.
+- Yalnızca izleyecek olana kol gerekmez. Kolu oyuna ulaşmıyorsa oyunu açanda `steam-devices` paketi olmalı, bir kez oturumu kapatıp açmak gerekebilir.
+
+Görüntüyü NVIDIA, AMD veya Intel ekran kartın sıkıştırır, olmazsa işlemci devreye girer.
+
 ### Bağlanmıyorsa
 
-- Bütün bilgisayarlarda Mirrors 1.6.1 veya üstü gerekir. Eski kodlar çalışmaz.
+- Bütün bilgisayarlarda Mirrors 1.6.1 veya üstü gerekir. Eski kodlar çalışmaz. Remote Play için ikinizde de 1.8.0 gerekir.
+- İnternetten oynarken oyunu açan kişi Proton VPN gibi bir VPN kullanıyorsa kapatsın. Bağlantının içeri girmesini engelleyebilir.
 - İnternet üzerinden oynamak için oyunu açanın modeminde UPnP açık olmalı. Mirrors modemden geçici bir port ister ve sonunda kapatır. Pencere, internetten katılmanın mümkün olup olmadığını yazar.
 - Bazı internet sağlayıcıları tek adresi birçok müşteriye verir (CGNAT). Bu durumda köprü yalnızca aynı ağda veya Tailscale gibi ortak bir VPN’de çalışır. Oyunu diğer kişinin açmasını da deneyebilirsiniz.
 - Resmî eşleştirme isteyen, birden çok port kullanan veya yalnızca LAN keşfiyle bulunan oyunlar desteklenmez.

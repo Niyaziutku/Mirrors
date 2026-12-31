@@ -4,6 +4,7 @@ QTimer::singleShot(380, &h, [&h] {
     #include "tests/steam-ui.inc"
     #include "tests/install-ui.inc"
     #include "tests/sandbox-ui.inc"
+    #include "tests/remote-ui.inc"
     #include "tests/profile-ui.inc"
     auto shot = [&h](Str name) {
         qApp->processEvents();

@@ -7,6 +7,12 @@ J sandboxFor(Str b) const {
     auto &from = mode == "on" ? own : all;
     return J{{"net", from["net"].toBool()}, {"sound", from["sound"].toBool()}};
 }
+// Without the plugin nothing falls back to opening such a program unprotected.
+bool needsSandbox() {
+    if (feature("sandbox")) return false;
+    error(t("Bu program yalnızca sandbox’ta açılır. Eklentiler’den Sandbox’ı kur.", "This program only opens in a sandbox. Install Sandbox under Plugins."));
+    return true;
+}
 bool sandboxed(Str b) const { return !sandboxFor(b).isEmpty(); }
 // The folder a program may see. Empty when it lies among other files: then only the EXE is shown.
 static Str programFolder(Str file) {
@@ -72,6 +78,7 @@ Str visiblePart(Str file, Str b) const {
 }
 bool openDesk(Str b) {
     if (jobs.contains(deskJob(b))) return true;
+    if (needsSandbox()) return false;
     auto runner = runnerPath(boxes.value(b).runner);
     if (closing || stopping.contains(b) || busy(b) || boxes.value(b).trash) return false;
     if (runner.isEmpty() || canonical(pref(b)) != pref(b)) {
@@ -304,7 +311,7 @@ void tryProgram(Str file = {}, Str b = {}) {
     startTrial(path->text(), b, folder->isChecked() ? folder->property("place").toString() : path->text(), net->isChecked(), sound->isChecked());
 }
 void startTrial(Str file, Str b, Str share, bool net, bool sound) {
-    if (closing) return;
+    if (closing || needsSandbox()) return;
     if (!QFileInfo(file).isFile() || !file.endsWith(".exe", Qt::CaseInsensitive)) { error(t("Geçerli bir EXE seç.", "Select a valid EXE.")); return; }
     auto runner = runnerPath(b.isEmpty() ? standard() : boxes.value(b).runner);
     if (runner.isEmpty()) {

@@ -229,6 +229,7 @@ void build() {
         refresh();
     },"tab");
     item(sandboxBtn,"shield",true);
+    if(!feature("sandbox")) sandboxBtn->hide();
     item(button(t("Kaynaklar","Sources"),[this]{sourcePanel();},"tab"),"sources");
     item(button(t("Eklentiler","Plugins"),[this]{pluginsPanel();},"tab"),"plugin");
     rail->addStretch();
@@ -327,7 +328,7 @@ void context(Str b, Str id) {
                 t("Oyunu çevir","Translate game"),[this,id,undo]{
                     if(undo) undoTranslation(id); else translateGame(id);
                 })->setEnabled(!busy(b));
-            if (!made(b)) m.addAction(t("Tek kullanımlık sandbox’ta aç", "Open in a throwaway sandbox"), [=, this] { tryProgram(games.value(id).file, b); })->setEnabled(!busy(b));
+            if (!made(b) && feature("sandbox")) m.addAction(t("Tek kullanımlık sandbox’ta aç", "Open in a throwaway sandbox"), [=, this] { tryProgram(games.value(id).file, b); })->setEnabled(!busy(b));
             m.addAction(t("Düzenle ve kapak", "Edit and artwork"), [=, this] { editGame(id); });
             m.addAction(t("Başka prefixe taşı", "Move to prefix"), [=, this] { chooseBox(id); });
         }

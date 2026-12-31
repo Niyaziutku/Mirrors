@@ -35,7 +35,7 @@ if sys.argv[1] == 'made': print('[{{"file": "out/result.txt", "size": 2048}}, {{
     (root/'tools/systemd-run').write_text('#!/usr/bin/python3\nimport os,sys\nc=sys.argv[sys.argv.index("--")+1:]\nos.execv(c[0],c)\n')
     (root/'tools/systemd-run').chmod(0o700)
     (root/'library.json').write_text(json.dumps(dict(format=1, boxes=[], games=[], settings=dict(
-        lang=int(os.getenv('SHOT_LANG', '1')), covers=False))))
+        lang=int(os.getenv('SHOT_LANG', '1')), covers=False, plugins=dict(sandbox=True)))))
     env = dict(os.environ, HOME=str(home), QT_QPA_PLATFORM='offscreen', MIRRORS_QA='1', MIRRORS_SANDBOX_UI='1', MIRRORS_FIXTURE='1',
                QT_FORCE_STDERR_LOGGING='1', XDG_CONFIG_HOME=str(home/'.config'))
     subprocess.run([root/'bin/mirrors'], env=env, check=True, timeout=45)
@@ -59,8 +59,9 @@ if sys.argv[1] == 'made': print('[{{"file": "out/result.txt", "size": 2048}}, {{
     assert desk[1] == [umu, 'explorer.exe', '/desktop=shell,'+size] and not desk[0]['net'] and desk[0]['prefix'] != lasting[0]['prefix']
     joins = [o for o in orders if o[0] == 'join']
     assert [o[1] for o in joins] == [desk[0]['id']]*2
-    assert [o[4:] for o in joins] == [[umu, 'explorer.exe', '/desktop=shell,'+size, 'Z:'+f.replace('/', '\\')]
-                                      for f in (lantern, str(home/'Downloads/Crack.exe'))], joins
+    # Both start at the same moment, so either may write first.
+    assert sorted(o[4:] for o in joins) == [[umu, 'explorer.exe', '/desktop=shell,'+size, 'Z:'+f.replace('/', '\\')]
+                                      for f in (str(home/'Downloads/Crack.exe'), lantern)], joins
     assert not Path(desk[0]['prefix']).exists() and Path(lasting[0]['prefix']).is_dir() and Path(lantern).is_file()
     assert len(set(ids)) == 6 and [o[1] for o in orders if o[0] == 'clean' and len(o) > 1] == ids, orders
     if shots := os.getenv('MIRRORS_SHOTS'):

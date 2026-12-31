@@ -12,7 +12,7 @@ chmod 700 "$XDG_RUNTIME_DIR"
 unset MIRRORS_CLIENT_TEST MIRRORS_FIXTURE MIRRORS_CATALOG MIRRORS_LIVE DBUS_SESSION_BUS_ADDRESS
 cmake -S . -B "$work/build" -G Ninja -DMIRRORS_TEST=ON -DCMAKE_BUILD_TYPE=Debug
 cmake --build "$work/build"
-cp "$work/build/mirrors" worker.py clients.py sandbox.py installed.py friend.py mirrors.svg "$work/app/bin/"
+cp "$work/build/mirrors" worker.py clients.py sandbox.py installed.py friend.py remote.py plugin.py mirrors.svg "$work/app/bin/"
 mkdir -p "$work/app/runners/GE-Proton10-1"
 ln -s /usr/bin/true "$work/app/runners/GE-Proton10-1/proton"
 cp -R themes "$work/app/"
@@ -29,20 +29,22 @@ if [[ -n ${MIRRORS_SHOTS:-} ]]; then cp "$work/app/"{library,library-en,library-
 test -s "$work/app/library.json"
 echo "PASS library smoke"
 # Independent tests run together. Every one must pass.
-suite=(worker clients sandbox installed update plugin game_text packs online_translation languages packages friend)
-declare -A running
-for name in "${suite[@]}"; do
-    python3 -IB "tests/$name.py" > "$work/$name.log" 2>&1 &
-    running[$name]=$!
-done
+suite=(worker clients sandbox installed update plugin game_text packs online_translation languages packages friend remote installer)
+windows=(sources steam_ui install_ui sandbox_ui remote_ui)
 failed=0
-for name in "${suite[@]}"; do
-    wait "${running[$name]}" || { echo "FAIL $name"; cat "$work/$name.log"; failed=1; }
-    grep '^PASS' "$work/$name.log" || true
-done
+together() {
+    local -A running
+    local name
+    for name in "$@"; do
+        python3 -B $isolated "tests/$name.py" "$work/build/mirrors" > "$work/$name.log" 2>&1 &
+        running[$name]=$!
+    done
+    for name in "$@"; do
+        wait "${running[$name]}" || { echo "FAIL $name"; cat "$work/$name.log"; failed=1; }
+        grep 'PASS' "$work/$name.log" || true
+    done
+}
+isolated=-I together "${suite[@]}"
+isolated=-I together "${windows[@]}"
+isolated=-I together profiles  # measures time, so it runs alone
 (( failed == 0 ))
-python3 -I tests/profiles.py "$work/build/mirrors"
-python3 -I tests/sources.py "$work/build/mirrors"
-python3 -I tests/steam_ui.py "$work/build/mirrors"
-python3 -I tests/install_ui.py "$work/build/mirrors"
-python3 -I tests/sandbox_ui.py "$work/build/mirrors"

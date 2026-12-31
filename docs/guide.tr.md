@@ -9,7 +9,7 @@ CachyOS x86-64, Plasma 6, systemd kullanıcı oturumu, multilib, GPU için Vulka
 ```bash
 sudo pacman -Syu --needed base-devel git cmake ninja qt6-base qt6-svg qt6-wayland \
   kglobalaccel kglobalacceld kservice sdl3 python umu-launcher proton-cachyos-slr \
-  libarchive rsync desktop-file-utils xdg-utils xorg-xwayland bubblewrap gamescope lib32-gcc-libs
+  libarchive rsync desktop-file-utils xdg-utils xorg-xwayland bubblewrap lib32-gcc-libs
 ```
 
 [Hazır sürümü kur veya güncelle](../README.tr.md#kurulum). `--no-default` EXE tercihini korur. İlk açılış UMU indirmesi gerektirebilir. Kurucu birkaç GB boş alan ve sistemde CachyOS Proton ister. Mirrors zaten kuruluysa günceller, kütüphaneni ve prefixlerini korur.
@@ -84,6 +84,8 @@ Steam prefixleri, Steam’e elle eklediğin programlarınki dahil, Mirrors’ın
 - 1.7.0 ve 1.7.1 ortak prefixi Steam’in başlatma seçeneklerine yazıyordu. Kullandıysan **Steam özellikleri** içinden `STEAM_COMPAT_DATA_PATH=…` bölümünü sil.
 
 ## Sandbox
+
+**Eklentiler**’den bir kez kurulur. Kullanan prefix varken kaldırılamaz, böylece sandbox’a koyduğun program onsuz açılmaz.
 
 Sandbox’taki program Proton’u, prefixini ve kendi klasörünü görür. Ev klasörün, diğer diskler, diğer programlar, masaüstün ve pano onun için yoktur. Kendi penceresinde çalışır, bu yüzden diğer pencereleri ve orada bastığın tuşları göremez.
 

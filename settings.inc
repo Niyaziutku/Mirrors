@@ -309,9 +309,10 @@ void settingsPanel() {
     warn->setWordWrap(true);
     cl->addWidget(warn);
     cl->addStretch();
-    auto closed = new QWidget;
+    auto closed = new QWidget(&d);
     auto sl = vbox(closed, 16);
-    tabs->addTab(closed, "Sandbox");
+    if (feature("sandbox")) tabs->addTab(closed, "Sandbox");
+    else closed->hide();
     auto now = settings["sandbox"].toObject();
     auto allClosed = check(t("Tüm Mirrors oyunlarını sandbox’ta aç", "Run all Mirrors games in a sandbox"), now["all"].toBool());
     allClosed->setProperty("part", "sandboxAll");

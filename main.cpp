@@ -235,6 +235,7 @@ class Hub : public QWidget {
         testing |= qEnvironmentVariableIsSet("MIRRORS_FIXTURE");
 #endif
         load();
+        keepFeatures();
         cleanSandbox(); // left over from a crash
         base = vbox(this, 0);
         base->setSpacing(0);

@@ -208,7 +208,34 @@ def install_crow():
     return CROW.is_file()
 
 
+PACKAGES = dict(
+    sandbox=('bubblewrap', 'gamescope', 'xorg-xwayland'),
+    remote=('gamescope', 'pipewire-audio', 'pipewire-pulse', 'python-gobject', 'gst-plugins-base', 'gst-plugins-good', 'gst-plugins-bad',
+            'gst-plugins-ugly', 'gst-libav', 'gst-plugin-pipewire', 'gst-plugin-va', 'steam-devices'))
+
+
+def missing(name):
+    """Packages of a Mirrors feature that are not installed. Packages that provide the same count too."""
+    run = subprocess.run(['/usr/bin/pacman', '-T', *PACKAGES[name]], stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=15)
+    if run.returncode not in (0, 127):
+        raise OSError('pacman')
+    return run.stdout.split()
+
+
+def install_packages(name):
+    """Ask the desktop for administrator approval once, for exactly these packages."""
+    if wanted := missing(name):
+        subprocess.run(['/usr/bin/pkexec', '/usr/bin/pacman', '-S', '--needed', '--noconfirm', *wanted],
+                       stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=3500)
+    return not missing(name)
+
+
 def main(root, args):
+    if len(args) == 2 and args[0] in ('--missing', '--install') and args[1] in PACKAGES:
+        if args[0] == '--install':
+            return 0 if install_packages(args[1]) else 3
+        print(*missing(args[1]), sep='\n')
+        return 0
     if args == ['--check-update']:
         print(latest()[0])
         return 0

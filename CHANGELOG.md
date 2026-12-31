@@ -1,5 +1,11 @@
 # Mirrors
 
+## v1.8.0 · Linux
+- Remote Play · Oyun birinizde olsun yeter. Arkadaşın görüntüyü ve sesi alır, kendi koluyla oynar. Yalnızca oyunu görür. Remote Play: only one of you needs the game. Your friend sees and hears it and plays with their own controller, and sees nothing else.
+- Yavaş internette görüntü geride kalmaz, kalite kendiliğinden ayarlanır. On a slow line the quality adapts instead of the picture falling behind.
+- Eklentiler · Sandbox ve Remote Play artık isteğe bağlı. Kurmazsan Mirrors düz bir Proton başlatıcısıdır. Sandbox kullananlarda açık kalır. Sandbox and Remote Play are optional plugins now. Sandbox stays on for those who already use it.
+- Kurulum tek komut · Eksik paketleri gösterir ve kurmadan önce sorar. The installer shows missing packages and asks before installing them.
+
 ## v1.7.6 · Linux
 - Güvenlik düzeltmesi · 1.7.5’te sandbox’ı açık bir prefixteki zararlı program, ikinci açılışta sandbox’tan çıkıp dosyalarına ulaşabiliyordu. Tek kullanımlık sandbox etkilenmiyordu. Security fix: in 1.7.5 a malicious program in a sandboxed prefix could reach your files when started a second time. Throwaway sandboxes were not affected.
 - Sandbox artık prefix gibi · Yeni sandbox oluştur, içine birden çok EXE at, tek bir Windows masaüstünde birlikte çalıştır. Sandboxes work like prefixes: add several EXEs and run them together on one Windows desktop.
