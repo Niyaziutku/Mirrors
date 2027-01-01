@@ -515,7 +515,7 @@ void externalTile(QHBoxLayout *row, Str key) {
     tile->movable = !app.isEmpty();
     tile->setAcceptDrops(!app.isEmpty());
     tile->dropped = [this, key](Str id) { QTimer::singleShot(0, this, [this, key, id] { if (id != key) shareSteam(id, steamPrefix(key)); }); };
-    tile->external = [this](QStringList files) { for (auto &f : files) add(f, {}, false); };
+    tile->external = [this](QStringList files) { drop({}, files); };
     tile->action = [this, key] { playOrStop(key); };
     tile->menu = [this, key] { QTimer::singleShot(0, this, [this, key] { sourceMenu(key); }); };
     tile->pick = [this, key] {
@@ -540,8 +540,7 @@ PrefixHeader *steamHeader(Str title, Str prefix, bool open) {
     header->setAccessibleName(title);
     header->setToolTip(title);
     header->addFiles = [this, prefix](QStringList files) {
-        auto box = boxOf(prefix);
-        for (auto &f : files) add(f, box, false);
+        drop(boxOf(prefix), files);
     };
     header->receive = [this, prefix](Str key) {
         QTimer::singleShot(0, this, [this, prefix, key] {

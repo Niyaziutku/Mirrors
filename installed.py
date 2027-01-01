@@ -2,17 +2,24 @@
 
 Reads shortcuts, the uninstall list and new files of one prefix. Prints JSON, changes nothing.
 SINCE is a Unix time. 0 lists everything that is installed in the prefix.
+
+installed.py live PREFIX SINCE EXE...            the same while the setup still runs
+installed.py place PREFIX FOLDER copy|link PATH...  puts files or folders into the prefix and lists their programs
 """
 import json
 import os
 from pathlib import Path
 import re
+import shutil
+import signal
 import struct
+import subprocess
 import sys
 import time
 
 SKIP = re.compile(r'(?i)^(?:unins.*|.*uninst.*|setup.*|.*setup|.*install(?:er)?|update(?:r)?|.*crash.*|vc_?redist.*|dxsetup|dxwebsetup'
                   r'|dotnet.*|ndp\d.*|redist.*|oalinst|.*helper|.*service|iexplore|wmplayer|wordpad|notepad|wabmig)\.exe$')
+SURE = 80  # a shortcut or the uninstall list names it
 FOLDERS = {'windows', 'programdata', 'common files', 'internet explorer', 'windows media player', 'windows nt',
            'temp', '_redist', '_commonredist', 'redist', '__installer', 'dotnet', 'directx', 'package cache'}
 SIDE = re.compile(r'(?i)config|setting|server|editor|tool|patch|report|console|benchmark|language|readme|register')
@@ -125,7 +132,7 @@ def plain(text):
     return re.sub(r'[\W_]+', '', text).casefold()
 
 
-def find(prefix, since, started):
+def find(prefix, since, started, again=True):
     drive = prefix/'drive_c'
     if not drive.is_dir() or drive.is_symlink():
         return []
@@ -165,7 +172,7 @@ def find(prefix, since, started):
     for entry in registry(prefix):
         fresh, name = entry['time'] >= int(since), entry.get('DisplayName', '')
         icon = re.sub(r',-?\d+$', '', entry.get('DisplayIcon', '')).strip('" ')
-        add(unix(prefix, icon), 80, fresh, name)
+        add(unix(prefix, icon), 80, fresh, re.sub(r'(?i)[\s,-]*\b(?:version|sürüm|v)?\s*\d+(?:\.\d+)+.*$', '', name) or name)
         place = unix(prefix, entry.get('InstallLocation', '').strip('" '))
         # Never walk a whole drive or home because of a careless entry.
         if place and place.is_dir() and len(place.parts) > 3 and place != Path.home():
@@ -179,23 +186,101 @@ def find(prefix, since, started):
                     add(path, 30, True)
 
     rows = [(p, i) for p, i in found.items() if i['fresh']]
-    if since and not rows and setups:
+    if since and not rows and setups and again:
         rows = [(p, i) for p, i in found.items() if drive in p.parents]  # installed again over itself, or missed before
+    return rank((p, i['score'], i['name']) for p, i in rows)
+
+
+def rank(rows):
+    """The likely game first, its tools last."""
     out = []
-    for path, info in rows:
-        score = info['score']
+    for path, score, name in rows:
         stem = plain(path.stem)
         if SIDE.search(path.stem):
             score -= 25
-        if len(stem) > 2 and any(stem in plain(t) or plain(t) in stem for t in (path.parent.name, info['name']) if plain(t)):
+        if len(stem) > 2 and any(stem in plain(t) or plain(t) in stem for t in (path.parent.name, name) if plain(t)):
             score += 12
-        out.append(dict(file=str(path), score=score, size=path.stat().st_size))
+        out.append(dict(file=str(path), score=score, size=path.stat().st_size, name=name))
     out.sort(key=lambda r: (-r['score'], -r['size'], r['file']))
     return out[:200]
 
 
+def size(path):
+    total = 0
+    for here, names, files in os.walk(path) if path.is_dir() else [(path.parent, [], [path.name])]:
+        for f in files:
+            try:
+                total += os.lstat(os.path.join(here, f)).st_blocks*512
+            except OSError:
+                pass
+    return total
+
+
+def place(prefix, folder, link, sources):
+    """A new item appears complete or not at all. An existing one is merged, as the user confirmed."""
+    drive = (prefix/'drive_c').resolve()
+    folder = folder.resolve(strict=True)
+    if drive.parent != prefix.resolve() or not (folder == drive or drive in folder.parents):
+        raise ValueError('outside')  # a program may have put a link there
+    found, total, shown = [], 0 if link else sum(size(s) for s in sources), 0
+    free = shutil.disk_usage(folder).free
+    for source in sources:
+        target = folder/source.name
+        if source.resolve() in (folder, *folder.parents) or target.is_symlink():
+            raise ValueError('itself')
+        if link:
+            target.symlink_to(source.resolve())
+        elif drive not in source.resolve().parents:
+            part = target if target.exists() else folder/f'.mirrors-{os.getpid()}'
+            copy = subprocess.Popen(['/usr/bin/cp', '-a', '--reflink=auto', '--remove-destination', '-T', '--', source, part], stdin=subprocess.DEVNULL)
+            try:
+                while True:
+                    try:
+                        code = copy.wait(.4)
+                        break
+                    except subprocess.TimeoutExpired:
+                        percent = min(99, max(0, free-shutil.disk_usage(folder).free)*100//max(total, 1))
+                        if percent > shown:
+                            shown = percent
+                            print(percent, flush=True)
+                if code:
+                    raise OSError('copy')
+                if part != target:
+                    os.rename(part, target)
+            finally:
+                if copy.poll() is None:
+                    copy.kill()
+                    copy.wait()
+                if part != target:
+                    if part.is_dir() and not part.is_symlink():
+                        shutil.rmtree(part, ignore_errors=True)
+                    else:
+                        part.unlink(missing_ok=True)
+        else:
+            target = source
+        if target.is_dir():
+            base = target.resolve()
+            # The game usually lies on top, its parts below.
+            found += [(p.resolve(), 30-2*(len(p.parts)-len(base.parts)), source.name) for p in programs(base, 7, [200000])]
+    return rank(found)
+
+
 def main():
+    if sys.argv[1] == 'place':
+        signal.signal(signal.SIGTERM, lambda *_: sys.exit(130))
+        prefix, folder, how, *sources = sys.argv[2:]
+        print(json.dumps(dict(programs=place(Path(prefix), Path(folder), how == 'link', [Path(s) for s in sources]))))
+        return
+    live = sys.argv[1] == 'live'
+    if live:
+        del sys.argv[1]
     prefix, since, started = Path(sys.argv[1]), float(sys.argv[2]), sys.argv[3:]
+    if live:
+        setups = [p for p in started if is_setup(p)]
+        # Nothing but shortcuts counts yet: they appear at the end, when the files are in place.
+        rows = [r for r in find(prefix, since, setups, False) if r['score'] >= SURE] if setups else []
+        print(json.dumps(dict(setup=bool(setups), programs=rows)))
+        return
     setup = any(is_setup(p) for p in started)
     rows = find(prefix, since, started)
     if setup and (not rows or rows[0]['score'] < 80):

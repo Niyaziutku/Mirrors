@@ -334,6 +334,8 @@ void context(Str b, Str id) {
         }
         m.addAction(t("Prefix ayarları", "Prefix settings"), [=, this] { editBox(b); });
         m.addAction(t("EXE ekle", "Add EXE"), [=, this] { chooseFile(b); });
+        m.addAction(t("Klasör ekle", "Add folder"), [=, this] { chooseFolder(b); })->setEnabled(!busy(b));
+        m.addAction(t("Dosya ekle", "Add files"), [=, this] { chooseFiles(b); })->setEnabled(!busy(b));
         m.addAction(t("Kurulu programları bul", "Find installed programs"), [=, this] { detect(b, true); })->setEnabled(!busy(b));
         auto hideAction=m.addAction(ico("hidden"), boxes.value(b).hidden ?
             t("Kütüphanede göster","Show in library") : t("Prefixi gizle","Hide prefix"),
@@ -453,8 +455,7 @@ void dropEvent(QDropEvent *e) override {
     e->accept();
     auto b = sandboxTarget();
     if (sandboxView && b.isEmpty()) return;
-    for (auto &f : paths)
-        add(f, b, false);
+    drop(b, paths);
 }
 int columns() const { return qMax(1, (width() - 240) / 250); }
 void resizeEvent(QResizeEvent *) override {
@@ -537,6 +538,9 @@ QWidget *details(Str b) {
     }
     row->addWidget(button(made(b) ? t("Sandbox ayarları", "Sandbox settings") : t("Prefix ayarları", "Prefix settings"), [this, b] { editBox(b); }));
     row->addWidget(button(t("＋ EXE", "＋ EXE"), [=, this] { chooseFile(b); }));
+    auto folder = button(t("＋ Klasör", "＋ Folder"), [=, this] { chooseFolder(b); });
+    folder->setEnabled(!busy(b));
+    row->addWidget(folder);
     row->addStretch();
     auto rem = button(
         t("Kaldır", "Remove"),
@@ -705,7 +709,7 @@ void refresh() {
             });
         };
         auto addFiles = [this,b](QStringList paths) {
-            for (auto &f : paths) add(f,b,false);
+            drop(b,paths);
         };
         header->receive = receive;
         header->addFiles = addFiles;

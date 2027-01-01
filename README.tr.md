@@ -10,6 +10,8 @@ Linux için Proton oyun başlatıcısı. Bir Windows EXE’si aç, Mirrors ona a
 
 - **Uğraşsız Proton.** GE-Proton, UMU-Proton, CachyOS ve Valve Experimental sürümlerini Ayarlar’dan indir veya Steam’in kurduklarını kullan, her oyun için ayrı sürüm seç. Eski sürümler korunur.
 - **Oyun başına ayrı veya ortak prefix.** Bir kartı başka bir prefixe bırakarak oyunu mod yöneticisi ve araçlarıyla birlikte çalıştır.
+- **Klasör ve dosya da olur.** Oyun klasörünü, modu veya kayıt dosyasını prefixin üstüne bırak. Mirrors kopyalar ya da bağlantı kurar, içindeki oyunu bulup ekler. Boş alana bırakılan klasör kendi prefixini alır.
+- **Kurulum bitince oyun hazır.** Mirrors kurulumun ne kurduğunu anlar ve aynı prefixe ekler, kurulum penceresi açık kalsa bile.
 - **Tek kütüphane.** **Yenile** düğmesi Steam, Heroic (Epic, GOG, Amazon) ve Lutris’teki kurulu oyunları, Steam’e elle eklediklerini ve Wine prefixlerindeki programları bulur. Kapaklar kendiliğinden gelir, Linux sürümlerinin yanında penguen çıkar.
 - **Steam prefixleri de burada.** Kendi prefixlerin gibi listelenir. Oyunu bir prefixin üstüne bırak veya başka bir Proton seç, Mirrors’tan öyle açılsın. Steam ayarların hiç değişmez. [Nasıl çalışır](docs/guide.tr.md#steam-prefixleri)
 - **Sandbox** eklentisi. Güvenmediğin EXE’leri ayrı bir Windows masaüstüne at, birlikte çalıştır, işin bitince hepsini yok et. Dosyalarını göremezler. [Neyi durdurur, neyi durdurmaz](docs/guide.tr.md#sandbox)
@@ -32,7 +34,7 @@ Mirrors **CachyOS x86-64 ve KDE Plasma 6** için hazırlanır. Ekran kartının 
 Tek komut yeter. Eksik paketleri gösterir ve kurmadan önce sorar.
 
 ```bash
-curl -fL https://github.com/Niyaziutku/Mirrors/releases/download/v1.8.0/Mirrors-1.8.0-CachyOS-x86_64.tar.gz | tar xz && bash Mirrors-1.8.0-CachyOS-x86_64/install.sh --no-default
+curl -fL https://github.com/Niyaziutku/Mirrors/releases/download/v1.8.1/Mirrors-1.8.1-CachyOS-x86_64.tar.gz | tar xz && bash Mirrors-1.8.1-CachyOS-x86_64/install.sh --no-default
 ```
 
 Uygulama menüsünden Mirrors’ı aç veya `~/.Mirrors/bin/mirrors` çalıştır. EXE’lere çift tıklayınca Mirrors açılsın istersen `--no-default` kısmını çıkar.
@@ -75,8 +77,8 @@ Sonraki güncellemelerde aynı klasörde `git pull` ve `bash install.sh` yeterli
 
 ## İlk oyun
 
-1. EXE’yi pencereye bırak veya Dolphin’de sağ tıklayıp Mirrors ile aç.
-2. Prefixi seç ve **Oyna**’ya bas. Kurulum dosyasıysa kurulumu bitir, Mirrors kurulan oyunu bulup sana önerir.
+1. EXE’yi veya oyun klasörünü pencereye bırak veya Dolphin’de sağ tıklayıp Mirrors ile aç.
+2. Prefixi seç ve **Oyna**’ya bas. Kurulum dosyasıysa kurulumu bitir, kurulan oyun aynı prefixte belirir. Mirrors hangi program olduğundan emin değilse sorar.
 3. Oyun sorun çıkarırsa **Prefix ayarları** altında başka bir Proton sürümünü veya **Başlatma seçenekleri** içindeki bir şablonu dene.
 
 **F11** tam ekranı açar. **Meta+Alt+M** kütüphaneyi gösterir veya gizler. Bir prefixi gizlemek için sağ tıkla.

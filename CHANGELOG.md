@@ -1,5 +1,11 @@
 # Mirrors
 
+## v1.8.1 · Linux
+- Klasör, mod, kayıt veya herhangi bir dosyayı prefixin üstüne bırak ya da **＋ Klasör** ile ekle. Kopyalar veya yer kaplamadan bağlantı kurar, içindeki oyunu bulup listeye ekler. Drop a folder, mod, save or any other file onto a prefix, or use **＋ Folder**. It is copied or linked, and the game inside is added.
+- Boş alana bırakılan klasör kendi prefixini alır. A folder dropped on an empty spot gets its own prefix.
+- Kurulan oyun kendiliğinden prefixte belirir, kurulum penceresi veya sandbox masaüstü açık kalsa bile. Emin olunamazsa yine sorulur. An installed game appears in its prefix by itself, even while the setup or sandbox desktop stays open. Unclear cases still ask.
+- Kurulan oyun kısayolundaki adı alır. Installed games take the name of their shortcut.
+
 ## v1.8.0 · Linux
 - Remote Play · Oyun birinizde olsun yeter. Arkadaşın görüntüyü ve sesi alır, kendi koluyla oynar. Yalnızca oyunu görür. Remote Play: only one of you needs the game. Your friend sees and hears it and plays with their own controller, and sees nothing else.
 - Yavaş internette görüntü geride kalmaz, kalite kendiliğinden ayarlanır. On a slow line the quality adapts instead of the picture falling behind.

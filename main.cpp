@@ -55,8 +55,8 @@ static Str slug(Str name) {
 static QStringList filesOf(const QMimeData *data) {
     QStringList list;
     for (auto u : data->urls())
-        if (u.isLocalFile() && u.toLocalFile().endsWith(".exe", Qt::CaseInsensitive))
-            list << u.toLocalFile();
+        if (u.isLocalFile() && QFileInfo::exists(u.toLocalFile()))
+            list << QDir::cleanPath(u.toLocalFile());
     return list;
 }
 static void reveal(Str path) { QDesktopServices::openUrl(QUrl::fromLocalFile(path)); }
@@ -349,7 +349,7 @@ class Hub : public QWidget {
     }
     QSet<Str> deleting;
     bool busy(Str b) const {
-        if (deleting.contains(b)) return true;
+        if (deleting.contains(b) || filling.contains(b)) return true;
         for (auto &j : jobs)
             if (j.box == b)
                 return true;
@@ -494,6 +494,7 @@ class Hub : public QWidget {
 #include "profiles.inc"
 #include "sandbox.inc"
 #include "engine.inc"
+#include "files.inc"
 #include "friend.inc"
 #include "plugins.inc"
 #include "translation.inc"

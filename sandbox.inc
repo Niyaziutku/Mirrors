@@ -133,6 +133,7 @@ void launchInDesk(Str id, LaunchPlan plan) {
     for (auto it = plan.vars.cbegin(); it != plan.vars.cend(); ++it) vars[it.key()] = it.value();
     J order{{"cwd", plan.cwd.isEmpty() ? QFileInfo(g.file).absolutePath() : plan.cwd}, {"vars", vars}};
     ran[g.box] << g.file;
+    if (!watching.contains(g.box)) watch(g.box);
     games[id].last = QDateTime::currentMSecsSinceEpoch();
     start(id, g.box, "mirrors-" + g.box, cleanEnvironment(), root,
           QStringList{"/usr/bin/python3", "-IB", root + "/bin/sandbox.py", "join", desk["session"].toString(),

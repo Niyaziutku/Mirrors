@@ -17,7 +17,7 @@ if (qEnvironmentVariableIsSet("MIRRORS_INSTALL_UI")) {
         if (!list) return;
         ++asked;
         if (list->count() != 2 || list->item(0)->checkState() != Qt::Checked || list->item(1)->checkState() == Qt::Checked ||
-            !list->item(0)->data(Qt::UserRole).toString().endsWith("/Lantern/Lantern.exe")) qFatal("Suggestion");
+            !list->item(0)->data(Qt::UserRole).toString().endsWith("/Lantern/Lantern.exe")) qFatal("Suggestion %d: %s", list->count(), qPrintable(list->item(0)->text()));
         d->grab().save(root + "/installed.png");
         for (auto b : d->findChildren<QPushButton *>()) if (b->text() == press) { b->click(); return; }
         qFatal("Button");
@@ -47,7 +47,60 @@ if (qEnvironmentVariableIsSet("MIRRORS_INSTALL_UI")) {
     h.launch(cancelled);
     settle();
     if (asked != 3 || !h.message->text().contains(t("Kurulan program bulunamadı", "No installed program found"))) qFatal("Empty result");
-    fprintf(stderr, "PASS setup result offered, skipped, repeated, searched by hand, started, and an empty setup explained\n");
+    // A setup that stays open: its game appears in the prefix meanwhile, once, without a question.
+    auto open = h.add(root + "/samples/OpenSetup.exe", {}, false);
+    auto place = h.games[open].box;
+    h.launch(open);
+    until([&] { return h.members(place).size() == 2; }, "game of an open setup");
+    if (!h.busy(place) || asked != 3 || h.games[h.picked(place)].name != "Beacon" || !h.message->text().contains("Beacon")) qFatal("Live result");
+    h.grab().save(root + "/installed-live.png");
+    h.launch(h.picked(place));
+    if (h.jobs.size() != 1 || !h.message->text().contains(t("kurulum penceresini", "setup window"))) qFatal("Started beside the setup");
+    h.stop(place);
+    settle();
+    if (asked != 3 || h.members(place).size() != 2) qFatal("Asked twice");
+
+    // Folders and files dropped on a prefix or on the window.
+    auto accept = [&](QWidget *target, QStringList paths, std::function<void(QDialog *)> look) {
+        QMimeData data;
+        QList<QUrl> urls;
+        for (auto &p : paths) urls << QUrl::fromLocalFile(p);
+        data.setUrls(urls);
+        QDragEnterEvent enter(QPointF(4, 4), Qt::CopyAction, &data, Qt::LeftButton, Qt::NoModifier);
+        QApplication::sendEvent(target, &enter);
+        QDropEvent drop(QPointF(4, 4), Qt::CopyAction, &data, Qt::LeftButton, Qt::NoModifier);
+        QApplication::sendEvent(target, &drop);
+        if (!drop.isAccepted()) qFatal("Drop refused");
+        bool done = false;
+        QTimer timer;
+        QObject::connect(&timer, &QTimer::timeout, &h, [&] {
+            auto d = qobject_cast<QDialog *>(QApplication::activeModalWidget());
+            if (!d) return;
+            timer.stop();
+            d->grab().save(root + "/place.png");
+            look(d);
+            done = true;
+            d->findChild<QPushButton *>("primary")->click();
+        });
+        timer.start(20);
+        until([&] { return done; }, "add window");
+        settle();
+    };
+    auto combo = [](QDialog *d) { for (auto c : d->findChildren<QComboBox *>()) if (c->property("part") == "place") return c; qFatal("Place"); };
+    accept(h.anchors[place], {root + "/shelf/Pocket Game"}, [&](QDialog *d) {
+        if (combo(d)->currentData().toString() != pref(place) + "/drive_c/Games") qFatal("Default folder");
+    });
+    auto pocket = pref(place) + "/drive_c/Games/Pocket Game/Pocket.exe";
+    if (h.members(place).size() != 3 || h.games[h.picked(place)].file != pocket || !QFileInfo::exists(root + "/shelf/Pocket Game/Pocket.exe")) qFatal("Folder");
+    accept(h.anchors[place], {root + "/samples/save.dat"}, [&](QDialog *d) {
+        if (combo(d)->currentData().toString() != QFileInfo(pocket).absolutePath()) qFatal("Not beside the game");
+    });
+    if (!QFileInfo::exists(QFileInfo(pocket).absolutePath() + "/save.dat")) qFatal("File");
+    int boxes = h.boxes.size();
+    accept(&h, {root + "/shelf/Pocket Game"}, [&](QDialog *d) { if (!combo(d)->isHidden()) qFatal("Place for a new prefix"); });
+    if (h.boxes.size() != boxes + 1 || h.members(h.selected).size() != 1 || h.games[h.picked(h.selected)].file == pocket) qFatal("Folder as a prefix");
+    h.grab().save(root + "/place-library.png");
+    fprintf(stderr, "PASS setup result offered, skipped, repeated, searched by hand, started, an empty setup explained, an open setup noticed, folders and files dropped\n");
     h.close();
     return;
 }

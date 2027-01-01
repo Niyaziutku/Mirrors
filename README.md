@@ -10,6 +10,8 @@ A Proton game launcher for Linux. Open a Windows EXE and Mirrors gives it its ow
 
 - **Proton without the setup.** Download GE-Proton, UMU-Proton, CachyOS or Valve Experimental builds from Settings, or use the ones Steam installed, and choose one per game. Older versions are kept.
 - **One prefix per game, or a shared one.** Drop a card onto another prefix to run a game together with its mod manager or tools.
+- **Folders and files too.** Drop a game folder, a mod or a save onto a prefix. Mirrors copies or links it and adds the game it finds inside. Dropped on an empty spot, a folder gets a prefix of its own.
+- **Setups end with the game.** Mirrors notices what a setup installed and puts it into the same prefix, even while the setup is still open.
 - **One library.** Press **Refresh** to find installed games from Steam, Heroic (Epic, GOG, Amazon) and Lutris, plus programs you added to Steam and programs inside your Wine prefixes. Covers are added automatically, and a penguin marks Linux versions.
 - **Steam prefixes too.** They are listed like your own. Drop a game onto a prefix, or pick another Proton, and it starts that way from Mirrors. Your Steam settings are never changed. [How it works](docs/english.md#steam-prefixes)
 - **Sandbox** plugin. Drop EXEs you do not trust into a Windows desktop of their own, run them together and destroy it all when you are done. They cannot see your files. [What it does and does not stop](docs/english.md#sandbox)
@@ -32,7 +34,7 @@ Mirrors targets **CachyOS x86-64 with KDE Plasma 6**. You also need Vulkan drive
 Run this one command. It lists the packages you are missing and asks before installing them.
 
 ```bash
-curl -fL https://github.com/Niyaziutku/Mirrors/releases/download/v1.8.0/Mirrors-1.8.0-CachyOS-x86_64.tar.gz | tar xz && bash Mirrors-1.8.0-CachyOS-x86_64/install.sh --no-default
+curl -fL https://github.com/Niyaziutku/Mirrors/releases/download/v1.8.1/Mirrors-1.8.1-CachyOS-x86_64.tar.gz | tar xz && bash Mirrors-1.8.1-CachyOS-x86_64/install.sh --no-default
 ```
 
 Open Mirrors from the application menu, or run `~/.Mirrors/bin/mirrors`. Leave out `--no-default` if double-clicking an EXE should open Mirrors.
@@ -75,8 +77,8 @@ Later, `git pull` and `bash install.sh` in the same folder build and install the
 
 ## First game
 
-1. Drop an EXE onto the window, or right-click it in Dolphin and open it with Mirrors.
-2. Select the prefix and press **Play**. For a setup program, just finish the installation. Mirrors then finds the installed game and suggests it.
+1. Drop an EXE or a game folder onto the window, or right-click it in Dolphin and open it with Mirrors.
+2. Select the prefix and press **Play**. For a setup program, just finish the installation. The installed game appears in the same prefix. If Mirrors is not sure which program it is, it asks.
 3. If a game misbehaves, try another Proton build under **Prefix settings**, or a template under **Launch options**.
 
 **F11** opens fullscreen. **Meta+Alt+M** shows or hides the library. Right-click a prefix to hide it.

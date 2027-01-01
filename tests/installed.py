@@ -100,3 +100,43 @@ with tempfile.TemporaryDirectory() as temp:
     prefix = home/'missing'
     assert run(start, setup) == (True, [])
     print('PASS damaged registry, link loops and a missing prefix')
+
+    # While the setup runs only shortcuts count, and the end result is the same program.
+    def call(*args):
+        out = subprocess.run([sys.executable, '-IB', 'installed.py', *map(str, args)], capture_output=True, text=True, timeout=20)
+        return json.loads(out.stdout.splitlines()[-1]) if not out.returncode else None
+    prefix = home/'prefixes/live'
+    drive = prefix/'drive_c'
+    lamp = put(drive/'Games/Lamp/Lamp.exe', b'MZ')
+    start = time.time()-5
+    assert call('live', prefix, start, portable) == dict(setup=False, programs=[])
+    assert call('live', prefix, start, setup) == dict(setup=True, programs=[])
+    put(drive/'users/steamuser/Desktop/Lamp.lnk', lnk('C:\\Games\\Lamp\\Lamp.exe'))
+    assert [r['file'] for r in call('live', prefix, start, setup)['programs']] == [str(lamp)]
+    print('PASS setup that is still open')
+
+    # Folders and files move in whole, keep their dates and never leave the prefix.
+    pack = home/'My Game'
+    put(pack/'Tools/Config.exe', b'MZ')
+    put(pack/'Engine/Binaries/Win64/CrashReportClient.exe', b'MZ')
+    main = put(pack/'MyGame.exe', b'MZ')
+    save = put(home/'save.dat', b'new')
+    games = drive/'Games'
+    got = [Path(r['file']) for r in call('place', prefix, games, 'copy', pack, save)['programs']]
+    assert got == [games/'My Game/MyGame.exe', games/'My Game/Tools/Config.exe'] and (games/'save.dat').stat().st_mtime == 1
+    assert main.is_file() and not list(games.glob('.mirrors-*'))
+    save.write_bytes(b'newer')
+    (games/'My Game/extra.txt').write_text('mine')
+    assert call('place', prefix, games, 'copy', save, pack) and (games/'save.dat').read_bytes() == b'newer' and (games/'My Game/extra.txt').exists()
+    linked = call('place', prefix, drive, 'link', pack)['programs']
+    assert (drive/'My Game').is_symlink() and linked[0]['file'] == str(main)
+    outside = home/'outside'
+    outside.mkdir()
+    (drive/'trap').symlink_to(outside)
+    (games/'link.dat').symlink_to(home/'precious')
+    put(home/'precious', b'keep')
+    put(home/'x/link.dat', b'evil')
+    for bad in ((drive/'trap', save), (outside, save), (prefix, save), (games, home), (games, home/'x/link.dat'), (games, home/'nothing')):
+        assert call('place', prefix, bad[0], 'copy', bad[1]) is None, bad
+    assert not list(outside.iterdir()) and (home/'precious').read_bytes() == b'keep' and not list(games.glob('.mirrors-*'))
+    print('PASS folders and files into a prefix, merging, links and no way out')

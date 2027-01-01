@@ -2,7 +2,35 @@ QMap<Str, QStringList> scopes;
 QMap<Str, double> began;    // prefix → when its session started
 QMap<Str, QStringList> ran; // prefix → EXE files started in that session
 QSet<Str> searching;
+QSet<Str> solo; // prefixes whose session cannot take a second program
 QSet<Str> stopping;
+// While a setup is open, look every few seconds. Many keep a window or the game open, and a sandbox desktop stays open anyway.
+QSet<Str> watching;
+void watch(Str b, QJsonArray before = {}, int pause = 5000) {
+    watching.insert(b);
+    QTimer::singleShot(testing ? 300 : pause, this, [=, this] {
+        if (closing || !busy(b) || ran.value(b).isEmpty() || !boxes.contains(b)) { watching.remove(b); return; }
+        auto p = worker(60000);
+        auto took = std::make_shared<QElapsedTimer>();
+        took->start();
+        connect(p, &QProcess::errorOccurred, this, [=, this](auto e) { if (e == QProcess::FailedToStart) watching.remove(b); });
+        connect(p, &QProcess::finished, this, [=, this](int rc) {
+            auto o = QJsonDocument::fromJson(p->readAllStandardOutput()).object();
+            if (rc || closing || !boxes.contains(b) || !busy(b) || !o["setup"].toBool()) { watching.remove(b); return; }
+            auto rows = o["programs"].toArray();
+            // Twice the same: nothing is being written any more.
+            if (!rows.isEmpty() && rows == before && !QApplication::activeModalWidget()) {
+                bool known = std::any_of(games.cbegin(), games.cend(), [&](auto &g) { return g.box == b && g.file == rows[0].toObject()["file"].toString(); });
+                if (!known) { ran.remove(b); offerInstalled(b, rows, true, true); }
+                watching.remove(b); // a reinstalled game is left to the search at the end
+                return;
+            }
+            watch(b, rows, qBound(5000, int(took->elapsed()) * 10, 30000));
+        });
+        p->setStandardErrorFile(QProcess::nullDevice());
+        p->start("/usr/bin/python3", QStringList{"-IB", root + "/bin/installed.py", "live", pref(b), Str::number(began.value(b), 'f', 2)} + ran.value(b));
+    });
+}
 // After a session, installed.py looks for what it left in the prefix. A setup always gets an answer.
 void detect(Str b, bool manual = false) {
     if (!boxes.contains(b) || boxes[b].trash || busy(b) || closing || searching.contains(b)) return;
@@ -20,14 +48,15 @@ void detect(Str b, bool manual = false) {
             if (manual) note(t("Arama tamamlanamadı.", "The search did not finish."));
             return;
         }
-        offerInstalled(b, o["programs"].toArray(), manual || o["setup"].toBool());
+        offerInstalled(b, o["programs"].toArray(), manual || o["setup"].toBool(), !manual);
     });
     connect(p, &QProcess::errorOccurred, this, [=, this](auto e) { if (e == QProcess::FailedToStart) searching.remove(b); });
     p->setStandardErrorFile(QProcess::nullDevice());
     p->start("/usr/bin/python3", QStringList{"-IB", root + "/bin/installed.py", pref(b), Str::number(since, 'f', 2)} + files);
 }
 // asked: the user ran a setup or pressed the button, so an empty result is worth saying.
-void offerInstalled(Str b, QJsonArray rows, bool asked) {
+// automatic: a clear winner goes straight into the prefix. Otherwise the user chooses.
+void offerInstalled(Str b, QJsonArray rows, bool asked, bool automatic = false) {
     QSet<Str> have;
     for (auto &g : games) have.insert(g.file);
     auto seen = settings["exeSeen"].toArray();
@@ -42,6 +71,27 @@ void offerInstalled(Str b, QJsonArray rows, bool asked) {
         if (asked) note(owned ? t("Kurulu programlar zaten kütüphanede.", "The installed programs are already in the library.")
                               : t("Kurulan program bulunamadı. Prefixe sağ tıkla → EXE ekle ile seç.",
                                   "No installed program found. Right-click the prefix → Add EXE."));
+        return;
+    }
+    auto remember = [&] {
+        for (auto v : list) {
+            auto file = v.toObject()["file"];
+            if (!seen.contains(file)) seen.append(file);
+        }
+        while (seen.size() > 2000) seen.removeFirst();
+        settings["exeSeen"] = seen;
+        save();
+    };
+    auto score = [&](int i) { return list[i].toObject()["score"].toInt(); };
+    if (automatic && asked && !owned && score(0) >= 80 && (list.size() == 1 || score(0) - score(1) >= 10)) {
+        remember();
+        auto id = add(list[0].toObject()["file"].toString(), b, false);
+        auto name = list[0].toObject()["name"].toString().simplified().left(80); // as its shortcut calls it
+        if (!id.isEmpty() && !name.isEmpty()) {
+            games[id].name = name;
+            commit();
+        }
+        if (!id.isEmpty()) note(t("%1 kuruldu ve prefixe eklendi. Oyna’ya bas.", "%1 is installed and was added to the prefix. Press Play.").arg(games[id].name));
         return;
     }
     if (!isVisible()) front();
@@ -85,13 +135,7 @@ void offerInstalled(Str b, QJsonArray rows, bool asked) {
     connect(view, &QListWidget::itemChanged, &d, update);
     update();
     bool accepted = d.exec() == QDialog::Accepted;
-    for (auto v : list) {
-        auto file = v.toObject()["file"];
-        if (!seen.contains(file)) seen.append(file);
-    }
-    while (seen.size() > 2000) seen.removeFirst();
-    settings["exeSeen"] = seen;
-    save();
+    remember();
     if (!accepted || !boxes.contains(b)) return;
     auto files = ticked();
     for (int i = files.size(); i-- > 0;) add(files[i], b, play && files.size() == 1); // the best one ends up selected
@@ -222,7 +266,7 @@ void stopScopes(Str b) {
     p.startDetached();
 }
 void stop(Str b) {
-    if (!busy(b) || stopping.contains(b)) return;
+    if (!busy(b) || stopping.contains(b) || filling.contains(b)) return;
     stopping.insert(b);
     stopScopes(b);
     for (auto &j : jobs) {
@@ -356,12 +400,19 @@ void launch(Str id, Str configBox = {}, J remote = {}) {
         if (!problem.isEmpty()) { error(problem); return; }
     }
     if (made(b) && !config) { launchInDesk(id, plan); return; }
+    if (filling.contains(b)) { note(t("Dosyalar kopyalanıyor, bitmesini bekle.", "Files are being copied, wait for it to finish.")); return; }
     bool shared = busy(b);
+    if (shared && solo.contains(b)) { // it was started when there was nothing to share it with
+        note(t("Önce kurulum penceresini kapat, sonra Oyna’ya bas.", "Close the setup window first, then press Play."));
+        return;
+    }
+    if (!shared) members(b).size() > 1 ? void(solo.remove(b)) : void(solo.insert(b));
     if (!shared) {
         began[b] = QDateTime::currentMSecsSinceEpoch() / 1000. - 1;
         ran.remove(b);
     }
     if (!config) ran[b] << file;
+    if (!config && !watching.contains(b)) watch(b);
     auto env = cleanEnvironment();
     env.insert("WINEPREFIX", pref(b));
     env.insert("PROTONPATH", runner);
